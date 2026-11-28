@@ -65,7 +65,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | **Core Services** | `app/lib/core/services/` | `catalog_service.dart` (Katalog & Cache)<br>`optimizer_service.dart` (Optimierungs-Algorithmus)<br>`supabase_service.dart` (Supabase Client & Offline-Fallback)<br>`wallet_service.dart` (Karten & Coupons)<br>`location_service.dart` (Geolocator) |
 | **Config** | `app/lib/core/config/app_config.dart` | Kachel-URLs, Carto-Key (`--dart-define=CARTO_API_KEY`) |
 | **Weitere Services** | `app/lib/core/services/` | `preferences_storage.dart`, `notification_service.dart`, `analytics_service.dart` |
-| **Weitere Screens** | `app/lib/features/` | `onboarding/`, `profile/`, `my_apps/` (Meine Apps Hub), `admin/` (Developer Cockpit), `shopping_list/post_shopping_summary_dialog.dart` |
+| **Weitere Screens** | `app/lib/features/` | `onboarding/`, `profile/`, `my_apps/` (Meine Apps Hub), `shopping_list/post_shopping_summary_dialog.dart` |
 | **App Entry** | `app/lib/main.dart` | Theme, ProviderScope, NavigationBar mit 5 Tabs (Einkaufsliste, Karte, Meine Apps, Angebote, Profil) |
 
 ### 2. Backend & Datenbank (`supabase/`)
@@ -75,6 +75,8 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | :--- | :--- |
 | `supabase/migrations/20261126000001_konten_haushalte.sql` | Konten, Haushalte, Mitglieder, Einladungen (nur Hash), gemeinsame Einkaufsliste, Admin-Statistik. Registrierung nur mit Einladungscode oder Allowlist, Haushalt erst nach E-Mail-Bestätigung. Alles mit RLS |
 | `supabase/migrations/20261128000002_nutzungsdaten.sql` | Nutzungsdaten (`app_events`): Einliefern nur über `track_events` (gedrosselt, auch ohne Konto), Lesen nur für Admins (`admin_overview`, `admin_funnel`, `admin_paths`, `admin_recent_events`). Keine Freitexte, 180 Tage |
+| `supabase/migrations/20261128000003_einladung_pruefen.sql` | `check_invitation(code)`: Einladungscode vor dem Registrieren prüfen (auch ohne Konto, verbraucht nichts, gedrosselt). Für den Einladungslink `?einladung=CODE` |
+| `supabase/migrations/20261128000004_app_einladung.sql` | Einladen in die App (`create_app_invitation`, jedes Konto, 10 pro Tag): Einladung ohne Haushalt, der Neue bekommt nach Bestätigung einen eigenen. `check_invitation` liefert Art (app/group) und Einladenden |
 | `supabase/tests/` | RLS-Tests mit PGlite (Postgres in Node, ohne Docker): `cd supabase/tests && npm ci && npm test`. `supabase_shim.sql` baut `auth`, Rollen und Standardrechte von Supabase nach |
 | `supabase/archiv/` | Alte Migrationen (nicht installierbar, Rechte-Lücken). Nicht mehr anwenden, nur als Nachschlagewerk |
 | `supabase/archiv/functions/` | Alte Edge Functions (ohne Auth-Prüfung, V23). Nicht deployt (geprüft 2026-11-28), nicht mehr deployen. Nur Nachschlagewerk |
@@ -104,6 +106,8 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 * Flutter: `app/test/` (`widget_test.dart`, `optimizer_service_test.dart`, `store_filters_test.dart`, `wallet_service_test.dart`).
 
 ### 5. Sonstiges
+* `app/web/bestaetigt/` – Ziel des Bestätigungslinks aus der Registrierungs-Mail („Erfolgreich, Tab schließen“), bestätigt per `POST /auth/v1/verify`. Mail-Vorlage: `brain/Wissen/Mail-Versand einrichten.md`. Die App merkt die Bestätigung selbst (`AuthFlow.checkConfirmed`).
+* Benutzername = `profiles.display_name`, Pflicht beim Registrieren; alte Konten fragt `app/lib/features/account/username_prompt.dart`.
 * `app/web/dev/` – **Entwickler-Dashboard** (`/einkaufs-optimierer/dev/`, nur Admins): Kacheln, Tagesverlauf, Trichter, Sankey der Nutzerpfade, Ereignisse. Ohne Bibliotheken; `config.js` füllt die CI. Ereignisse sendet `app/lib/core/services/telemetry.dart` (`Telemetry.track/screen/first`).
 * Logo: `app/assets/branding/` (Wappen freigestellt in 1x/2x/3x, `schild.svg` als Vektor-Icon). Neu erzeugen: `flutter test tool/branding/crest_cutout_test.dart --dart-define=SRC=<foto>`; Icons aus `schild.svg` per Chrome headless.
 * `web_dashboard/index.html` – altes statisches Dashboard mit Fantasiezahlen (V36); `generator_seed_250.js` – erzeugt `app/assets/products_seed_250.json`.

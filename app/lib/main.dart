@@ -11,6 +11,7 @@ import 'core/services/app_links.dart';
 import 'core/services/loyalty_service.dart';
 import 'core/services/my_stores_service.dart';
 import 'core/services/catalog_service.dart';
+import 'core/services/household_service.dart';
 import 'core/services/observed_price_service.dart';
 import 'core/services/offer_import_service.dart';
 import 'core/services/preferences_storage.dart';
@@ -18,6 +19,7 @@ import 'core/services/supabase_service.dart';
 import 'core/services/telemetry.dart';
 import 'features/account/account_screen.dart';
 import 'features/account/auth_flow.dart';
+import 'features/account/username_prompt.dart';
 import 'features/my_apps/balance_scan_flow.dart';
 import 'features/my_apps/my_apps_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
@@ -108,6 +110,12 @@ class _EinkaufsOptimiererAppState extends State<EinkaufsOptimiererApp> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _onRecovery());
       return;
     }
+    final invite = _linkHandled ? null : AuthLink.inviteCode(SupabaseService.launchUri ?? Uri());
+    if (invite != null && !SupabaseService.isDemoMode) {
+      _linkHandled = true;
+      SystemNavigator.routeInformationUpdated(uri: Uri(path: '/'), replace: true);
+      return _openInvite(nav, invite);
+    }
     var link = _linkHandled ? null : AuthLink.parse(SupabaseService.launchUri ?? Uri());
     if (link != null) _linkHandled = true;
     if (SupabaseService.recoveryPending.value) {
@@ -138,6 +146,57 @@ class _EinkaufsOptimiererAppState extends State<EinkaufsOptimiererApp> {
           ),
       },
     ));
+  }
+
+  /// Einladungslink (…/?einladung=CODE). Ohne Konto: Registrieren mit dem Code
+  /// schon im Feld, danach direkt in die App (Start überspringen). Mit Konto:
+  /// fragen und dem Haushalt beitreten.
+  Future<void> _openInvite(NavigatorState nav, String code) async {
+    Telemetry.track('invite_link_opened', props: {'signed_in': SupabaseService.isSignedIn});
+    if (!SupabaseService.isSignedIn) {
+      await nav.push(MaterialPageRoute(builder: (_) => AccountScreen(start: AuthStep.signUp, inviteCode: code)));
+      if (!mounted || !SupabaseService.isSignedIn || !widget.showOnboarding) return;
+      Telemetry.track('start_done', props: {'via': 'invite_link', 'signed_in': true});
+      await PreferencesStorage.setOnboardingCompleted(true);
+      if (!mounted) return;
+      nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const MainNavigationShell()), (_) => false);
+      return;
+    }
+    final ctx = nav.context;
+    final messenger = ScaffoldMessenger.of(ctx);
+    void say(String t) => messenger.showSnackBar(SnackBar(content: Text(t)));
+    InviteInfo? info;
+    try {
+      info = await SupabaseService.checkInvitation(code);
+    } on AccountException catch (e) {
+      return say(e.message);
+    }
+    if (info == null) return say(AuthFlow.inviteInvalidText);
+    if (info.isApp) {
+      return say('Das ist eine Einladung in die App. Du hast schon ein Konto, du brauchst sie nicht.');
+    }
+    if (!ctx.mounted) return;
+    final yes = await showDialog<bool>(
+      context: ctx,
+      builder: (d) => AlertDialog(
+        title: const Text('Einladung'),
+        content: Text('${info!.from == null ? '' : '${info.from} lädt dich ein. '}'
+            'Möchtest du „${info.household}“ beitreten'
+            '${info.owner ? ', mit gleichen Rechten' : ''}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Nicht jetzt')),
+          FilledButton(
+              key: const Key('invite_join'), onPressed: () => Navigator.pop(d, true), child: const Text('Beitreten')),
+        ],
+      ),
+    );
+    if (yes != true || !ctx.mounted) return;
+    try {
+      final ok = await ProviderScope.containerOf(ctx, listen: false).read(householdProvider.notifier).join(code);
+      say(ok ? 'Du bist jetzt in „${info.household}“.' : AuthFlow.inviteInvalidText);
+    } catch (e) {
+      say('Beitreten hat nicht geklappt: $e');
+    }
   }
 
   @override
@@ -187,9 +246,13 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     ));
   }
 
+  /// Konten ohne Benutzernamen werden einmal danach gefragt
+  final _username = UsernameWatcher();
+
   @override
   void dispose() {
     _lifecycle.dispose();
+    _username.dispose();
     AppTab.current.removeListener(_onTabChanged);
     super.dispose();
   }
@@ -197,6 +260,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   @override
   void initState() {
     super.initState();
+    _username.start(() => context);
     AppTab.current.addListener(_onTabChanged);
     if (_currentIndex < _tabScreens.length) Telemetry.screen(_tabScreens[_currentIndex]);
     _lifecycle = AppLifecycleListener(onResume: _onResume);

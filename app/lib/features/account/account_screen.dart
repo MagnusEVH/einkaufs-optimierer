@@ -21,19 +21,34 @@ class AccountScreen extends StatefulWidget {
 
   /// Hinweis beim Öffnen, z. B. "Link abgelaufen".
   final String? startMessage;
-  const AccountScreen({super.key, this.api = const AccountApi(), this.start = AuthStep.signIn, this.startMessage});
+
+  /// Code aus dem Einladungslink: steht schon im Feld und wird gleich geprüft.
+  final String? inviteCode;
+  const AccountScreen(
+      {super.key, this.api = const AccountApi(), this.start = AuthStep.signIn, this.startMessage, this.inviteCode});
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
 }
 
-class _AccountScreenState extends State<AccountScreen> {
+class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserver {
   late final AuthFlow flow = AuthFlow(api: widget.api, start: widget.start);
+  final _username = TextEditingController();
   final _email = TextEditingController();
+
+  /// Warten auf den Bestätigungslink: alle 15 s still nachsehen (höchstens
+  /// 10 Minuten, Supabase drosselt Anmeldungen) und beim Zurückkehren in die App.
+  Timer? _confirmPoll;
+  int _polls = 0;
+  bool _showCodeEntry = false;
   final _password = TextEditingController();
   final _invite = TextEditingController();
   final _code = TextEditingController();
   bool _showPassword = false;
+  Timer? _inviteDebounce;
+
+  /// Code kam per Link: Feld eingeklappt, solange er gilt ("Anderen Code" klappt es auf).
+  bool _inviteFromLink = false;
   String? _doneMessage;
   StreamSubscription<Object?>? _sub;
   Timer? _tick;
@@ -44,7 +59,14 @@ class _AccountScreenState extends State<AccountScreen> {
   void initState() {
     super.initState();
     if (widget.startMessage != null) flow.error = widget.startMessage;
+    final code = widget.inviteCode;
+    if (code != null && code.isNotEmpty) {
+      _invite.text = code;
+      _inviteFromLink = true;
+      unawaited(flow.checkInvite(code));
+    }
     flow.addListener(_onFlow);
+    WidgetsBinding.instance.addObserver(this);
     _sub = api.changes.listen((_) {
       if (mounted) setState(() {});
     });
@@ -54,9 +76,12 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() {
     _sub?.cancel();
     _tick?.cancel();
+    _inviteDebounce?.cancel();
+    _confirmPoll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     flow.removeListener(_onFlow);
     flow.dispose();
-    for (final c in [_email, _password, _invite, _code]) {
+    for (final c in [_username, _email, _password, _invite, _code]) {
       c.dispose();
     }
     super.dispose();
@@ -75,7 +100,44 @@ class _AccountScreenState extends State<AccountScreen> {
         }
       });
     }
+    final waiting = flow.step == AuthStep.verifySignup && flow.canAutoConfirm && !api.isSignedIn;
+    if (waiting && _confirmPoll == null) {
+      _polls = 0;
+      _confirmPoll = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (++_polls > 40) {
+          _confirmPoll?.cancel();
+          return;
+        }
+        _checkConfirmed();
+      });
+    } else if (!waiting && _confirmPoll != null) {
+      _confirmPoll?.cancel();
+      _confirmPoll = null;
+    }
     setState(() {});
+  }
+
+  /// Zurück aus der Mail (Tab gewechselt): gleich nachsehen.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkConfirmed();
+  }
+
+  Future<void> _checkConfirmed({bool manual = false}) async {
+    if (flow.step != AuthStep.verifySignup) return;
+    if (await flow.checkConfirmed(manual: manual) && mounted) {
+      _doneMessage = 'E-Mail bestätigt. ${_welcome()}';
+      TextInput.finishAutofillContext();
+      unawaited(SupabaseService.touchLastSeen());
+      setState(() {});
+    }
+  }
+
+  /// Was nach dem Registrieren passiert ist, je nach Einladung.
+  String _welcome() {
+    final i = flow.inviteInfo;
+    if (i == null) return 'Du bist angemeldet.';
+    return i.isApp ? 'Deine eigene Liste ist angelegt.' : 'Du bist jetzt in „${i.household}“.';
   }
 
   void _go(AuthStep step) {
@@ -99,10 +161,18 @@ class _AccountScreenState extends State<AccountScreen> {
         ok = await flow.signIn(_email.text, _password.text);
         if (ok && api.isSignedIn) unawaited(SupabaseService.touchLastSeen());
       case AuthStep.signUp:
-        ok = await flow.signUp(_email.text, _password.text, _invite.text);
+        _inviteDebounce?.cancel();
+        ok = await flow.signUp(_email.text, _password.text, _invite.text, username: _username.text);
+        _showCodeEntry = false;
+        if (ok && api.isSignedIn) {
+          // Server hat gleich angemeldet (E-Mail-Bestätigung aus)
+          _doneMessage = 'Konto angelegt. ${_welcome()}';
+          unawaited(SupabaseService.touchLastSeen());
+        }
       case AuthStep.verifySignup:
+        if (!_showCodeEntry) return _checkConfirmed(manual: true);
         ok = await flow.verifySignup(_code.text);
-        if (ok) _doneMessage = 'E-Mail bestätigt. Du bist angemeldet.';
+        if (ok) _doneMessage = 'E-Mail bestätigt. ${_welcome()}';
       case AuthStep.forgot:
         ok = await flow.requestReset(_email.text);
         if (ok) _code.clear();
@@ -190,7 +260,9 @@ class _AccountScreenState extends State<AccountScreen> {
   List<Widget> _form() {
     final s = flow.step;
     final emailEditable = s == AuthStep.signIn || s == AuthStep.signUp || s == AuthStep.forgot;
-    final needsCode = s == AuthStep.verifySignup || s == AuthStep.resetCode;
+    // Bestätigen: zuerst der Link aus der Mail, der Code nur auf Wunsch
+    final codeMode = _showCodeEntry || !flow.canAutoConfirm;
+    final needsCode = (s == AuthStep.verifySignup && codeMode) || s == AuthStep.resetCode;
     final needsPassword = s == AuthStep.signIn || s == AuthStep.signUp || s == AuthStep.resetCode;
     return [
       // Logo (Schild aus dem Wappen) über Anmelden und Registrieren
@@ -204,6 +276,38 @@ class _AccountScreenState extends State<AccountScreen> {
       ],
       if (flow.info != null) ...[
         _Note.info(flow.info!),
+        const SizedBox(height: AppSpace.l),
+      ],
+      // Einladung zuerst: Sie entscheidet, ob Registrieren überhaupt geht
+      if (s == AuthStep.signUp) ...[
+        ..._inviteSection(),
+        const SizedBox(height: AppSpace.m),
+        TextField(
+          key: const Key('account_username'),
+          controller: _username,
+          autofillHints: const [AutofillHints.nickname],
+          textCapitalization: TextCapitalization.words,
+          maxLength: 30,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            labelText: 'Benutzername',
+            helperText: 'So sehen dich die anderen in Gruppen',
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: AppSpace.m),
+      ],
+      if (s == AuthStep.verifySignup && !codeMode) ...[
+        const Row(children: [
+          Icon(Icons.mark_email_unread_outlined, color: AppColors.primaryDark),
+          SizedBox(width: AppSpace.s),
+          Expanded(child: Text('Warte auf die Bestätigung …', key: Key('account_waiting'), style: AppText.bodyStrong)),
+        ]),
+        const SizedBox(height: AppSpace.s),
+        const Text(
+          'Der Link öffnet eine Seite mit „Erfolgreich“. Die kannst du schließen und hierher zurückkehren.',
+          style: AppText.small,
+        ),
         const SizedBox(height: AppSpace.l),
       ],
       if (emailEditable)
@@ -262,17 +366,6 @@ class _AccountScreenState extends State<AccountScreen> {
           onSubmitted: (_) => _submit(),
         ),
       ],
-      if (s == AuthStep.signUp) ...[
-        const SizedBox(height: AppSpace.m),
-        TextField(
-          key: const Key('account_invite'),
-          controller: _invite,
-          textCapitalization: TextCapitalization.characters,
-          autocorrect: false,
-          decoration:
-              const InputDecoration(labelText: 'Einladungscode (falls vorhanden)', hintText: 'XXXX-XXXX-XXXX-XXXX'),
-        ),
-      ],
       if (flow.error != null) ...[
         const SizedBox(height: AppSpace.l),
         _Note.error(flow.error!),
@@ -296,7 +389,7 @@ class _AccountScreenState extends State<AccountScreen> {
             : Text(switch (s) {
                 AuthStep.signIn => 'Anmelden',
                 AuthStep.signUp => 'Konto anlegen',
-                AuthStep.verifySignup => 'Bestätigen',
+                AuthStep.verifySignup => codeMode ? 'Bestätigen' : 'Ich habe den Link angetippt',
                 AuthStep.forgot => 'Code schicken',
                 AuthStep.resetCode => 'Passwort speichern',
                 AuthStep.linkFailed => 'Neuen Code anfordern',
@@ -307,9 +400,81 @@ class _AccountScreenState extends State<AccountScreen> {
     ];
   }
 
+  /// Einladungscode mit Prüfung beim Tippen. Kam er per Link und gilt, steht
+  /// statt des Felds nur noch "Du bist eingeladen" da.
+  List<Widget> _inviteSection() {
+    final state = flow.invite;
+    final info = flow.inviteInfo;
+    if (_inviteFromLink && state == InviteState.valid && info != null) {
+      return [
+        _Note.ok(
+          '${info.headline} Jetzt nur noch Name, E-Mail und Passwort.',
+          key: const Key('account_invite_ok'),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            key: const Key('account_invite_change'),
+            onPressed: () => setState(() => _inviteFromLink = false),
+            child: const Text('Anderen Code eingeben'),
+          ),
+        ),
+      ];
+    }
+    final (IconData? icon, Color color, String? text) = switch (state) {
+      InviteState.checking => (null, AppColors.inkMuted, 'Code wird geprüft …'),
+      InviteState.valid => (
+          Icons.check_circle,
+          AppColors.primaryDark,
+          info == null
+              ? 'Einladung gültig'
+              : info.isApp
+                  ? 'Einladung in die App${info.from == null ? '' : ' von ${info.from}'}, mit eigener Liste'
+                  : 'Einladung in „${info.household}“${info.owner ? ' (mit gleichen Rechten)' : ''}'
+                      '${info.from == null ? '' : ' von ${info.from}'}'
+        ),
+      InviteState.invalid => (Icons.error_outline, AppColors.danger, 'Code gilt nicht: vertippt, abgelaufen oder benutzt'),
+      InviteState.unknown => (Icons.wifi_off, AppColors.inkMuted, 'Gerade nicht prüfbar, wird beim Anlegen geprüft'),
+      InviteState.empty => (null, AppColors.inkMuted, null),
+    };
+    return [
+      TextField(
+        key: const Key('account_invite'),
+        controller: _invite,
+        textCapitalization: TextCapitalization.characters,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          labelText: 'Einladungscode',
+          hintText: 'XXXX-XXXX-XXXX-XXXX',
+          suffixIcon: icon == null ? null : Icon(icon, color: color),
+        ),
+        onChanged: (v) {
+          _inviteDebounce?.cancel();
+          _inviteDebounce = Timer(const Duration(milliseconds: 350), () => flow.checkInvite(v));
+        },
+      ),
+      if (text != null)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs, left: AppSpace.xs),
+          child: Row(children: [
+            if (state == InviteState.checking) ...[
+              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5)),
+              const SizedBox(width: AppSpace.s),
+            ],
+            Expanded(
+              child: Text(text, key: const Key('account_invite_status'), style: AppText.small.copyWith(color: color)),
+            ),
+          ]),
+        ),
+    ];
+  }
+
   String? _intro(AuthStep s) => switch (s) {
-        AuthStep.signUp => 'Registrieren geht mit einem Einladungscode aus einem bestehenden Haushalt '
-            'oder mit einer freigeschalteten Adresse. Danach bekommst du einen Code per Mail.',
+        AuthStep.signUp when _inviteFromLink => null,
+        AuthStep.signUp => 'Registrieren geht mit einer Einladung von jemandem, der die App schon nutzt. '
+            'Mit dem Einladungslink steht der Code schon drin.',
         AuthStep.forgot => 'Wir schicken dir einen Code per Mail. Damit setzt du hier in der App ein neues Passwort.',
         AuthStep.linkFailed => 'Kein Problem: Fordere einfach einen Code an und gib ihn hier in der App ein.',
         _ => null,
@@ -325,8 +490,9 @@ class _AccountScreenState extends State<AccountScreen> {
 
   String get _resendLabel {
     final s = flow.resendIn;
-    if (s == 0) return 'Neuen Code schicken';
-    return 'Neuen Code schicken (in ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')})';
+    final what = flow.step == AuthStep.verifySignup ? 'Neue Mail schicken' : 'Neuen Code schicken';
+    if (s == 0) return what;
+    return '$what (in ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')})';
   }
 
   List<Widget> _links(AuthStep s) {
@@ -339,7 +505,21 @@ class _AccountScreenState extends State<AccountScreen> {
           link('Passwort vergessen', () => _go(AuthStep.forgot), key: const Key('account_forgot')),
         ],
       AuthStep.signUp => [link('Schon ein Konto? Anmelden', () => _go(AuthStep.signIn))],
-      AuthStep.verifySignup || AuthStep.resetCode => [
+      AuthStep.verifySignup => [
+          if (!resendShown)
+            link(_resendLabel, flow.canResend ? flow.resend : null, key: const Key('account_resend')),
+          if (flow.canAutoConfirm)
+            link(_showCodeEntry ? 'Doch lieber den Link nehmen' : 'Stattdessen Code aus der Mail eingeben',
+                () => setState(() => _showCodeEntry = !_showCodeEntry),
+                key: const Key('account_code_toggle')),
+          const Text(
+            'Keine Mail? Schau im Spam-Ordner nach. Link und Code gelten eine Stunde, immer nur die neueste Mail.',
+            style: AppText.small,
+            textAlign: TextAlign.center,
+          ),
+          link('Zur Anmeldung', () => _go(AuthStep.signIn)),
+        ],
+      AuthStep.resetCode => [
           if (!resendShown)
             link(_resendLabel, flow.canResend ? flow.resend : null, key: const Key('account_resend')),
           const Text(
@@ -347,7 +527,6 @@ class _AccountScreenState extends State<AccountScreen> {
             style: AppText.small,
             textAlign: TextAlign.center,
           ),
-          if (s == AuthStep.verifySignup) link('Zur Anmeldung', () => _go(AuthStep.signIn)),
         ],
       AuthStep.forgot => [
           link('Ich habe schon einen Code', () => flow.perform(AuthAction.haveCode),
@@ -522,14 +701,13 @@ class _Note extends StatelessWidget {
   final String text;
   final Color color;
   final Color ink;
-  const _Note({required this.text, required this.color, required this.ink});
   const _Note.info(this.text)
       : color = AppColors.infoSoft,
         ink = AppColors.info;
   const _Note.error(this.text)
       : color = AppColors.dangerSoft,
         ink = AppColors.danger;
-  const _Note.ok(this.text)
+  const _Note.ok(this.text, {super.key})
       : color = AppColors.primaryFaint,
         ink = AppColors.primaryDark;
 

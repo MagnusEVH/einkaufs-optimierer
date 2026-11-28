@@ -94,7 +94,7 @@ class SupabaseService {
         final r = await _c.auth.signUp(
           email: _normEmail(email),
           password: password,
-          emailRedirectTo: appUrl,
+          emailRedirectTo: confirmUrl,
           data: {
             if (inviteCode != null && inviteCode.trim().isNotEmpty) 'invite_code': inviteCode.trim(),
             if (displayName != null && displayName.trim().isNotEmpty) 'display_name': displayName.trim(),
@@ -108,11 +108,36 @@ class SupabaseService {
         }
       });
 
+
+  /// Prüft einen Einladungscode vor dem Registrieren, ohne ihn zu verbrauchen.
+  /// null = ungültig, abgelaufen oder schon benutzt.
+  static Future<InviteInfo?> checkInvitation(String code) async {
+    InviteInfo? info;
+    await _guard(() async {
+      final r = await _c.rpc('check_invitation', params: {'p_code': code.trim()});
+      if (r is Map) info = InviteInfo.fromJson(r);
+    });
+    return info;
+  }
+
+  /// Adresse, unter der Eingeladene direkt beim Registrieren landen, mit Code.
+  static String inviteLink(String code) =>
+      Uri.parse(appUrl ?? defaultAppUrl).replace(queryParameters: {'einladung': code}).toString();
+
+  static const defaultAppUrl = 'https://magnusevh.github.io/einkaufs-optimierer/';
+
+  /// Seite, auf der der Bestätigungslink aus der Mail landet ("Erfolgreich,
+  /// Tab schließen"). Die Mail-Vorlage im Dashboard zeigt fest auf
+  /// [defaultAppUrl]/bestaetigt/, siehe brain/Wissen/Mail-Versand einrichten.md.
+  static String get confirmUrl {
+    final b = appUrl ?? defaultAppUrl;
+    return '${b.endsWith('/') ? b : '$b/'}bestaetigt/';
+  }
   static Future<void> confirmSignUp(String email, String code) =>
       _guard(() => _c.auth.verifyOTP(email: _normEmail(email), token: code.trim(), type: OtpType.signup));
 
   static Future<void> resendSignUpCode(String email) =>
-      _guard(() => _c.auth.resend(email: _normEmail(email), type: OtpType.signup));
+      _guard(() => _c.auth.resend(email: _normEmail(email), type: OtpType.signup, emailRedirectTo: confirmUrl));
 
   /// Schickt einen Code für ein neues Passwort, siehe [resetPassword].
   static Future<void> requestPasswordReset(String email) =>
@@ -181,6 +206,10 @@ class SupabaseService {
     } on AuthException catch (e) {
       throw AccountException.fromAuth(e);
     } on PostgrestException catch (e) {
+      if (e.message.contains('too many attempts')) {
+        throw const AccountException('Zu viele Versuche. Bitte in ein paar Minuten noch einmal.',
+            kind: AuthErrorKind.rateLimit);
+      }
       throw AccountException(e.message);
     } on AccountException {
       rethrow;
@@ -310,4 +339,33 @@ String describeAuthError(String? code, String message, String? status) {
   }
   if (status == '429') return 'Zu viele Versuche. Bitte in ein paar Minuten noch einmal.';
   return 'Das hat nicht geklappt: $message';
+}
+
+/// Was ein gültiger Einladungscode verrät: Haushalt und ob als Mit-Owner.
+@immutable
+class InviteInfo {
+  /// Gruppe, in die eingeladen wird. null = Einladung in die App (eigene Liste).
+  final String? household;
+  final bool owner;
+
+  /// Benutzername von dem, der einlädt (kann fehlen).
+  final String? from;
+  const InviteInfo({this.household, this.owner = false, this.from});
+
+  bool get isApp => household == null;
+
+  factory InviteInfo.fromJson(Map r) => InviteInfo(
+        household: r['kind'] == 'app' ? null : (r['household'] as String?) ?? '',
+        owner: r['kind'] != 'app' && r['role'] == 'owner',
+        from: (r['from'] as String?)?.trim().isEmpty ?? true ? null : (r['from'] as String).trim(),
+      );
+
+  /// "Magnus lädt dich in die Gruppe „Familie“ ein." usw.
+  String get headline {
+    final who = from == null ? 'Du wirst' : '$from lädt dich';
+    final verb = from == null ? 'eingeladen' : 'ein';
+    return isApp
+        ? '$who in den Einkaufs-Optimierer $verb. Du bekommst deine eigene Liste.'
+        : '$who in die Gruppe „$household“${owner ? ' (mit gleichen Rechten)' : ''} $verb.';
+  }
 }

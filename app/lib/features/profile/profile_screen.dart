@@ -6,9 +6,10 @@ import '../../core/models/user_preferences.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../account/account_screen.dart';
+import '../../core/services/household_service.dart';
+import '../household/household_screen.dart' show showInviteCode;
 import '../../core/services/app_version.dart';
 import '../../core/services/telemetry.dart';
-import '../admin/admin_dashboard_screen.dart';
 import '../../core/app_navigation.dart';
 import '../../core/services/app_links.dart';
 import '../stores_map/my_stores_screen.dart';
@@ -107,6 +108,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Einladung in die App (keine Gruppe): eigener Link, eigene Liste.
+  Future<void> _inviteToApp() async {
+    try {
+      final code = await const HouseholdApi().inviteToApp();
+      Telemetry.track('invite_created', props: {'kind': 'app'});
+      if (mounted) await showInviteCode(context, code: code);
+    } on AccountException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
 
@@ -129,6 +141,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: _openAccount,
               ),
             ),
+            if (SupabaseService.isSignedIn) ...[
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  key: const Key('profile_invite_app'),
+                  leading: const Icon(Icons.person_add_alt_1_outlined),
+                  title: const Text('Leute in die App einladen'),
+                  subtitle: const Text('Mit eigener Liste. In eine Gruppe lädst du unter Haushalt ein.'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _inviteToApp,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
           ],
           // ───────────────────────────────────────────────
@@ -460,43 +485,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: _confirmDeleteAccount,
                 ),
               ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Developer & Administration Area (nur im Debug-Build)
-          if (kDebugMode)
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: AppRadius.medium,
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-            ),
-            child: ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: AppRadius.small,
-                ),
-                child: const Icon(Icons.analytics_rounded, color: AppColors.primary),
-              ),
-              title: const Text(
-                'Entwickler-Cockpit & Analytics',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-              ),
-              subtitle: const Text(
-                'Nutzungsstatistiken, DAU/MAU, Live-Events & Fehlerprotokoll',
-                style: TextStyle(fontSize: 12),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.inkSubtle),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
-                );
-              },
             ),
           ),
 

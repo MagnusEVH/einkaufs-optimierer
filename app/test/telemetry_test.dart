@@ -127,7 +127,7 @@ class _OkApi extends AccountApi {
   @override
   Stream<Object?> get changes => const Stream.empty();
   @override
-  Future<void> signUp(String email, String password, String? inviteCode) async {}
+  Future<void> signUp(String email, String password, String? inviteCode, {String? username}) async {}
   @override
   Future<void> confirmSignUp(String email, String code) async => signedIn = true;
 }

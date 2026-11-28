@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F8F6F2">
+  <meta name="robots" content="noindex">
+  <title>E-Mail bestätigen · Einkaufs-Optimierer</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <!--
+    Ziel des Bestätigungslinks aus der Registrierungs-Mail:
+    …/bestaetigt/?token_hash=…&type=email (Mail-Vorlage im Supabase-Dashboard,
+    siehe brain/Wissen/Mail-Versand einrichten.md).
+    Die Seite bestätigt erst per Skript (POST /auth/v1/verify). Ein bloßer
+    Abruf, z. B. durch einen Link-Scanner im Postfach, verbraucht den Link nicht.
+    Die Sitzung aus der Antwort wird nicht gespeichert: Angemeldet wird in der
+    App, die das selbst merkt. Server-Adresse und öffentlicher Key aus
+    ../dev/config.js (füllt die CI).
+  -->
+  <script src="../dev/config.js"></script>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #F8F6F2;
+      color: #1F1B16;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      max-width: 360px;
+      padding: 32px 24px calc(32px + env(safe-area-inset-bottom));
+      text-align: center;
+    }
+    img { height: 120px; width: auto; filter: drop-shadow(0 6px 14px rgba(31, 27, 22, 0.12)); }
+    h1 { font-size: 24px; font-weight: 600; margin: 28px 0 10px; letter-spacing: -0.3px; }
+    p { font-size: 16px; line-height: 1.5; color: #5E554A; margin: 0 0 12px; }
+    .mark {
+      width: 56px; height: 56px; border-radius: 50%;
+      margin: 24px auto 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px; font-weight: 700;
+    }
+    .ok .mark { background: #E3F1EA; color: #047857; }
+    .bad .mark { background: #FBE7E4; color: #B42318; }
+    .wait .mark { border: 3px solid #E2E8F0; border-top-color: #059669; animation: spin 0.8s linear infinite; width: 44px; height: 44px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .wait .mark { animation: none; } }
+    .small { font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main id="box" class="wait" aria-live="polite">
+    <img src="../icons/wappen-512.png" alt="">
+    <div class="mark" id="mark" aria-hidden="true"></div>
+    <h1 id="title">Einen Moment …</h1>
+    <p id="text">Deine E-Mail wird bestätigt.</p>
+    <p id="hint" class="small"></p>
+  </main>
+  <script>
+    (function () {
+      var box = document.getElementById('box');
+      function show(kind, title, text, hint) {
+        box.className = kind;
+        document.getElementById('mark').textContent = kind === 'ok' ? '✓' : kind === 'bad' ? '!' : '';
+        document.getElementById('title').textContent = title;
+        document.getElementById('text').textContent = text;
+        document.getElementById('hint').textContent = hint || '';
+      }
+      function success() {
+        show('ok', 'Erfolgreich', 'Du kannst den Tab hier schließen und zur App zurückkehren.',
+          'Die App merkt die Bestätigung von selbst und meldet dich an.');
+      }
+      function used() {
+        show('bad', 'Link schon benutzt oder abgelaufen',
+          'Hast du ihn schon einmal angetippt? Dann ist alles gut: Tab schließen und zur App zurückkehren.',
+          'Sonst in der App „Neue Mail schicken“ antippen. Es gilt immer nur die neueste Mail.');
+      }
+      function failed() {
+        show('bad', 'Das hat nicht geklappt',
+          'Bitte prüfe deine Internetverbindung und lade die Seite neu.',
+          'Oder gib in der App den Code aus derselben Mail ein.');
+      }
+
+      var q = new URLSearchParams(location.search);
+      var h = new URLSearchParams(location.hash.replace(/^#/, ''));
+      // Standard-Link von Supabase: bestätigt schon beim Abruf und hängt das Ergebnis an
+      if (h.get('error') || h.get('error_code')) return used();
+      if (h.get('access_token')) return success();
+
+      var tokenHash = q.get('token_hash');
+      var cfg = window.DEV_CONFIG || {};
+      if (!tokenHash) return used();
+      if (!cfg.url || cfg.url.indexOf('__') === 0) return failed();
+
+      fetch(cfg.url.replace(/\/$/, '') + '/auth/v1/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.key },
+        body: JSON.stringify({ type: q.get('type') || 'email', token_hash: tokenHash })
+      }).then(function (r) {
+        if (r.ok) return success();
+        if (r.status >= 400 && r.status < 500) return used();
+        failed();
+      }).catch(failed);
+      // Adresse ohne Token, damit Neuladen nicht "schon benutzt" zeigt
+      history.replaceState(null, '', location.pathname);
+    })();
+  </script>
+</body>
+</html>

@@ -78,6 +78,9 @@ class HouseholdApi {
       params: {'p_household': household, 'p_max_uses': 1, 'p_role': role.name}) as String);
 
   /// Haushalts-ID, oder null bei ungültigem/abgelaufenem Code.
+  /// Einladung in die App (keine Gruppe): Wer sich damit registriert, bekommt eine eigene Liste.
+  Future<String> inviteToApp() => _guard(() async => await _c.rpc('create_app_invitation') as String);
+
   Future<String?> accept(String code) => _guard(() async => await _c.rpc('accept_invitation', params: {'p_code': code}) as String?);
 
   Future<List<HouseholdMember>> members(String household) => _guard(() async {
@@ -140,6 +143,10 @@ String describeHouseholdError(String message) {
   }
   if (message.contains('too many households')) return 'Du bist schon in 20 Haushalten oder Gruppen.';
   if (message.contains('too many attempts')) return 'Zu viele falsche Codes. Bitte in einer Stunde noch einmal.';
+  if (message.contains('too many invitations')) return 'Heute hast du schon 10 Einladungen verschickt. Morgen geht es wieder.';
+  if (message.contains('app invitation')) {
+    return 'Das ist eine Einladung in die App, nicht in eine Gruppe. Du hast schon ein Konto, du brauchst sie nicht.';
+  }
   if (message.contains('only owners')) return 'Das dürfen nur Owner des Haushalts.';
   if (message.contains('not authenticated')) return 'Bitte zuerst anmelden.';
   if (message.contains('violates check constraint')) return 'Der Name ist zu lang oder leer (1 bis 60 Zeichen).';

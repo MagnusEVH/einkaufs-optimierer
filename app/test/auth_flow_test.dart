@@ -27,7 +27,7 @@ class FlowApi extends AccountApi {
   @override
   Future<void> signIn(String email, String password) => _do('signIn', 'signIn $email', signIn: true);
   @override
-  Future<void> signUp(String email, String password, String? inviteCode) => _do('signUp', 'signUp $email');
+  Future<void> signUp(String email, String password, String? inviteCode, {String? username}) => _do('signUp', 'signUp $email');
   @override
   Future<void> confirmSignUp(String email, String code) => _do('confirm', 'confirm $email $code', signIn: true);
   @override

@@ -323,7 +323,7 @@ await test('Später angelegte Funktionen in private sind nicht aufrufbar', async
 });
 
 // --- Rechte von anon und interne Funktionen ------------------------------------
-await test('Anonym: keine Daten, keine Funktion außer min_app_version', async () => {
+await test('Anonym: keine Daten, nur Version, Nutzungsdaten, Einladung prüfen', async () => {
   await asAnon();
   for (const t of ['public.profiles', 'public.households', 'public.household_members', 'public.invitations', 'public.shopping_items', 'public.app_admins', 'private.invite_attempts', 'private.signup_allowlist']) {
     await fails(`select * from ${t}`, [], /permission denied/, `anon liest ${t}`);
@@ -334,8 +334,8 @@ await test('Anonym: keine Daten, keine Funktion außer min_app_version', async (
   assert.ok(fns.length > 15);
   for (const { sig } of fns) {
     const ok = (await one(`select has_function_privilege('anon', $1::regprocedure, 'execute') as ok`, [sig])).ok;
-    // Ohne Konto: Version prüfen und Nutzungsdaten einliefern (für den Registrierungs-Trichter)
-    assert.equal(ok, ['min_app_version()', 'track_events(jsonb)'].includes(sig), `anon darf ${sig}`);
+    // Ohne Konto: Version prüfen, Nutzungsdaten einliefern, Einladung vorab prüfen
+    assert.equal(ok, ['min_app_version()', 'track_events(jsonb)', 'check_invitation(text)'].includes(sig), `anon darf ${sig}`);
   }
   await asAnon();
   assert.equal((await one(`select public.min_app_version() as v`)).v, 2);
@@ -503,6 +503,71 @@ await test('Owner verlässt Haushalt: nächstes Mitglied wird Owner', async () =
   assert.equal((await one(`select role from public.household_members where household_id = $1 and user_id = $2`, [elternHome, mama])).role, 'owner');
   await as(magnus);
   assert.equal((await q(`select * from public.shopping_items`)).length, 0, 'Magnus sieht die Eltern-Liste nicht mehr');
+});
+
+await test('Einladung vorab prüfen: auch ohne Konto, verbraucht den Code nicht, gedrosselt', async () => {
+  const code = await newCode(magnus, magnusHome);
+  await asAnon();
+  const info = (await one(`select public.check_invitation($1) as i`, [code.toLowerCase()])).i;
+  assert.equal(info.role, 'member');
+  assert.equal(typeof info.household, 'string');
+  assert.equal((await one(`select public.check_invitation('AAAA-BBBB-CCCC-DDDD') as i`)).i, null, 'falscher Code');
+  await fails(`select * from private.invite_checks`, [], /permission denied/, 'anon liest Fehlversuche');
+  await asSuper();
+  assert.equal((await one(`select used_count from public.invitations where code_hash = private.code_hash($1)`, [code])).used_count, 0, 'nicht verbraucht');
+  assert.equal((await one(`select count(*)::int as n from private.invite_checks`)).n, 1, 'Fehlversuch gezählt');
+  await db.query(`insert into private.invite_checks select now() from generate_series(1, 300)`);
+  await asAnon();
+  await fails(`select public.check_invitation($1)`, [code], /too many/, 'Drossel');
+  await asSuper();
+  await db.query(`delete from private.invite_checks`);
+});
+
+await test('App-Einladung: jeder darf, Neuer bekommt eigenen Haushalt, mit Konto nicht einlösbar', async () => {
+  await as(mama);
+  const code = (await one(`select public.create_app_invitation() as c`)).c;
+  assert.match(code, CODE_RE);
+  assert.equal((await q(`select * from public.invitations where household_id is null`)).length, 1, 'eigene sichtbar');
+  await as(fremder);
+  assert.equal((await q(`select * from public.invitations where household_id is null`)).length, 0, 'fremde nicht');
+  await as(magnus);
+  await fails(`select public.accept_invitation($1)`, [code], /app invitation/, 'mit Konto einlösen');
+  await asAnon();
+  const info = (await one(`select public.check_invitation($1) as i`, [code])).i;
+  assert.equal(info.kind, 'app');
+  assert.equal(info.household, null);
+  assert.equal(info.from, 'Mama');
+  const neu = await signUp('freundin@example.org', { invite_code: code, display_name: 'Freundin' }, { confirmed: false });
+  assert.equal((await q(`select * from public.household_members where user_id = $1`, [neu])).length, 0, 'vor Bestätigung nichts');
+  await confirm(neu);
+  const m = await one(`select m.role, h.name from public.household_members m join public.households h on h.id = m.household_id where m.user_id = $1`, [neu]);
+  assert.equal(m.role, 'owner');
+  assert.equal(m.name, 'Haushalt Freundin');
+  assert.equal((await one(`select used_count from public.invitations where code_hash = private.code_hash($1)`, [code])).used_count, 1);
+  await asAnon();
+  assert.equal((await one(`select public.check_invitation($1) as i`, [code])).i, null, 'verbraucht');
+  await asSuper();
+  await db.query(`delete from auth.users where id = $1`, [neu]);
+  await db.query(`delete from private.invite_checks`);
+});
+
+await test('App-Einladung: höchstens 10 pro Tag, ohne Konto keine', async () => {
+  await asAnon();
+  await fails(`select public.create_app_invitation()`, [], /permission denied/, 'anon');
+  await as(fremder);
+  for (let i = 0; i < 10; i++) await db.query(`select public.create_app_invitation()`);
+  await fails(`select public.create_app_invitation()`, [], /too many invitations/, 'Drossel');
+  await asSuper();
+  await db.query(`delete from public.invitations where household_id is null`);
+});
+
+await test('Gruppen-Einladung: Prüfung nennt Gruppe und Einladenden', async () => {
+  const code = await newCode(magnus, magnusHome);
+  await asAnon();
+  const info = (await one(`select public.check_invitation($1) as i`, [code])).i;
+  assert.equal(info.kind, 'group');
+  assert.equal(info.from, 'Magnus');
+  assert.ok(info.household);
 });
 
 await test('Owner löscht Konto: Mitglied wird Owner, Haushalt ohne Mitglieder verschwindet', async () => {
