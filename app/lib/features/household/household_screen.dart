@@ -333,10 +333,11 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
 /// Zeigt den neuen Code einmal an, mit Teilen und Kopieren.
 Future<void> showInviteCode(BuildContext context,
     {required String code, required String household, required HouseholdRole role}) {
-  final text = 'Einladung zu "$household" im Einkaufs-Optimierer. '
-      'Code: $code (7 Tage gültig). '
-      'App: https://magnusevh.github.io/einkaufs-optimierer/ → Profil → Anmelden → Registrieren, '
-      'oder mit Konto: Liste → Haushalt → Einladungscode eingeben.';
+  // Der Link trägt den Code beim Registrieren selbst ein (oder fragt mit
+  // Konto, ob man beitreten will). Der Code steht als Ersatz dabei.
+  final text = 'Einladung zu "$household" im Einkaufs-Optimierer: ${SupabaseService.inviteLink(code)}\n'
+      'Link öffnen, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
+      'Code, falls gefragt: $code';
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -346,8 +347,10 @@ Future<void> showInviteCode(BuildContext context,
         const SizedBox(height: AppSpace.m),
         Text(
           role == HouseholdRole.owner
-              ? 'Gilt für eine Person, mit gleichen Rechten wie du. Nur jetzt sichtbar.'
-              : 'Gilt für eine Person als Mitglied. Nur jetzt sichtbar.',
+              ? 'Gilt für eine Person, mit gleichen Rechten wie du. Nur jetzt sichtbar. '
+                  'Teilen schickt einen Link, der den Code selbst einträgt.'
+              : 'Gilt für eine Person als Mitglied. Nur jetzt sichtbar. '
+                  'Teilen schickt einen Link, der den Code selbst einträgt.',
           style: AppText.small,
         ),
       ]),

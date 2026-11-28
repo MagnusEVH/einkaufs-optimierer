@@ -108,6 +108,23 @@ class SupabaseService {
         }
       });
 
+
+  /// Prüft einen Einladungscode vor dem Registrieren, ohne ihn zu verbrauchen.
+  /// null = ungültig, abgelaufen oder schon benutzt.
+  static Future<InviteInfo?> checkInvitation(String code) async {
+    InviteInfo? info;
+    await _guard(() async {
+      final r = await _c.rpc('check_invitation', params: {'p_code': code.trim()});
+      if (r is Map) info = InviteInfo(household: '${r['household'] ?? ''}', owner: r['role'] == 'owner');
+    });
+    return info;
+  }
+
+  /// Adresse, unter der Eingeladene direkt beim Registrieren landen, mit Code.
+  static String inviteLink(String code) =>
+      Uri.parse(appUrl ?? defaultAppUrl).replace(queryParameters: {'einladung': code}).toString();
+
+  static const defaultAppUrl = 'https://magnusevh.github.io/einkaufs-optimierer/';
   static Future<void> confirmSignUp(String email, String code) =>
       _guard(() => _c.auth.verifyOTP(email: _normEmail(email), token: code.trim(), type: OtpType.signup));
 
@@ -181,6 +198,10 @@ class SupabaseService {
     } on AuthException catch (e) {
       throw AccountException.fromAuth(e);
     } on PostgrestException catch (e) {
+      if (e.message.contains('too many attempts')) {
+        throw const AccountException('Zu viele Versuche. Bitte in ein paar Minuten noch einmal.',
+            kind: AuthErrorKind.rateLimit);
+      }
       throw AccountException(e.message);
     } on AccountException {
       rethrow;
@@ -310,4 +331,12 @@ String describeAuthError(String? code, String message, String? status) {
   }
   if (status == '429') return 'Zu viele Versuche. Bitte in ein paar Minuten noch einmal.';
   return 'Das hat nicht geklappt: $message';
+}
+
+/// Was ein gültiger Einladungscode verrät: Haushalt und ob als Mit-Owner.
+@immutable
+class InviteInfo {
+  final String household;
+  final bool owner;
+  const InviteInfo({required this.household, this.owner = false});
 }

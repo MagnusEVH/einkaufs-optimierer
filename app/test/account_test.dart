@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:einkaufs_optimierer/core/services/supabase_service.dart';
 import 'package:einkaufs_optimierer/features/account/account_screen.dart';
+import 'package:einkaufs_optimierer/features/account/auth_flow.dart';
 import 'package:einkaufs_optimierer/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,8 +38,21 @@ class FakeApi extends AccountApi {
 
   @override
   Future<void> signIn(String email, String password) => _do('signIn $email', signIn: true);
+  /// Server mit ausgeschalteter E-Mail-Bestätigung: Registrieren meldet gleich an.
+  bool signUpSignsIn = false;
+
+  /// Gültige Codes und ihr Haushalt
+  final invites = <String, InviteInfo>{'ABCD-EF12-3456-7890': const InviteInfo(household: 'Familie')};
+
   @override
-  Future<void> signUp(String email, String password, String? inviteCode) => _do('signUp $email ${inviteCode ?? ''}');
+  Future<InviteInfo?> checkInvite(String code) async {
+    calls.add('check $code');
+    return invites[code];
+  }
+
+  @override
+  Future<void> signUp(String email, String password, String? inviteCode) =>
+      _do('signUp $email ${inviteCode ?? ''}', signIn: signUpSignsIn);
   @override
   Future<void> confirmSignUp(String email, String code) => _do('confirm $email $code', signIn: true);
   @override
@@ -76,10 +90,10 @@ void main() {
     await tester.pumpAndSettle();
     await type(tester, 'account_email', ' Eltern@Example.com ');
     await type(tester, 'account_password', 'geheim123');
-    await type(tester, 'account_invite', 'ABCD-EFGH-IJKL-MNOP');
+    await type(tester, 'account_invite', 'ABCD-EF12-3456-7890');
     await submit(tester);
     expect(api.calls.last, startsWith('signUp'));
-    expect(api.calls.last, contains('ABCD-EFGH-IJKL-MNOP'));
+    expect(api.calls.last, contains('ABCD-EF12-3456-7890'));
     expect(find.textContaining('Code an eltern@example.com'), findsOneWidget);
 
     await type(tester, 'account_code', '12345');
@@ -91,6 +105,59 @@ void main() {
     expect(api.calls.last, contains('confirm'));
     expect(find.text('Angemeldet als'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
+  });
+
+  testWidgets('Einladungslink: Code steht drin und gilt, nur E-Mail und Passwort, sofort angemeldet', (tester) async {
+    final api = FakeApi()..signUpSignsIn = true;
+    await tester.pumpWidget(
+        MaterialApp(home: AccountScreen(api: api, start: AuthStep.signUp, inviteCode: 'abcd-ef12-3456-7890')));
+    await tester.pumpAndSettle();
+    expect(api.calls, ['check ABCD-EF12-3456-7890']);
+    expect(find.byKey(const Key('account_invite_ok')), findsOneWidget);
+    expect(find.textContaining('„Familie“'), findsOneWidget);
+    expect(find.byKey(const Key('account_invite')), findsNothing, reason: 'Feld eingeklappt');
+    await type(tester, 'account_email', 'neu@example.com');
+    await type(tester, 'account_password', 'geheim123');
+    await submit(tester);
+    expect(api.calls.last, 'signUp neu@example.com ABCD-EF12-3456-7890');
+    expect(find.byKey(const Key('account_code')), findsNothing, reason: 'kein Mail-Code nötig');
+    expect(find.text('Konto angelegt. Du bist jetzt in „Familie“.'), findsOneWidget);
+    expect(find.text('Angemeldet als'), findsOneWidget);
+  });
+
+  testWidgets('Einladungscode wird beim Tippen geprüft, ungültig sperrt das Anlegen', (tester) async {
+    final api = FakeApi();
+    await tester.pumpWidget(MaterialApp(home: AccountScreen(api: api, start: AuthStep.signUp)));
+    await type(tester, 'account_invite', 'ABCD');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.calls, isEmpty, reason: 'unvollständig: noch nicht fragen');
+    await type(tester, 'account_invite', 'FFFF-FFFF-FFFF-FFFF');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.calls, ['check FFFF-FFFF-FFFF-FFFF']);
+    expect(find.textContaining('Code gilt nicht'), findsOneWidget);
+    await type(tester, 'account_email', 'neu@example.com');
+    await type(tester, 'account_password', 'geheim123');
+    await submit(tester);
+    expect(api.calls.where((c) => c.startsWith('signUp')), isEmpty);
+    expect(find.textContaining('Bitte um einen neuen Code'), findsOneWidget);
+
+    await type(tester, 'account_invite', 'abcd ef12 3456 7890');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Einladung zu „Familie“'), findsOneWidget);
+    expect(find.textContaining('Bitte um einen neuen Code'), findsNothing, reason: 'alter Fehler weg');
+    await submit(tester);
+    expect(api.calls.last, 'signUp neu@example.com ABCD-EF12-3456-7890');
+    expect(find.byKey(const Key('account_code')), findsOneWidget, reason: 'Bestätigung an: Code aus der Mail');
+  });
+
+  test('Einladungslink lesen', () {
+    expect(AuthLink.inviteCode(Uri.parse('https://x.io/app/?einladung=abcd-ef12-3456-7890')), 'ABCD-EF12-3456-7890');
+    expect(AuthLink.inviteCode(Uri.parse('https://x.io/app/#/?einladung=ABCDEF1234567890')), 'ABCD-EF12-3456-7890');
+    expect(AuthLink.inviteCode(Uri.parse('https://x.io/app/')), isNull);
+    expect(AuthLink.inviteCode(Uri.parse('https://x.io/app/?einladung=')), isNull);
+    expect(AuthLink.parse(Uri.parse('https://x.io/app/?einladung=ABCD')), isNull, reason: 'kein Mail-Link');
   });
 
   testWidgets('Passwort vergessen: Code anfordern, mit Code neues Passwort setzen', (tester) async {

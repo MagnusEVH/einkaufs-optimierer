@@ -21,7 +21,11 @@ class AccountScreen extends StatefulWidget {
 
   /// Hinweis beim Öffnen, z. B. "Link abgelaufen".
   final String? startMessage;
-  const AccountScreen({super.key, this.api = const AccountApi(), this.start = AuthStep.signIn, this.startMessage});
+
+  /// Code aus dem Einladungslink: steht schon im Feld und wird gleich geprüft.
+  final String? inviteCode;
+  const AccountScreen(
+      {super.key, this.api = const AccountApi(), this.start = AuthStep.signIn, this.startMessage, this.inviteCode});
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -34,6 +38,10 @@ class _AccountScreenState extends State<AccountScreen> {
   final _invite = TextEditingController();
   final _code = TextEditingController();
   bool _showPassword = false;
+  Timer? _inviteDebounce;
+
+  /// Code kam per Link: Feld eingeklappt, solange er gilt ("Anderen Code" klappt es auf).
+  bool _inviteFromLink = false;
   String? _doneMessage;
   StreamSubscription<Object?>? _sub;
   Timer? _tick;
@@ -44,6 +52,12 @@ class _AccountScreenState extends State<AccountScreen> {
   void initState() {
     super.initState();
     if (widget.startMessage != null) flow.error = widget.startMessage;
+    final code = widget.inviteCode;
+    if (code != null && code.isNotEmpty) {
+      _invite.text = code;
+      _inviteFromLink = true;
+      unawaited(flow.checkInvite(code));
+    }
     flow.addListener(_onFlow);
     _sub = api.changes.listen((_) {
       if (mounted) setState(() {});
@@ -54,6 +68,7 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() {
     _sub?.cancel();
     _tick?.cancel();
+    _inviteDebounce?.cancel();
     flow.removeListener(_onFlow);
     flow.dispose();
     for (final c in [_email, _password, _invite, _code]) {
@@ -99,10 +114,22 @@ class _AccountScreenState extends State<AccountScreen> {
         ok = await flow.signIn(_email.text, _password.text);
         if (ok && api.isSignedIn) unawaited(SupabaseService.touchLastSeen());
       case AuthStep.signUp:
+        _inviteDebounce?.cancel();
         ok = await flow.signUp(_email.text, _password.text, _invite.text);
+        if (ok && api.isSignedIn) {
+          // Server hat gleich angemeldet (ohne Code aus der Mail)
+          _doneMessage = flow.inviteInfo != null
+              ? 'Konto angelegt. Du bist jetzt in „${flow.inviteInfo!.household}“.'
+              : 'Konto angelegt. Du bist angemeldet.';
+          unawaited(SupabaseService.touchLastSeen());
+        }
       case AuthStep.verifySignup:
         ok = await flow.verifySignup(_code.text);
-        if (ok) _doneMessage = 'E-Mail bestätigt. Du bist angemeldet.';
+        if (ok) {
+          _doneMessage = flow.inviteInfo != null
+              ? 'E-Mail bestätigt. Du bist jetzt in „${flow.inviteInfo!.household}“.'
+              : 'E-Mail bestätigt. Du bist angemeldet.';
+        }
       case AuthStep.forgot:
         ok = await flow.requestReset(_email.text);
         if (ok) _code.clear();
@@ -206,6 +233,11 @@ class _AccountScreenState extends State<AccountScreen> {
         _Note.info(flow.info!),
         const SizedBox(height: AppSpace.l),
       ],
+      // Einladung zuerst: Sie entscheidet, ob Registrieren überhaupt geht
+      if (s == AuthStep.signUp) ...[
+        ..._inviteSection(),
+        const SizedBox(height: AppSpace.m),
+      ],
       if (emailEditable)
         TextField(
           key: const Key('account_email'),
@@ -262,17 +294,6 @@ class _AccountScreenState extends State<AccountScreen> {
           onSubmitted: (_) => _submit(),
         ),
       ],
-      if (s == AuthStep.signUp) ...[
-        const SizedBox(height: AppSpace.m),
-        TextField(
-          key: const Key('account_invite'),
-          controller: _invite,
-          textCapitalization: TextCapitalization.characters,
-          autocorrect: false,
-          decoration:
-              const InputDecoration(labelText: 'Einladungscode (falls vorhanden)', hintText: 'XXXX-XXXX-XXXX-XXXX'),
-        ),
-      ],
       if (flow.error != null) ...[
         const SizedBox(height: AppSpace.l),
         _Note.error(flow.error!),
@@ -307,9 +328,77 @@ class _AccountScreenState extends State<AccountScreen> {
     ];
   }
 
+  /// Einladungscode mit Prüfung beim Tippen. Kam er per Link und gilt, steht
+  /// statt des Felds nur noch "Du bist eingeladen" da.
+  List<Widget> _inviteSection() {
+    final state = flow.invite;
+    final info = flow.inviteInfo;
+    if (_inviteFromLink && state == InviteState.valid && info != null) {
+      return [
+        _Note.ok(
+          'Du bist eingeladen zu „${info.household}“${info.owner ? ' (mit gleichen Rechten)' : ''}. '
+          'Jetzt nur noch E-Mail und Passwort.',
+          key: const Key('account_invite_ok'),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            key: const Key('account_invite_change'),
+            onPressed: () => setState(() => _inviteFromLink = false),
+            child: const Text('Anderen Code eingeben'),
+          ),
+        ),
+      ];
+    }
+    final (IconData? icon, Color color, String? text) = switch (state) {
+      InviteState.checking => (null, AppColors.inkMuted, 'Code wird geprüft …'),
+      InviteState.valid => (
+          Icons.check_circle,
+          AppColors.primaryDark,
+          'Einladung zu „${info?.household ?? ''}“${info?.owner == true ? ' (mit gleichen Rechten)' : ''}'
+        ),
+      InviteState.invalid => (Icons.error_outline, AppColors.danger, 'Code gilt nicht: vertippt, abgelaufen oder benutzt'),
+      InviteState.unknown => (Icons.wifi_off, AppColors.inkMuted, 'Gerade nicht prüfbar, wird beim Anlegen geprüft'),
+      InviteState.empty => (null, AppColors.inkMuted, null),
+    };
+    return [
+      TextField(
+        key: const Key('account_invite'),
+        controller: _invite,
+        textCapitalization: TextCapitalization.characters,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          labelText: 'Einladungscode',
+          hintText: 'XXXX-XXXX-XXXX-XXXX',
+          suffixIcon: icon == null ? null : Icon(icon, color: color),
+        ),
+        onChanged: (v) {
+          _inviteDebounce?.cancel();
+          _inviteDebounce = Timer(const Duration(milliseconds: 350), () => flow.checkInvite(v));
+        },
+      ),
+      if (text != null)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.xs, left: AppSpace.xs),
+          child: Row(children: [
+            if (state == InviteState.checking) ...[
+              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5)),
+              const SizedBox(width: AppSpace.s),
+            ],
+            Expanded(
+              child: Text(text, key: const Key('account_invite_status'), style: AppText.small.copyWith(color: color)),
+            ),
+          ]),
+        ),
+    ];
+  }
+
   String? _intro(AuthStep s) => switch (s) {
-        AuthStep.signUp => 'Registrieren geht mit einem Einladungscode aus einem bestehenden Haushalt '
-            'oder mit einer freigeschalteten Adresse. Danach bekommst du einen Code per Mail.',
+        AuthStep.signUp when _inviteFromLink => null,
+        AuthStep.signUp => 'Registrieren geht mit dem Einladungscode, den du von jemandem aus einem Haushalt '
+            'bekommen hast. Mit dem Einladungslink steht er schon drin.',
         AuthStep.forgot => 'Wir schicken dir einen Code per Mail. Damit setzt du hier in der App ein neues Passwort.',
         AuthStep.linkFailed => 'Kein Problem: Fordere einfach einen Code an und gib ihn hier in der App ein.',
         _ => null,
@@ -522,14 +611,13 @@ class _Note extends StatelessWidget {
   final String text;
   final Color color;
   final Color ink;
-  const _Note({required this.text, required this.color, required this.ink});
   const _Note.info(this.text)
       : color = AppColors.infoSoft,
         ink = AppColors.info;
   const _Note.error(this.text)
       : color = AppColors.dangerSoft,
         ink = AppColors.danger;
-  const _Note.ok(this.text)
+  const _Note.ok(this.text, {super.key})
       : color = AppColors.primaryFaint,
         ink = AppColors.primaryDark;
 

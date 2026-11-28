@@ -8,7 +8,6 @@ import '../../core/services/supabase_service.dart';
 import '../account/account_screen.dart';
 import '../../core/services/app_version.dart';
 import '../../core/services/telemetry.dart';
-import '../admin/admin_dashboard_screen.dart';
 import '../../core/app_navigation.dart';
 import '../../core/services/app_links.dart';
 import '../stores_map/my_stores_screen.dart';
@@ -460,43 +459,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: _confirmDeleteAccount,
                 ),
               ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Developer & Administration Area (nur im Debug-Build)
-          if (kDebugMode)
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: AppRadius.medium,
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-            ),
-            child: ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: AppRadius.small,
-                ),
-                child: const Icon(Icons.analytics_rounded, color: AppColors.primary),
-              ),
-              title: const Text(
-                'Entwickler-Cockpit & Analytics',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-              ),
-              subtitle: const Text(
-                'Nutzungsstatistiken, DAU/MAU, Live-Events & Fehlerprotokoll',
-                style: TextStyle(fontSize: 12),
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.inkSubtle),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
-                );
-              },
             ),
           ),
 
