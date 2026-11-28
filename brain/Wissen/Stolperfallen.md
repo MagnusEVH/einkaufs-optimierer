@@ -55,3 +55,4 @@ Ein alter Cache-Worker (vor PR #29, stale-while-revalidate) kann Programmteile v
 - **Supabase signUp mit schon bestätigter Adresse:** kein Fehler, aber keine Mail (Schutz vor Ausspähen). Erkennbar an `user.identities` leer → App meldet "Konto gibt es schon". [[2026-11-28 Mail-Link 404]]
 - **PowerShell-Hilfsfunktion `R`** ruft Invoke-History auf (eingebauter Alias). Hilfsfunktionen nie wie Aliase nennen. [[2026-11-28 Logo Start Dashboard]]
 - **CI-Läufe brechen sich ab:** gemeinsame concurrency-Gruppe für alle Läufe bricht wartende PR-Läufe ab. Gruppe nur am deploy-Job. [[2026-11-28 Logo Start Dashboard]]
+- **Temp und Caches liegen auf E** (seit 28.11., C ist knapp): Benutzer-Variablen `TEMP`/`TMP` = `E:\Temp`, `PUB_CACHE` = `E:\Caches\pub`, `npm_config_cache` = `E:\Caches\npm`, `PIP_CACHE_DIR`, `GRADLE_USER_HOME` unter `E:\Caches`. Gilt erst für neu gestartete Programme
