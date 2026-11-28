@@ -11,9 +11,9 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
+# Nur das Veröffentlichen läuft nacheinander (siehe deploy). Tests von PRs
+# laufen parallel; eine gemeinsame Warteschlange hat wartende PR-Läufe
+# abgebrochen (Dependabot-PRs ohne Tests, 28.11.2026).
 
 jobs:
   test:
@@ -112,6 +112,9 @@ jobs:
   deploy:
     needs: build
     if: github.event_name != 'pull_request'
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

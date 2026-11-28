@@ -54,3 +54,4 @@ Ein alter Cache-Worker (vor PR #29, stale-while-revalidate) kann Programmteile v
 - **Supabase-Mail-Links → 404:** Ohne `redirectTo` (bzw. wenn es nicht unter Redirect URLs steht) leitet Supabase auf die Site URL. Auf GitHub Pages muss der Repo-Pfad dabei sein (`/einkaufs-optimierer/`). [[2026-11-28 Mail-Link 404]]
 - **Supabase signUp mit schon bestätigter Adresse:** kein Fehler, aber keine Mail (Schutz vor Ausspähen). Erkennbar an `user.identities` leer → App meldet "Konto gibt es schon". [[2026-11-28 Mail-Link 404]]
 - **PowerShell-Hilfsfunktion `R`** ruft Invoke-History auf (eingebauter Alias). Hilfsfunktionen nie wie Aliase nennen. [[2026-11-28 Logo Start Dashboard]]
+- **CI-Läufe brechen sich ab:** gemeinsame concurrency-Gruppe für alle Läufe bricht wartende PR-Läufe ab. Gruppe nur am deploy-Job. [[2026-11-28 Logo Start Dashboard]]
