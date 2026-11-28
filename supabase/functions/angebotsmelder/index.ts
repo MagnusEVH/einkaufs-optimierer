@@ -42,6 +42,20 @@ type Offer = {
   validityDates?: { from?: string; to?: string }[];
 };
 
+/** Server-Schlüssel: neue Projekte haben SUPABASE_SECRET_KEYS (JSON), ältere den service_role-Key. */
+function serverKey(): string {
+  try {
+    const keys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    const k = keys.default ?? Object.values(keys)[0];
+    if (typeof k === 'string' && k) return k;
+  } catch (_) {
+    // weiter mit dem alten Schlüssel
+  }
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!legacy) throw new Error('Kein Server-Schlüssel in der Umgebung');
+  return legacy;
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
@@ -196,11 +210,7 @@ async function daily(db: SupabaseClient) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
-  const db = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    { auth: { persistSession: false } },
-  );
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, serverKey(), { auth: { persistSession: false } });
   try {
     const body = await req.json().catch(() => ({}));
     if (body.mode === 'search') return await search(db, req, String(body.q ?? ''), String(body.zip ?? ''));
