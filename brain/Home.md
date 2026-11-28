@@ -28,12 +28,14 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Suche nach Grundartikeln mit Sorte und Menge (PR #39). Aufräumen: CI-Analyze-Gate, Dependabot, Edge Functions archiviert, Backup-Repo.
 - Logo (Familienwappen), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
 - Einladen in die App (jedes Konto) oder in eine Gruppe, per Link mit geprüftem Code. Bestätigung per Mail-Link („Erfolgreich, Tab schließen“), App meldet selbst an. Benutzername Pflicht, alte Konten werden gefragt. Altes Cockpit entfernt.
-- Letzte Session: [[2026-11-28 Registrierung einfach]]
+- Angebotsmelder: Produkt merken, Angebote in der Nähe oben im Angebote-Tab (Quelle marktguru, inoffiziell). Bereitstellen offen.
+- Letzte Session: [[2026-11-28 Angebotsmelder]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
+- [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 gebaut, Bereitstellen und Push offen)
 - [[Mobile-Builds]] – niedrig
 
 Alle Baustellen, Entscheidungen und Sessions als Tabelle: [[Übersicht.base|Übersicht]]

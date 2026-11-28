@@ -28,6 +28,9 @@ import '../household/household_screen.dart';
 import '../account/account_screen.dart';
 import '../../core/services/list_sync.dart';
 import '../../core/services/household_service.dart';
+import '../../core/services/offer_watch_service.dart';
+import '../../core/services/telemetry.dart';
+import '../offer_alert/offer_alert_section.dart';
 
 /// Unsicher zugeordneter Freitext, den der Nutzer prüfen sollte.
 bool itemNeedsCheck(ShoppingListItem item) {
@@ -206,6 +209,27 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   onPressed: () => Navigator.pop(ctx),
                   child: const Text('Fertig'),
                 ),
+                // Angebotsmelder: Bescheid geben, wenn das in der Nähe im Angebot ist
+                if (const OfferWatchApi().available) ...[
+                  const SizedBox(height: AppSpace.s),
+                  OutlinedButton.icon(
+                    key: const Key('item_offer_alert'),
+                    icon: const Icon(Icons.notifications_none),
+                    label: const Text('Melden, wenn im Angebot'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Telemetry.track('offer_watch_from_item');
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OfferWatchSearchScreen(
+                            initialQuery: current.matchedProduct?.brand ?? current.rawText,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
                 if (group == null || !group.hasVariants) ...[
                   const SizedBox(height: AppSpace.s),
                   OutlinedButton.icon(
