@@ -19,6 +19,7 @@ import 'core/services/supabase_service.dart';
 import 'core/services/telemetry.dart';
 import 'features/account/account_screen.dart';
 import 'features/account/auth_flow.dart';
+import 'features/account/username_prompt.dart';
 import 'features/my_apps/balance_scan_flow.dart';
 import 'features/my_apps/my_apps_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
@@ -171,13 +172,17 @@ class _EinkaufsOptimiererAppState extends State<EinkaufsOptimiererApp> {
       return say(e.message);
     }
     if (info == null) return say(AuthFlow.inviteInvalidText);
+    if (info.isApp) {
+      return say('Das ist eine Einladung in die App. Du hast schon ein Konto, du brauchst sie nicht.');
+    }
     if (!ctx.mounted) return;
     final yes = await showDialog<bool>(
       context: ctx,
       builder: (d) => AlertDialog(
         title: const Text('Einladung'),
-        content: Text('Möchtest du „${info!.household}“ beitreten'
-            '${info.owner ? ', mit gleichen Rechten wie der Einladende' : ''}?'),
+        content: Text('${info!.from == null ? '' : '${info.from} lädt dich ein. '}'
+            'Möchtest du „${info.household}“ beitreten'
+            '${info.owner ? ', mit gleichen Rechten' : ''}?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Nicht jetzt')),
           FilledButton(
@@ -241,9 +246,13 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     ));
   }
 
+  /// Konten ohne Benutzernamen werden einmal danach gefragt
+  final _username = UsernameWatcher();
+
   @override
   void dispose() {
     _lifecycle.dispose();
+    _username.dispose();
     AppTab.current.removeListener(_onTabChanged);
     super.dispose();
   }
@@ -251,6 +260,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   @override
   void initState() {
     super.initState();
+    _username.start(() => context);
     AppTab.current.addListener(_onTabChanged);
     if (_currentIndex < _tabScreens.length) Telemetry.screen(_tabScreens[_currentIndex]);
     _lifecycle = AppLifecycleListener(onResume: _onResume);

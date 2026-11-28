@@ -27,7 +27,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Zwei Geräte teilen die Liste. Liste zeigt nur das Ding, Menge freiwillig mit Einheit (Branch `claude/menge-einheit`).
 - Suche nach Grundartikeln mit Sorte und Menge (PR #39). Aufräumen: CI-Analyze-Gate, Dependabot, Edge Functions archiviert, Backup-Repo.
 - Logo (Familienwappen), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
-- Registrierung per Einladungslink (Code steht drin und wird sofort geprüft), Mail-Code entfällt, wenn „Confirm email“ aus ist. Altes Cockpit entfernt.
+- Einladen in die App (jedes Konto) oder in eine Gruppe, per Link mit geprüftem Code. Bestätigung per Mail-Link („Erfolgreich, Tab schließen“), App meldet selbst an. Benutzername Pflicht, alte Konten werden gefragt. Altes Cockpit entfernt.
 - Letzte Session: [[2026-11-28 Registrierung einfach]]
 
 ## Offene Baustellen

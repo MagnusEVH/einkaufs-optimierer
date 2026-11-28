@@ -5,21 +5,34 @@ modell: opus
 status: erledigt
 ---
 
-# 2026-11-28 Registrierung einfacher, altes Cockpit weg
+# 2026-11-28 Registrierung einfacher, Einladungen, Benutzername
 
 ## Erledigt
-- Altes In-App-Cockpit (`features/admin/`, Fantasiezahlen) entfernt, samt Abruf-Helfern in `analytics_service.dart`. Ersatz ist das Dashboard unter `/dev/`
-- Einladungslink: Teilen schickt `…/einkaufs-optimierer/?einladung=CODE`
-  - Ohne Konto: Registrieren öffnet sich mit dem Code, der Code wird sofort geprüft, das Feld ist eingeklappt („Du bist eingeladen zu …“). Nur noch E-Mail und Passwort. Danach geht es direkt in die App, der Startbildschirm wird übersprungen
-  - Mit Konto: Rückfrage „… beitreten?“, dann Beitritt
-- Code wird schon beim Tippen geprüft (✓ Haushalt / ✗ gilt nicht). Ein ungültiger Code sperrt „Konto anlegen“. Neue Migration `20261128000003_einladung_pruefen.sql` mit `check_invitation` (anon, verbraucht nichts, 300 Fehlversuche pro Stunde insgesamt), RLS-Test dazu (33 grün)
-- Mail-Code: Die App kann jetzt beides. Meldet Supabase nach dem Registrieren gleich an (E-Mail-Bestätigung aus), entfällt der Code. Sonst bleibt alles wie bisher
-- Ereignisse: `invite_checked{valid}`, `invite_link_opened{signed_in}`, `signup_ok{instant}`, `start_done{via: invite_link}`
+- Altes In-App-Cockpit (`features/admin/`, Fantasiezahlen) entfernt. Ersatz: `/dev/`
+- **Zwei Einladungsarten**
+  - In die App: Profil → „Leute in die App einladen“. Jedes Konto darf das, höchstens 10 pro Tag. Der Neue bekommt nach der Bestätigung einen eigenen Haushalt. Migration `20261128000004_app_einladung.sql`
+  - In eine Gruppe: wie bisher unter Haushalt. Der Neue ist nach der Bestätigung direkt in der Gruppe
+- **Einladungslink** `…/?einladung=CODE`
+  - Ohne Konto: Der Code ist eingetragen und schon geprüft („Magnus lädt dich …“). Es fehlen nur Name, E-Mail und Passwort, danach geht es direkt in die App
+  - Mit Konto: Gruppe → Rückfrage „beitreten?“. App-Einladung → Hinweis „brauchst du nicht“
+- Code wird beim Tippen geprüft (`check_invitation`, Migration 6, anon, verbraucht nichts, gedrosselt)
+- **Bestätigung per Link**
+  - Die Mail führt auf `app/web/bestaetigt/`: „Erfolgreich, du kannst den Tab hier schließen und zurückkehren“
+  - Die App sieht alle 15 s und beim Zurückkehren nach, ob bestätigt ist (Anmelden im Hintergrund, höchstens 10 Minuten). Knopf „Ich habe den Link angetippt“. Der Code aus derselben Mail geht weiter als Ersatz
+  - Mail-Vorlage: [[Mail-Versand einrichten]]
+- **Benutzername** (`profiles.display_name`): Pflicht beim Registrieren, 2–30 Zeichen, darf doppelt vorkommen. Konten ohne Namen fragt ein Dialog nach dem Start oder Anmelden
+- Ereignisse:
+  - `invite_checked{valid}`, `invite_link_opened`, `invite_created{kind}`
+  - `signup_submitted{invite, kind}`, `signup_verify_ok{via: link|code}`
+  - `username_prompt_shown`, `username_set`
+- Tests: Flutter 169 grün, RLS 36 grün
 
-## Offen
-- Nutzer: Migration 6 im SQL-Editor einspielen (vor dem Merge)
-- Nutzer entscheidet: Supabase → Authentication → Sign In / Providers → Email → „Confirm email“ aus. Dann gibt es keinen Mail-Code mehr. Preis: Bei einer vertippten Adresse geht „Passwort vergessen“ nicht. Eine fremde Adresse kann nur eintragen, wer einen Code hat
-- iPhone: Ein Link aus Nachrichten öffnet Safari, nicht die Home-Bildschirm-App (getrennter Speicher). Wer sich in Safari registriert, meldet sich in der Home-Bildschirm-App einmal an (der Schlüsselbund füllt das Passwort aus)
+## Offen (Nutzer)
+- Migrationen 6 und 7 im SQL-Editor ausführen, dann PR mergen
+- Supabase → Emails → Templates → „Confirm sign up“: neue Vorlage einfügen. „Confirm email“ bleibt **an**
 
 ## Gelernt
-- Kein Python auf dem PC. Perl-Ersetzungen über mehrere Zeilen greifen bei CRLF-Dateien nicht (still ohne Wirkung), dafür das Edit-Werkzeug nehmen
+- Kein Python auf dem PC. Perl-Ersetzungen über mehrere Zeilen greifen in CRLF-Dateien nicht (still ohne Wirkung), dafür das Edit-Werkzeug nehmen
+- Widget-Tests: Längere Formulare rutschen unter den 800×600-Testbildschirm. Vor `tap` `ensureVisible` aufrufen
+- Chrome headless: Fensterbreite unter ~500 px wird ignoriert, Screenshots schmaler Seiten wirken abgeschnitten
+- Supabase drosselt Anmeldungen (etwa 30 pro 5 Minuten pro IP). Darum nur alle 15 s nachsehen, ob bestätigt ist

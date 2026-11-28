@@ -331,26 +331,33 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
 }
 
 /// Zeigt den neuen Code einmal an, mit Teilen und Kopieren.
+/// [household] null = Einladung in die App (eigene Liste, keine Gruppe).
 Future<void> showInviteCode(BuildContext context,
-    {required String code, required String household, required HouseholdRole role}) {
+    {required String code, String? household, HouseholdRole role = HouseholdRole.member}) {
   // Der Link trägt den Code beim Registrieren selbst ein (oder fragt mit
   // Konto, ob man beitreten will). Der Code steht als Ersatz dabei.
-  final text = 'Einladung zu "$household" im Einkaufs-Optimierer: ${SupabaseService.inviteLink(code)}\n'
-      'Link öffnen, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
-      'Code, falls gefragt: $code';
+  final link = SupabaseService.inviteLink(code);
+  final text = household == null
+      ? 'Ich lade dich in den Einkaufs-Optimierer ein (Einkaufsliste mit Preisvergleich): $link\n'
+          'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
+          'Code, falls gefragt: $code'
+      : 'Einladung in die Gruppe "$household" im Einkaufs-Optimierer: $link\n'
+          'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
+          'Code, falls gefragt: $code';
+  final who = household == null
+      ? 'Gilt für eine Person, die damit ein eigenes Konto mit eigener Liste bekommt.'
+      : role == HouseholdRole.owner
+          ? 'Gilt für eine Person, mit gleichen Rechten wie du.'
+          : 'Gilt für eine Person als Mitglied.';
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Einladungscode'),
+      title: Text(household == null ? 'In die App einladen' : 'In die Gruppe einladen'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         SelectableText(code, key: const Key('invite_code'), style: AppText.figure.copyWith(fontSize: 22)),
         const SizedBox(height: AppSpace.m),
         Text(
-          role == HouseholdRole.owner
-              ? 'Gilt für eine Person, mit gleichen Rechten wie du. Nur jetzt sichtbar. '
-                  'Teilen schickt einen Link, der den Code selbst einträgt.'
-              : 'Gilt für eine Person als Mitglied. Nur jetzt sichtbar. '
-                  'Teilen schickt einen Link, der den Code selbst einträgt.',
+          '$who Nur jetzt sichtbar. Teilen schickt einen Link, der den Code selbst einträgt.',
           style: AppText.small,
         ),
       ]),

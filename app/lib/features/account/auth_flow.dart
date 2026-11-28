@@ -2,9 +2,12 @@
 //
 // Ablauf für Anmelden, Registrieren und Passwort zurücksetzen, ohne Oberfläche.
 //
-// Grundsatz: Alles geht per Code aus der Mail, man bleibt in der App. Der Link
-// in der Mail ist nur ein Notnagel (siehe [AuthLink]). Jeder Schritt hat einen
-// nächsten Schritt und einen Weg zurück, jeder Fehler eine passende Aktion.
+// Registrieren: Die Mail enthält einen Bestätigungslink. Er öffnet die Seite
+// web/bestaetigt/ ("Erfolgreich, Tab schließen"); die App merkt die
+// Bestätigung selbst (Anmelden im Hintergrund) und macht weiter. Der Code aus
+// der Mail geht weiter als Ersatz. Passwort zurücksetzen läuft per Code.
+// Jeder Schritt hat einen nächsten Schritt und einen Weg zurück, jeder Fehler
+// eine passende Aktion.
 
 import 'dart:async';
 
@@ -19,8 +22,8 @@ class AccountApi {
   String? get email => SupabaseService.currentUser?.email;
   Stream<Object?> get changes => SupabaseService.authChanges;
   Future<void> signIn(String email, String password) => SupabaseService.signIn(email, password);
-  Future<void> signUp(String email, String password, String? inviteCode) =>
-      SupabaseService.signUp(email, password, inviteCode: inviteCode);
+  Future<void> signUp(String email, String password, String? inviteCode, {String? username}) =>
+      SupabaseService.signUp(email, password, inviteCode: inviteCode, displayName: username);
   Future<void> confirmSignUp(String email, String code) => SupabaseService.confirmSignUp(email, code);
   Future<void> resendSignUpCode(String email) => SupabaseService.resendSignUpCode(email);
   Future<void> requestPasswordReset(String email) => SupabaseService.requestPasswordReset(email);
@@ -139,10 +142,12 @@ class AuthFlow extends ChangeNotifier {
     Telemetry.track('signin_submitted');
     final ok = await _run(() => api.signIn(_email, password), onError: (e) async {
       if (e.kind == AuthErrorKind.emailNotConfirmed) {
-        // Noch nicht bestätigt: direkt zur Code-Eingabe, neuen Code schicken
+        // Noch nicht bestätigt: auf den Link warten, neue Mail schicken
+        _password = password;
         goTo(AuthStep.verifySignup);
         await _send(() => api.resendSignUpCode(_email),
-            info: 'Deine E-Mail ist noch nicht bestätigt. Wir haben dir einen neuen Code an $_email geschickt.');
+            info: 'Deine E-Mail ist noch nicht bestätigt. Wir haben dir eine neue Mail an $_email geschickt. '
+                'Tippe dort auf den Link, danach geht es hier von selbst weiter.');
         return true;
       }
       if (e.kind == AuthErrorKind.invalidCredentials) actions = const [AuthAction.forgotPassword];
@@ -207,17 +212,21 @@ class AuthFlow extends ChangeNotifier {
   }
 
   /// Legt das Konto an. Meldet der Server gleich an (E-Mail-Bestätigung im
-  /// Dashboard aus), ist man fertig. Sonst kommt der Code per Mail.
-  Future<bool> signUp(String email, String password, String? inviteCode) async {
+  /// Dashboard aus), ist man fertig. Sonst kommt eine Mail mit Link (und Code).
+  /// [username] ist Pflicht, wenn angegeben (die Oberfläche gibt ihn immer mit).
+  Future<bool> signUp(String email, String password, String? inviteCode, {String? username}) async {
     final code = normCode(inviteCode ?? '');
     final withInvite = code.isNotEmpty;
     if (withInvite && invite != InviteState.valid && invite != InviteState.unknown) await checkInvite(code);
     if (withInvite && invite == InviteState.invalid) return _fail(inviteInvalidText);
-    final problem = checkEmail(email) ?? checkPassword(password);
+    final problem =
+        (username == null ? null : checkUsername(username)) ?? checkEmail(email) ?? checkPassword(password);
     if (problem != null) return _fail(problem);
     _email = normEmail(email);
-    Telemetry.track('signup_submitted', props: {'invite': withInvite});
-    final ok = await _run(() => api.signUp(_email, password, withInvite ? code : null), onError: (e) async {
+    _password = password;
+    Telemetry.track('signup_submitted', props: {'invite': withInvite, if (withInvite) 'kind': inviteKind});
+    final ok = await _run(() => api.signUp(_email, password, withInvite ? code : null, username: username?.trim()),
+        onError: (e) async {
       if (e.kind == AuthErrorKind.userExists) {
         actions = const [AuthAction.goSignIn, AuthAction.forgotPassword];
       }
@@ -230,12 +239,48 @@ class AuthFlow extends ChangeNotifier {
     final instant = ok && api.isSignedIn;
     _result('signup', ok, {'invite': withInvite, if (ok) 'instant': instant});
     if (instant) {
+      _password = null;
       Telemetry.first('first_account_confirmed');
     } else if (ok) {
       _startCooldown();
-      goTo(AuthStep.verifySignup, info: 'Wir haben dir einen Code an $_email geschickt. Gib ihn hier ein.');
+      goTo(AuthStep.verifySignup,
+          info: 'Fast geschafft: Wir haben dir eine Mail an $_email geschickt. Tippe dort auf den Link. '
+              'Danach geht es hier von selbst weiter.');
     }
     return ok;
+  }
+
+  /// Art der geprüften Einladung fürs Dashboard: app, group oder unknown.
+  String get inviteKind => inviteInfo == null ? 'unknown' : (inviteInfo!.isApp ? 'app' : 'group');
+
+  /// Passwort nur im Speicher, solange auf den Bestätigungslink gewartet wird.
+  String? _password;
+
+  /// Kann die App selbst merken, dass der Link angetippt wurde?
+  bool get canAutoConfirm => _password != null;
+
+  /// Wurde der Link aus der Mail angetippt? Versucht still anzumelden.
+  /// true = bestätigt und angemeldet. [manual]: Knopf "Ich habe bestätigt",
+  /// dann mit Hinweis, falls noch nicht.
+  Future<bool> checkConfirmed({bool manual = false}) async {
+    final pw = _password;
+    if (pw == null || busy || _step != AuthStep.verifySignup) return false;
+    try {
+      await api.signIn(_email, pw);
+    } on AccountException catch (e) {
+      if (manual) {
+        info = e.kind == AuthErrorKind.emailNotConfirmed
+            ? 'Noch nicht bestätigt. Tippe in der Mail an $_email auf den Link. Keine Mail? Schau im Spam-Ordner nach.'
+            : e.message;
+        notifyListeners();
+      }
+      return false;
+    }
+    _password = null;
+    Telemetry.track('signup_verify_ok', props: {'via': 'link'});
+    Telemetry.first('first_account_confirmed');
+    notifyListeners();
+    return true;
   }
 
 
@@ -243,8 +288,11 @@ class AuthFlow extends ChangeNotifier {
     final problem = checkCode(code);
     if (problem != null) return _fail(problem);
     final ok = await _run(() => api.confirmSignUp(_email, code.trim()), onError: _codeError);
-    _result('signup_verify', ok);
-    if (ok) Telemetry.first('first_account_confirmed');
+    _result('signup_verify', ok, {'via': 'code'});
+    if (ok) {
+      _password = null;
+      Telemetry.first('first_account_confirmed');
+    }
     return ok;
   }
 
@@ -384,6 +432,15 @@ class AuthFlow extends ChangeNotifier {
   static String? checkEmail(String email) {
     final e = email.trim();
     return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e) ? null : 'Bitte eine gültige E-Mail-Adresse eingeben.';
+  }
+
+  /// Benutzername: 2 bis 30 Zeichen. Darf es mehrfach geben (die E-Mail
+  /// unterscheidet die Konten).
+  static String? checkUsername(String n) {
+    final t = n.trim();
+    if (t.length < 2) return 'Bitte einen Benutzernamen wählen (mindestens 2 Zeichen).';
+    if (t.length > 30) return 'Der Benutzername darf höchstens 30 Zeichen haben.';
+    return null;
   }
 
   static String? checkPassword(String p) => p.length < 8 ? 'Das Passwort braucht mindestens 8 Zeichen.' : null;

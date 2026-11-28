@@ -6,6 +6,8 @@ import '../../core/models/user_preferences.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../account/account_screen.dart';
+import '../../core/services/household_service.dart';
+import '../household/household_screen.dart' show showInviteCode;
 import '../../core/services/app_version.dart';
 import '../../core/services/telemetry.dart';
 import '../../core/app_navigation.dart';
@@ -106,6 +108,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Einladung in die App (keine Gruppe): eigener Link, eigene Liste.
+  Future<void> _inviteToApp() async {
+    try {
+      final code = await const HouseholdApi().inviteToApp();
+      Telemetry.track('invite_created', props: {'kind': 'app'});
+      if (mounted) await showInviteCode(context, code: code);
+    } on AccountException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
 
@@ -128,6 +141,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 onTap: _openAccount,
               ),
             ),
+            if (SupabaseService.isSignedIn) ...[
+              const SizedBox(height: 8),
+              Card(
+                child: ListTile(
+                  key: const Key('profile_invite_app'),
+                  leading: const Icon(Icons.person_add_alt_1_outlined),
+                  title: const Text('Leute in die App einladen'),
+                  subtitle: const Text('Mit eigener Liste. In eine Gruppe lädst du unter Haushalt ein.'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _inviteToApp,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
           ],
           // ───────────────────────────────────────────────
