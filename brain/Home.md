@@ -29,7 +29,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Logo (Familienwappen), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
 - Einladen in die App (jedes Konto) oder in eine Gruppe, per Link mit geprüftem Code. Bestätigung per Mail-Link („Erfolgreich, Tab schließen“), App meldet selbst an. Benutzername Pflicht, alte Konten werden gefragt. Altes Cockpit entfernt.
 - Angebotsmelder: Produkt merken, Angebote in der Nähe oben im Angebote-Tab (Quelle marktguru, inoffiziell). Live seit 28.11.
-- Letzte Session: [[2026-11-28 Angebotsmelder]]
+- Alltagsartikel wie bei Bring! (Gurke, Klopapier …), keine roten „Bitte prüfen“ mehr für Artikel ohne Preis.
+- Letzte Session: [[2026-11-28 Alltagsartikel]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

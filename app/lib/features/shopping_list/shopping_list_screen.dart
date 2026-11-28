@@ -10,7 +10,6 @@ import '../../core/app_navigation.dart';
 import '../../core/models/item_amount.dart';
 import '../../core/models/list_item.dart';
 import '../../core/models/store.dart';
-import '../../core/services/catalog_service.dart';
 import '../../core/services/item_icons.dart';
 import '../../core/services/preferences_storage.dart';
 import '../../core/services/wallet_service.dart';
@@ -27,6 +26,7 @@ import 'shopping_list_controller.dart';
 import '../household/household_screen.dart';
 import '../account/account_screen.dart';
 import '../../core/services/list_sync.dart';
+import '../../core/services/grundartikel.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/offer_watch_service.dart';
 import '../../core/services/telemetry.dart';
@@ -41,9 +41,11 @@ bool itemNeedsCheck(ShoppingListItem item) {
           genericName(matched) == item.rawText ||
           ItemGroups.groupOf(matched)?.name == item.rawText);
   if (item.isChecked || explicit) return false;
-  // Text gehört klar zu einer anderen Warengruppe als das Produkt (z. B. "saft" → Thunfisch)
-  if (matched != null && ItemIcons.contradicts(item.rawText, matched)) return true;
-  return CatalogService.isUncertain(item.rawText);
+  // Nur echte Widersprüche: Text gehört klar zu einer anderen Warengruppe als
+  // das zugeordnete Produkt (z. B. "saft" → Thunfisch). Alltagsartikel ohne
+  // Preis (Gurke, Klopapier) und freier Text sind normal, nicht "prüfen"
+  // (Wunsch 28.11., Vorbild Bring!). Ohne Preis zählt unten nur "… ohne Preis".
+  return matched != null && ItemIcons.contradicts(item.rawText, matched);
 }
 
 String itemIcon(ShoppingListItem item) => ItemIcons.iconFor(item.rawText, product: item.matchedProduct);
@@ -61,6 +63,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   List<ItemGroup> _suggestions = [];
+  List<Grundartikel> _basics = [];
   bool _tiles = true;
 
   @override
@@ -87,7 +90,29 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     // Menge gehört nicht zur Suche: "500 g erdb" sucht "erdb"
     final name = parseItemInput(query).name;
     // Vorschläge sind Grundartikel: "eier" → "Eier", nicht drei Eier-Produkte
-    setState(() => _suggestions = name.trim().isEmpty ? [] : ItemGroups.search(name, limit: 5));
+    setState(() {
+      _suggestions = name.trim().isEmpty ? [] : ItemGroups.search(name, limit: 5);
+      // Dazu Alltagsartikel ohne Preis (Gurke, Klopapier), bis 5 Vorschläge
+      final known = {for (final g in _suggestions) g.name.toLowerCase()};
+      _basics = _suggestions.length >= 5
+          ? []
+          : Grundartikel.search(name, limit: 5)
+              .where((a) => !known.contains(a.name.toLowerCase()))
+              .take(5 - _suggestions.length)
+              .toList();
+    });
+  }
+
+  /// Alltagsartikel angetippt: wie Eintippen, nur mit dem richtigen Namen.
+  void _addBasic(Grundartikel a) {
+    // Menge aus der Eingabe bleibt ("2 gurk" → 2 × Gurke)
+    ref.read(shoppingListProvider.notifier).addItem(_inputController.text.trim(), name: a.name);
+    _inputController.clear();
+    setState(() {
+      _suggestions = [];
+      _basics = [];
+    });
+    _focusNode.requestFocus();
   }
 
   void _submitItem() {
@@ -95,7 +120,10 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     if (text.isEmpty) return;
     ref.read(shoppingListProvider.notifier).addItem(text);
     _inputController.clear();
-    setState(() => _suggestions = []);
+    setState(() {
+      _suggestions = [];
+      _basics = [];
+    });
     _focusNode.requestFocus(); // Schnell mehrere Artikel nacheinander eingeben
   }
 
@@ -109,7 +137,10 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           matchedProduct: group.hasVariants ? null : group.products.single,
         );
     _inputController.clear();
-    setState(() => _suggestions = []);
+    setState(() {
+      _suggestions = [];
+      _basics = [];
+    });
     if (id != null && group.hasVariants) {
       _focusNode.unfocus();
       _openItemById(id);
@@ -401,7 +432,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   : IconButton(tooltip: 'Hinzufügen', icon: const Icon(Icons.check_circle, color: AppColors.primary), onPressed: () => _submitItem()),
             ),
           ),
-          if (_suggestions.isNotEmpty)
+          if (_suggestions.isNotEmpty || _basics.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(top: AppSpace.s),
               decoration: BoxDecoration(
@@ -417,6 +448,10 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                     for (var i = 0; i < _suggestions.length; i++) ...[
                       if (i > 0) const Divider(indent: AppSpace.m + 36 + AppSpace.m),
                       _SuggestionRow(group: _suggestions[i], onTap: () => _addGroup(_suggestions[i])),
+                    ],
+                    for (var i = 0; i < _basics.length; i++) ...[
+                      if (i > 0 || _suggestions.isNotEmpty) const Divider(indent: AppSpace.m + 36 + AppSpace.m),
+                      _BasicSuggestionRow(item: _basics[i], onTap: () => _addBasic(_basics[i])),
                     ],
                   ],
                 ),
@@ -768,4 +803,43 @@ class _SuggestionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Vorschlag aus dem Alltagsartikel-Katalog (Gurke, Klopapier): ohne Preis,
+/// sonst wie ein Grundartikel aus dem Preis-Katalog.
+class _BasicSuggestionRow extends StatelessWidget {
+  final Grundartikel item;
+  final VoidCallback onTap;
+  const _BasicSuggestionRow({required this.item, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        key: Key('suggestion_${item.name}'),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: AppSpace.s),
+            child: Row(children: [
+              ItemIconBox(item.icon, size: 36),
+              const SizedBox(width: AppSpace.m),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong),
+                  const SizedBox(height: 1),
+                  Text(ItemIcons.byId(item.category).name, maxLines: 1, style: AppText.tiny),
+                ]),
+              ),
+              const SizedBox(width: AppSpace.s),
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: AppColors.primaryFaint, shape: BoxShape.circle),
+                child: const Icon(Icons.add_rounded, size: 20, color: AppColors.primary),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
