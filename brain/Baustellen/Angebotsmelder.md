@@ -15,7 +15,7 @@ Produkt merken → sehen, wenn eine Kette in der Nähe es im Angebot hat. Quelle
 - Schritt 2 (28.11.): Tabellen + RLS (Migration 8), Edge Function `angebotsmelder` (search/daily), GitHub Action täglich, Bereich oben im Angebote-Tab, Glocke im Listeneintrag. Merken nach Marke + Produkt aus echten Treffern, oder ganze Marke (`*`)
 
 ## Nächste Schritte
-- [ ] Migration 8 einspielen, Funktion bereitstellen (Verify JWT aus), Action einmal von Hand starten
+- [x] Migration 8 eingespielt, Funktion bereitgestellt, Verify JWT aus (Magnus), PR #47 gemergt, Action am 28.11. erfolgreich (0 gemerkte Produkte)
 - [ ] Schritt 3: Push-Nachricht aufs iPhone (Web-Push, VAPID, `sw.js`)
 - [ ] Lidl prüfen (tauchte in der Probe nicht auf)
 - [ ] Offiziellen Zugang bei marktguru anfragen
