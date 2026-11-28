@@ -6,18 +6,20 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="Intelligenter Einkaufs-Optimierer für Supermärkte & Drogerien">
-  <meta name="theme-color" content="#059669">
+  <meta name="description" content="Einkaufsliste mit Preisvergleich für Supermärkte und Drogerien, gemeinsam im Haushalt">
+  <meta name="theme-color" content="#F8F6F2">
 
   <!-- iOS PWA Meta Tags & Icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Einkaufs-Opt.">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+  <!-- Wappen fuer den Ladebildschirm frueh laden -->
+  <link rel="preload" as="image" href="icons/wappen-512.png">
 
   <title>Einkaufs-Optimierer</title>
   <link rel="manifest" href="manifest.json">
@@ -26,7 +28,7 @@
     body {
       margin: 0;
       padding: 0;
-      background-color: #F8FAFC;
+      background-color: #F8F6F2;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
       -webkit-tap-highlight-color: transparent;
@@ -41,10 +43,29 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #F8FAFC;
+      background: #F8F6F2;
       z-index: 9999;
       transition: opacity 0.4s ease-out;
     }
+    /* Gleiche Größe und Lage wie im Startbildschirm der App
+       (onboarding_screen.dart): Höhe 24 % (140–210 px), oben ein Drittel
+       der freien Fläche. So springt beim Übergang nichts. */
+    .crest {
+      --h: clamp(140px, 24vh, 210px);
+      position: absolute;
+      top: calc((100vh - var(--h)) / 3);
+      left: 50%;
+      translate: -50% 0;
+      height: var(--h);
+      width: auto;
+      filter: drop-shadow(0 6px 14px rgba(31, 27, 22, 0.12));
+      animation: breathe 2.4s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%, 100% { scale: 1; }
+      50% { scale: 1.025; }
+    }
+    @media (prefers-reduced-motion: reduce) { .crest { animation: none; } }
     .spinner {
       width: 44px;
       height: 44px;
@@ -54,10 +75,14 @@
       animation: spin 0.8s linear infinite;
     }
     .loading-text {
-      margin-top: 16px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #0F172A;
+      position: absolute;
+      top: calc((100vh - clamp(140px, 24vh, 210px)) / 3 + clamp(140px, 24vh, 210px) + 32px);
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 500;
+      color: #5E554A;
       letter-spacing: -0.2px;
     }
     #stuck {
@@ -86,8 +111,8 @@
 </head>
 <body>
   <div id="loading-container">
-    <div class="spinner"></div>
-    <div class="loading-text">Einkaufs-Optimierer lädt...</div>
+    <img class="crest" src="icons/wappen-512.png" alt="">
+    <div class="loading-text">Einkaufs-Optimierer</div>
     <div id="stuck">
       Das dauert ungewöhnlich lange. Oft hängt noch eine alte Version im Zwischenspeicher.
       <br><button type="button" id="stuck-reload">Zwischenspeicher leeren und neu laden</button>

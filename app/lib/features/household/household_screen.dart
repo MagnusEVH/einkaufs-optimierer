@@ -4,6 +4,7 @@
 // verwalten: Mitglieder, Einladen als Mitglied oder Mit-Owner, Rollen,
 // Entfernen, Austreten, eigener Name.
 
+import '../../core/services/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,6 +145,7 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
   @override
   void initState() {
     super.initState();
+    Telemetry.screen('haushalt');
     _load();
   }
 

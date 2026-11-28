@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Entwickler-Dashboard · Einkaufs-Optimierer</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="stylesheet" href="dev.css">
+</head>
+<body>
+  <!-- Anmeldung (nur Admin-Konten sehen Daten; die Prüfung macht der Server) -->
+  <main id="login" class="login" hidden>
+    <img src="../icons/wappen-512.png" alt="" class="login-crest">
+    <h1>Entwickler-Dashboard</h1>
+    <p class="muted">Mit deinem Konto aus der App anmelden. Daten sieht nur, wer als Admin eingetragen ist.</p>
+    <form id="login-form" autocomplete="on">
+      <label>E-Mail <input type="email" name="email" autocomplete="username" required></label>
+      <label>Passwort <input type="password" name="password" autocomplete="current-password" required></label>
+      <details id="config-box">
+        <summary>Server</summary>
+        <label>Supabase-URL <input name="url" placeholder="https://….supabase.co"></label>
+        <label>Publishable Key <input name="key" placeholder="sb_publishable_…"></label>
+      </details>
+      <button type="submit" class="primary">Anmelden</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="top">
+      <img src="../favicon.svg" alt="" class="top-logo">
+      <div class="top-title">
+        <strong>Entwickler-Dashboard</strong>
+        <span class="muted" id="stand">–</span>
+      </div>
+      <div class="filters" role="group" aria-label="Zeitraum">
+        <label>Zeitraum
+          <select id="days">
+            <option value="7">7 Tage</option>
+            <option value="30" selected>30 Tage</option>
+            <option value="90">90 Tage</option>
+            <option value="180">180 Tage</option>
+          </select>
+        </label>
+        <button id="reload" type="button">Neu laden</button>
+        <button id="logout" type="button" class="quiet">Abmelden</button>
+      </div>
+    </header>
+
+    <p id="error" class="error banner" role="alert" hidden></p>
+
+    <section aria-labelledby="h-overview">
+      <h2 id="h-overview">Überblick</h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section aria-labelledby="h-usage" class="card">
+      <div class="card-head">
+        <h2 id="h-usage">Aktive Geräte pro Tag</h2>
+        <span class="muted">Gerät = App-Installation, auch ohne Konto</span>
+      </div>
+      <div id="usage" class="chart"></div>
+    </section>
+
+    <section aria-labelledby="h-funnel" class="card">
+      <div class="card-head">
+        <h2 id="h-funnel">Trichter</h2>
+        <label class="inline">Ablauf
+          <select id="funnel-preset"></select>
+        </label>
+      </div>
+      <p class="muted" id="funnel-hint"></p>
+      <div id="funnel" class="funnel"></div>
+      <details class="custom">
+        <summary>Eigene Schritte</summary>
+        <p class="muted">Ein Schritt pro Zeile: Ereignisname oder <code>name:bildschirm</code>, z. B. <code>screen_view:start</code>.</p>
+        <textarea id="funnel-steps" rows="6" spellcheck="false"></textarea>
+        <button id="funnel-run" type="button">Auswerten</button>
+      </details>
+    </section>
+
+    <section aria-labelledby="h-paths" class="card">
+      <div class="card-head">
+        <h2 id="h-paths">Nutzerpfade</h2>
+        <div class="inline-group">
+          <label class="inline">Schritte
+            <select id="path-steps">
+              <option value="4">4</option><option value="5">5</option>
+              <option value="6" selected>6</option><option value="8">8</option>
+            </select>
+          </label>
+          <label class="inline">Ab
+            <select id="path-min">
+              <option value="1">1 Sitzung</option><option value="2" selected>2 Sitzungen</option>
+              <option value="5">5 Sitzungen</option><option value="10">10 Sitzungen</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <p class="muted">Jede Sitzung von links nach rechts, Bildschirm für Bildschirm. <span class="swatch end"></span> Ende = Sitzung hört hier auf (Abbruch oder fertig).</p>
+      <div id="sankey" class="sankey"></div>
+      <details class="custom">
+        <summary>Als Tabelle</summary>
+        <div id="paths-table"></div>
+      </details>
+    </section>
+
+    <div class="two">
+      <section aria-labelledby="h-top" class="card">
+        <h2 id="h-top">Häufigste Ereignisse</h2>
+        <div id="top-events"></div>
+      </section>
+      <section aria-labelledby="h-platforms" class="card">
+        <h2 id="h-platforms">Plattformen</h2>
+        <div id="platforms"></div>
+      </section>
+    </div>
+
+    <section aria-labelledby="h-recent" class="card">
+      <div class="card-head">
+        <h2 id="h-recent">Letzte Ereignisse</h2>
+        <label class="inline">Filter <select id="recent-filter"><option value="">alle</option></select></label>
+      </div>
+      <div id="recent" class="scroll"></div>
+    </section>
+
+    <footer class="muted">Datenquelle: eigene Supabase-Datenbank (Tabelle app_events, 180 Tage). Keine Artikelnamen, keine E-Mail-Adressen.</footer>
+  </div>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
+  <script src="config.js"></script>
+  <script src="dev.js"></script>
+</body>
+</html>

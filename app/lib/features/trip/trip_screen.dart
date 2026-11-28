@@ -4,6 +4,7 @@
 // Warengruppen dieses Markts, große Tippflächen, sofortiges Abhaken.
 // Vor der Kasse: Hinweis auf die Treue-App mit "App öffnen".
 
+import '../../core/services/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/app_links.dart';
@@ -20,6 +21,7 @@ class TripScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Telemetry.screen('einkauf');
     final trip = ref.watch(tripProvider);
     if (trip == null || trip.stops.isEmpty) {
       return Scaffold(

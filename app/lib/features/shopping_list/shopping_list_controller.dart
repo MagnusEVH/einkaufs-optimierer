@@ -19,6 +19,7 @@ import '../../core/services/household_service.dart';
 import '../../core/services/list_sync.dart';
 import '../../core/services/preferences_storage.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/services/telemetry.dart';
 
 class ShoppingListState {
   final List<ShoppingListItem> items;
@@ -303,6 +304,7 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
   /// günstigste passende). Der Name auf der Liste bleibt ("Eier").
   void chooseVariant(String id, Product? product) {
     if (product != null) CatalogService.recordUsage(product.id);
+    Telemetry.track('variant_chosen', props: {'any': product == null, if (product != null) 'bio': product.isBio});
     final s = _sync;
     if (s != null) {
       s.patch(id, {'product_id': product?.id});
@@ -335,6 +337,7 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
   void setAmount(String id, ItemAmount amount) {
     final a = amount.normalized();
     final unit = a.isDefault ? null : a.unit?.code;
+    Telemetry.track('amount_set', props: {'unit': unit ?? 'none'});
     final s = _sync;
     if (s != null) {
       s.patch(id, {'quantity': a.quantity, 'unit': unit});

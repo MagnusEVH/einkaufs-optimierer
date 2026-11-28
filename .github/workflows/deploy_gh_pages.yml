@@ -11,9 +11,9 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: "pages"
-  cancel-in-progress: false
+# Nur das Veröffentlichen läuft nacheinander (siehe deploy). Tests von PRs
+# laufen parallel; eine gemeinsame Warteschlange hat wartende PR-Läufe
+# abgebrochen (Dependabot-PRs ohne Tests, 28.11.2026).
 
 jobs:
   test:
@@ -93,6 +93,8 @@ jobs:
           # SUPABASE_URL/KEY: Repo-Variablen (öffentlich, Publishable Key),
           # gesetzt seit 27.11.2026. Nicht gesetzt = App bleibt lokal.
           echo "{\"sha\":\"${BUILD_SHA}\",\"time\":\"${BUILD_TIME}\"}" > build/web/build.json
+          # Entwickler-Dashboard (/dev/): gleiche öffentliche Server-Angaben wie die App
+          sed -i "s|__SUPABASE_URL__|${{ vars.SUPABASE_URL }}|; s|__SUPABASE_KEY__|${{ vars.SUPABASE_KEY }}|" build/web/dev/config.js
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -110,6 +112,9 @@ jobs:
   deploy:
     needs: build
     if: github.event_name != 'pull_request'
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -1,21 +1,37 @@
 // app/lib/features/onboarding/onboarding_screen.dart
 //
-// Ein einziger Willkommensbildschirm statt Seiten zum Durchwischen:
-// die drei Schritte der App auf einen Blick, ein Knopf, fertig.
+// Startbildschirm beim ersten Öffnen: Wappen in der Mitte, darunter der Weg
+// hinein: Konto anlegen, Anmelden oder erst ohne Konto ansehen.
+// Jeder Knopf zählt fürs Entwickler-Dashboard (Registrierungs-Trichter).
 
 import 'package:flutter/material.dart';
 import '../../core/services/analytics_service.dart';
 import '../../core/services/preferences_storage.dart';
+import '../../core/services/supabase_service.dart';
+import '../../core/services/telemetry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../main.dart';
+import '../account/account_screen.dart';
 
-class OnboardingScreen extends StatelessWidget {
+class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
-  Future<void> _start(BuildContext context) async {
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Telemetry.screen('start');
+  }
+
+  Future<void> _finish({required String via}) async {
     AnalyticsService.trackOnboardingStep(0, skipped: false);
+    Telemetry.track('start_done', props: {'via': via, 'signed_in': SupabaseService.isSignedIn});
     await PreferencesStorage.setOnboardingCompleted(true);
-    if (!context.mounted) return;
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       PageRouteBuilder(
@@ -26,79 +42,111 @@ class OnboardingScreen extends StatelessWidget {
     );
   }
 
+  /// Konto anlegen oder anmelden. Zurück ohne Konto: bleibt auf dem Start.
+  Future<void> _account(AuthStep step) async {
+    Telemetry.track(step == AuthStep.signUp ? 'start_register_tap' : 'start_signin_tap');
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => AccountScreen(start: step)));
+    if (!mounted) return;
+    if (SupabaseService.isSignedIn) {
+      await _finish(via: step == AuthStep.signUp ? 'register' : 'signin');
+    }
+  }
+
+  @override
   @override
   Widget build(BuildContext context) {
+    // Wappen waagerecht mittig, senkrecht im oberen Drittel der freien Fläche,
+    // Höhe 24 % des Bildschirms (140–210 px). Der Ladebildschirm in
+    // web/index.html rechnet genauso, damit beim Übergang nichts springt.
+    // Sehr kleine Bildschirme: alles scrollt statt überzulaufen.
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Center(
+      body: LayoutBuilder(builder: (context, box) {
+        final crestHeight = (box.maxHeight * 0.24).clamp(140.0, 210.0);
+        return SingleChildScrollView(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xl, AppSpace.xl, AppSpace.l),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Spacer(),
-                  const Text(
-                    'Einkaufs-Optimierer',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.primary),
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, MediaQuery.paddingOf(context).bottom),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Spacer(),
+                        Center(
+                          child: Image.asset(
+                            'assets/branding/wappen.png',
+                            key: const Key('start_crest'),
+                            height: crestHeight,
+                            semanticLabel: 'Wappen',
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ),
+                        Expanded(flex: 2, child: _below()),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: AppSpace.m),
-                  const Text(
-                    'Deine Einkaufsliste, aufgeteilt auf die günstigsten Märkte in deiner Nähe',
-                    style: TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w500, color: AppColors.ink),
-                  ),
-                  const SizedBox(height: AppSpace.m),
-                  const Text(
-                    'Die App vergleicht deine Märkte und sagt dir, wo du was kaufst.',
-                    style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.inkMuted),
-                  ),
-                  const SizedBox(height: AppSpace.xxxl),
-                  const _Step(number: 1, title: 'Liste schreiben', text: 'Tippe, was du brauchst'),
-                  const _Step(number: 2, title: 'Einkauf planen', text: 'Günstigste Route über deine Märkte'),
-                  const _Step(number: 3, title: 'Einkaufen und Bon einlesen', text: 'Im Laden abhaken, danach lernt die App echte Preise'),
-                  const Spacer(flex: 2),
-                  const Text(
-                    'Preise sind teils Beispieldaten, bis du Angebote übernimmst oder Bons scannst.',
-                    style: AppText.tiny,
-                  ),
-                  const SizedBox(height: AppSpace.m),
-                  FilledButton(onPressed: () => _start(context), child: const Text('Liste anlegen')),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
-}
 
-/// Ein Schritt als Zeile mit Nummer, wie auf einem Einkaufszettel.
-class _Step extends StatelessWidget {
-  final int number;
-  final String title;
-  final String text;
-  const _Step({required this.number, required this.title, required this.text});
+  Widget _below() {
+    final server = !SupabaseService.isDemoMode;
+    void guest() {
+      Telemetry.track('start_guest_tap');
+      _finish(via: 'guest');
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.m),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 24,
-          child: Text('$number', style: AppText.bodyStrong.copyWith(color: AppColors.inkSubtle, fontFeatures: AppText.tab)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpace.xl),
+        const Text(
+          'Einkaufs-Optimierer',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w600, color: AppColors.ink),
         ),
-        const SizedBox(width: AppSpace.s),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: AppText.bodyStrong),
-            Text(text, style: AppText.small),
-          ]),
+        const SizedBox(height: AppSpace.s),
+        const Text(
+          'Gemeinsame Einkaufsliste, aufgeteilt auf die günstigsten Märkte in deiner Nähe.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.inkMuted),
         ),
-      ]),
+        const Spacer(),
+        const SizedBox(height: AppSpace.l),
+        if (server) ...[
+          FilledButton(
+            key: const Key('start_register'),
+            onPressed: () => _account(AuthStep.signUp),
+            child: const Text('Konto anlegen'),
+          ),
+          const SizedBox(height: AppSpace.s),
+          OutlinedButton(
+            key: const Key('start_signin'),
+            onPressed: () => _account(AuthStep.signIn),
+            child: const Text('Ich habe schon ein Konto'),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          TextButton(key: const Key('start_guest'), onPressed: guest, child: const Text('Erst ohne Konto ansehen')),
+        ] else
+          FilledButton(key: const Key('start_guest'), onPressed: guest, child: const Text('Liste anlegen')),
+        const SizedBox(height: AppSpace.m),
+        const Text(
+          'Konto anlegen geht mit einem Einladungscode aus einem Haushalt. '
+          'Die App zählt anonym, welche Bildschirme genutzt werden (abschaltbar im Profil).',
+          textAlign: TextAlign.center,
+          style: AppText.tiny,
+        ),
+        const SizedBox(height: AppSpace.l),
+      ],
     );
   }
 }

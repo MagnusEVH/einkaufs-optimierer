@@ -1,14 +1,19 @@
-﻿{
+{
     "name": "Einkaufs-Optimierer",
     "short_name": "Einkaufs-Opt.",
     "start_url": "./",
     "display": "standalone",
-    "background_color": "#F8FAFC",
-    "theme_color": "#059669",
+    "background_color": "#F8F6F2",
+    "theme_color": "#F8F6F2",
     "description": "Einkaufsliste mit Preisvergleich für Supermärkte und Drogerien, gemeinsam im Haushalt",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
+        {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        },
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",

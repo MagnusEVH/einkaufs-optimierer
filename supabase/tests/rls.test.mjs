@@ -334,7 +334,8 @@ await test('Anonym: keine Daten, keine Funktion außer min_app_version', async (
   assert.ok(fns.length > 15);
   for (const { sig } of fns) {
     const ok = (await one(`select has_function_privilege('anon', $1::regprocedure, 'execute') as ok`, [sig])).ok;
-    assert.equal(ok, sig === 'min_app_version()', `anon darf ${sig}`);
+    // Ohne Konto: Version prüfen und Nutzungsdaten einliefern (für den Registrierungs-Trichter)
+    assert.equal(ok, ['min_app_version()', 'track_events(jsonb)'].includes(sig), `anon darf ${sig}`);
   }
   await asAnon();
   assert.equal((await one(`select public.min_app_version() as v`)).v, 2);
@@ -363,6 +364,94 @@ await test('Admin-Statistik nur für Admins, nur Zahlen', async () => {
   assert.equal(s.shared_households, 2);
   assert.ok(s.db_bytes > 0);
   assert.ok(!JSON.stringify(s).includes('Milch'), 'keine Produktnamen');
+});
+
+// --- Nutzungsdaten -------------------------------------------------------------
+const DEV_A = 'dddddddd-0000-4000-8000-00000000000a';
+const DEV_B = 'dddddddd-0000-4000-8000-00000000000b';
+const SES_A = 'eeeeeeee-0000-4000-8000-00000000000a';
+const SES_B = 'eeeeeeee-0000-4000-8000-00000000000b';
+const ev = (install, session, name, screen = null, at = null, props = {}) =>
+  ({ install_id: install, session_id: session, name, screen, at, props, platform: 'ios', app_version: 't' });
+async function track(events) {
+  return (await one(`select public.track_events($1::jsonb) as n`, [JSON.stringify(events)])).n;
+}
+
+await test('Nutzungsdaten: ohne Konto einliefern, aber nicht lesen; Konto wird angehängt', async () => {
+  const t0 = Date.now() - 600_000;
+  const at = (s) => new Date(t0 + s * 1000).toISOString();
+  await asAnon();
+  assert.equal(await track([
+    ev(DEV_A, SES_A, 'screen_view', 'start', at(0)),
+    ev(DEV_A, SES_A, 'start_register_tap', 'start', at(5)),
+    ev(DEV_A, SES_A, 'screen_view', 'konto', at(6)),
+    ev(DEV_A, SES_A, 'signup_submitted', 'konto', at(40)),
+  ]), 4);
+  await fails(`select * from public.app_events`, [], /permission denied/, 'anon liest Ereignisse');
+  // Gerät B bricht nach dem Start ab
+  assert.equal(await track([ev(DEV_B, SES_B, 'screen_view', 'start', at(1)), ev(DEV_B, SES_B, 'start_guest_tap', 'start', at(9))]), 2);
+  // Angemeldet: user_id kommt vom Server, nicht vom Gerät
+  await as(mama);
+  assert.equal(await track([{ ...ev(DEV_A, SES_A, 'signup_verified', 'konto', at(90)), user_id: magnus }]), 1);
+  await fails(`select * from public.app_events`, [], /permission denied/, 'Konto liest Ereignisse');
+  await asSuper();
+  const last = await one(`select user_id from public.app_events where name = 'signup_verified'`);
+  assert.equal(last.user_id, mama, 'user_id = auth.uid(), nicht aus der Nutzlast');
+});
+
+await test('Nutzungsdaten: Prüfungen und Drossel', async () => {
+  await asAnon();
+  await fails(`select public.track_events($1::jsonb)`, [JSON.stringify([ev(DEV_A, SES_A, 'Böser Name')])], /check constraint/, 'Name');
+  await fails(`select public.track_events($1::jsonb)`, [JSON.stringify(Array(51).fill(ev(DEV_A, SES_A, 'x_y')))], /too many/, 'Stapel');
+  const big = { text: 'x'.repeat(2000) };
+  await fails(`select public.track_events($1::jsonb)`, [JSON.stringify([ev(DEV_A, SES_A, 'big_one', null, null, big)])], /check constraint/, 'Nutzlast');
+  // Fremdes Gerät im selben Stapel wird ignoriert
+  assert.equal(await track([ev(DEV_B, SES_B, 'mix_a'), ev(DEV_A, SES_A, 'mix_b')]), 1);
+  // Zeit aus der Zukunft wird auf jetzt gesetzt
+  await track([ev(DEV_B, SES_B, 'future_ev', null, new Date(Date.now() + 86_400_000).toISOString())]);
+  await asSuper();
+  assert.ok((await one(`select at <= now() as ok from public.app_events where name = 'future_ev'`)).ok);
+  // Drossel: 600 pro Stunde und Gerät
+  const DEV_C = 'dddddddd-0000-4000-8000-00000000000c';
+  await db.query(`insert into public.app_events (install_id, session_id, name) select $1, $1, 'flood' from generate_series(1, 600)`, [DEV_C]);
+  await asAnon();
+  assert.equal(await track([ev(DEV_C, DEV_C, 'after_flood')]), 0, 'gedrosselt');
+});
+
+await test('Auswertungen nur für Admins: Überblick, Trichter, Pfade, Ereignisse', async () => {
+  await as(mama);
+  await fails(`select public.admin_overview(30)`, [], /admins only/, 'Überblick');
+  await fails(`select * from public.admin_funnel(array['a'])`, [], /admins only/, 'Trichter');
+  await fails(`select * from public.admin_paths()`, [], /admins only/, 'Pfade');
+  await fails(`select * from public.admin_recent_events()`, [], /admins only/, 'Ereignisse');
+  await as(magnus);
+  const o = (await one(`select public.admin_overview(30) as o`)).o;
+  assert.equal(o.accounts, 3);
+  assert.ok(o.devices_7d >= 2);
+  assert.ok(o.by_day.length >= 1);
+  const funnel = await q(`select * from public.admin_funnel(array['screen_view', 'start_register_tap', 'signup_submitted', 'signup_verified'], now() - interval '1 day')`);
+  // A geht bis zur Bestätigung durch, B bricht nach dem Start ab
+  assert.deepEqual(funnel.map((f) => Number(f.devices)), [2, 1, 1, 1]);
+  // Schritt mit Bildschirm: "screen_view:konto" nur A
+  const withScreen = await q(`select * from public.admin_funnel(array['screen_view:start', 'screen_view:konto'], now() - interval '1 day')`);
+  assert.deepEqual(withScreen.map((f) => Number(f.devices)), [2, 1]);
+  assert.ok(Number(funnel[2].median_seconds) > 30, 'Dauer seit Schritt davor');
+  const paths = await q(`select * from public.admin_paths(now() - interval '1 day', 6)`);
+  const link = (s, t) => Number(paths.find((p) => p.source === s && p.target === t)?.sessions ?? 0);
+  assert.equal(link('1. start', '2. konto'), 1);
+  assert.equal(link('1. start', '2. Ende'), 1, 'B bricht nach dem Start ab');
+  assert.equal(link('2. konto', '3. Ende'), 1);
+  const recent = await q(`select * from public.admin_recent_events(5)`);
+  assert.equal(recent.length, 5);
+  assert.equal(recent[0].device.length, 8, 'Gerät nur gekürzt');
+});
+
+await test('Konto löschen löscht seine Nutzungsdaten', async () => {
+  await asSuper();
+  const before = Number((await one(`select count(*) as c from public.app_events where user_id = $1`, [mama])).c);
+  assert.ok(before > 0);
+  const fk = await one(`select confdeltype from pg_constraint where conname = 'app_events_user_id_fkey'`);
+  assert.equal(fk.confdeltype, 'c', 'on delete cascade');
 });
 
 await test('Gruppen für alle: Mama legt eigene Gruppe an, Einladung als Mit-Owner', async () => {

@@ -3,6 +3,7 @@
 // Abschluss eines Einkaufs: was im Wagen ist, was offen bleibt, geplante Ersparnis.
 // Danach Kassenbon einlesen (Foto oder eBon-PDF): echte Preise und Treue-Guthaben.
 
+import '../../core/services/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/app_links.dart';
@@ -17,6 +18,7 @@ class TripSummaryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Telemetry.screen('einkauf_abschluss');
     final trip = ref.watch(tripProvider);
     if (trip == null) {
       return Scaffold(appBar: AppBar(title: const Text('Abschluss')), body: const Center(child: Text('Kein Einkauf offen')));
