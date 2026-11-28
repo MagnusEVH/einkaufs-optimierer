@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../models/analytics_event.dart';
 import 'supabase_service.dart';
+import 'telemetry.dart';
 
 class AnalyticsService {
   static const _uuid = Uuid();
@@ -143,6 +144,9 @@ class AnalyticsService {
   }
 
   static void trackShoppingListItemAdded(String productName, {String? category}) {
+    // Dashboard: ohne Artikelnamen
+    Telemetry.track('item_added', props: {if (category != null) 'category': category});
+    Telemetry.first('first_item_added');
     trackEvent(
       'shopping_list_item_added',
       category: 'shopping_list',
@@ -162,6 +166,7 @@ class AnalyticsService {
   }
 
   static void trackShoppingRouteStarted({required int stopCount, required double totalDistanceKm}) {
+    Telemetry.track('plan_shown', props: {'stops': stopCount});
     trackEvent(
       'shopping_route_started',
       category: 'routing',
@@ -178,6 +183,11 @@ class AnalyticsService {
     required int itemsPurchasedCount,
     required int itemsSkippedCount,
   }) {
+    Telemetry.track('trip_completed_legacy', props: {
+      'stops': stopCount,
+      'bought': itemsPurchasedCount,
+      'skipped': itemsSkippedCount,
+    });
     trackEvent(
       'shopping_route_completed',
       category: 'routing',

@@ -1,9 +1,10 @@
-﻿// app/lib/features/account/account_screen.dart
+// app/lib/features/account/account_screen.dart
 //
 // Konto: Anmelden, Registrieren (mit Einladungscode), E-Mail bestätigen und
 // Passwort zurücksetzen per Code aus der Mail, Abmelden. Die Logik steckt in
 // [AuthFlow]; hier nur die Oberfläche. Konto löschen liegt im Profil.
 
+import '../../core/services/telemetry.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -192,6 +193,11 @@ class _AccountScreenState extends State<AccountScreen> {
     final needsCode = s == AuthStep.verifySignup || s == AuthStep.resetCode;
     final needsPassword = s == AuthStep.signIn || s == AuthStep.signUp || s == AuthStep.resetCode;
     return [
+      // Logo (Schild aus dem Wappen) über Anmelden und Registrieren
+      if (s == AuthStep.signIn || s == AuthStep.signUp) ...[
+        Center(child: Image.asset('assets/branding/schild_512.png', height: 72, semanticLabel: 'Logo')),
+        const SizedBox(height: AppSpace.l),
+      ],
       if (_intro(s) case final intro?) ...[
         Text(intro, style: AppText.small),
         const SizedBox(height: AppSpace.l),
@@ -365,6 +371,12 @@ class NewPasswordScreen extends StatefulWidget {
 }
 
 class _NewPasswordScreenState extends State<NewPasswordScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Telemetry.screen('konto_passwort_aendern');
+  }
+
   final _password = TextEditingController();
   final _code = TextEditingController();
   late final _email = TextEditingController(text: widget.api.email ?? '');

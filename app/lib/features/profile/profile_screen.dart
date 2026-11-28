@@ -7,6 +7,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../account/account_screen.dart';
 import '../../core/services/app_version.dart';
+import '../../core/services/telemetry.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../../core/app_navigation.dart';
 import '../../core/services/app_links.dart';
@@ -437,6 +438,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: Text('Demo: Verknüpfungen sind simuliert, es werden keine Zugangsdaten gespeichert.'),
                 ),
                 const Divider(),
+                SwitchListTile.adaptive(
+                  key: const Key('telemetry_toggle'),
+                  secondary: const Icon(Icons.insights_outlined, color: AppColors.inkMuted),
+                  value: Telemetry.enabled,
+                  onChanged: (on) async {
+                    await Telemetry.setEnabled(on);
+                    if (mounted) setState(() {});
+                  },
+                  title: const Text('Nutzung anonym mitzählen'),
+                  subtitle: const Text(
+                    'Welche Bildschirme und Schritte genutzt werden, ohne Artikelnamen, '
+                    'nur auf unserem eigenen Server. Hilft, Abbrüche zu finden.',
+                  ),
+                ),
+                const Divider(),
                 ListTile(
                   leading: const Icon(Icons.delete_forever, color: AppColors.danger),
                   title: const Text('Konto löschen', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w500)),
@@ -486,7 +502,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           const SizedBox(height: 16),
 
-          // App Version Footer
+          // App Version Footer, mit dem Wappen
+          Center(child: Image.asset('assets/branding/wappen.png', height: 88, semanticLabel: 'Wappen')),
+          const SizedBox(height: 8),
           Center(
             child: Text(
               AppVersion.label,

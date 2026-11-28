@@ -3,6 +3,7 @@
 // Einkauf planen: bis zu drei Vorschläge zum Wählen (empfohlen, ein Markt,
 // eigene Wahl), Details zur gewählten Route und "Einkauf starten".
 
+import '../../core/services/telemetry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/optimization_result.dart';
@@ -47,6 +48,7 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
   @override
   void initState() {
     super.initState();
+    Telemetry.screen('plan');
     _run();
   }
 

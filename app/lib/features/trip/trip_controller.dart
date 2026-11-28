@@ -3,6 +3,7 @@
 // Laufender Einkauf: Route mit Märkten, je Markt die Artikel, Status je Artikel.
 // Wird lokal gespeichert, damit ein Neuladen im Laden nichts verliert.
 
+import '../../core/services/telemetry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/optimization_result.dart';
 import '../../core/models/store.dart';
@@ -253,7 +254,12 @@ class TripController extends StateNotifier<ShoppingTrip?> {
     }
   }
 
-  void start(OptimizationResult result) => _set(ShoppingTrip.fromResult(result));
+  void start(OptimizationResult result) {
+    final trip = ShoppingTrip.fromResult(result);
+    Telemetry.track('trip_started', props: {'stops': trip.stops.length, 'items': trip.allItems.length});
+    Telemetry.first('first_trip_started');
+    _set(trip);
+  }
 
   void setCurrentStop(int index) {
     final t = state;
@@ -306,11 +312,21 @@ class TripController extends StateNotifier<ShoppingTrip?> {
     final t = state;
     if (t == null) return;
     final done = t.allItems.where((i) => i.status == TripItemStatus.done).map((i) => i.listItemId).toSet();
+    Telemetry.track('trip_finished', props: {
+      'stops': t.stops.length,
+      'done': done.length,
+      'missing': t.allItems.where((i) => i.status == TripItemStatus.missing).length,
+      'open': t.allItems.where((i) => i.status == TripItemStatus.open).length,
+    });
+    Telemetry.first('first_trip_finished');
     _ref.read(shoppingListProvider.notifier).removeItems(done);
     _set(null);
   }
 
-  void cancel() => _set(null);
+  void cancel() {
+    if (state != null) Telemetry.track('trip_cancelled');
+    _set(null);
+  }
 }
 
 final tripProvider = StateNotifierProvider<TripController, ShoppingTrip?>((ref) => TripController(ref));

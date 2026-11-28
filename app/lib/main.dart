@@ -15,6 +15,7 @@ import 'core/services/observed_price_service.dart';
 import 'core/services/offer_import_service.dart';
 import 'core/services/preferences_storage.dart';
 import 'core/services/supabase_service.dart';
+import 'core/services/telemetry.dart';
 import 'features/account/account_screen.dart';
 import 'features/account/auth_flow.dart';
 import 'features/my_apps/balance_scan_flow.dart';
@@ -38,6 +39,7 @@ void main() async {
     OfferImportService.loadMappings(), // gemerkte Zuordnungen
     MyStoresService.load(),
     LoyaltyService.load(),
+    Telemetry.init(), // Nutzungsdaten fürs Entwickler-Dashboard (abschaltbar)
   ]);
 
   // Angebote vom Übernehmen-Knopf (#import=…), nach dem Katalog für die Zuordnung
@@ -56,6 +58,10 @@ void main() async {
   AnalyticsService.startSession(
     entryScreen: hasCompletedOnboarding ? 'shopping_list' : 'onboarding',
   );
+  Telemetry.track('app_start', props: {
+    'first_run': !hasCompletedOnboarding,
+    'signed_in': SupabaseService.isSignedIn,
+  });
 
   runApp(ProviderScope(
     child: EinkaufsOptimiererApp(showOnboarding: !hasCompletedOnboarding),
@@ -141,6 +147,7 @@ class _EinkaufsOptimiererAppState extends State<EinkaufsOptimiererApp> {
       title: 'Einkaufs-Optimierer',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      navigatorObservers: [Telemetry.observer],
       home: widget.showOnboarding ? const OnboardingScreen() : const MainNavigationShell(),
     );
   }
@@ -156,7 +163,11 @@ class MainNavigationShell extends StatefulWidget {
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int get _currentIndex => AppTab.current.value;
 
+  static const _tabScreens = ['liste', 'karte', 'apps', 'angebote', 'profil'];
+
   void _onTabChanged() {
+    final i = _currentIndex;
+    if (i < _tabScreens.length) Telemetry.screen(_tabScreens[i]);
     if (mounted) setState(() {});
   }
 
@@ -187,6 +198,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   void initState() {
     super.initState();
     AppTab.current.addListener(_onTabChanged);
+    if (_currentIndex < _tabScreens.length) Telemetry.screen(_tabScreens[_currentIndex]);
     _lifecycle = AppLifecycleListener(onResume: _onResume);
     final batch = OfferImportService.pending;
     if (batch != null) {
@@ -235,10 +247,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
         selectedIndex: _currentIndex,
         onDestinationSelected: (idx) {
           AppTab.current.value = idx;
-          const tabNames = ['Einkaufsliste', 'Karte', 'Meine Apps', 'Angebote', 'Profil'];
-          if (idx < tabNames.length) {
-            AnalyticsService.trackScreenView(tabNames[idx]);
-          }
         },
         destinations: const [
           NavigationDestination(

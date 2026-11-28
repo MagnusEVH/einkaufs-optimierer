@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/services/telemetry.dart';
 
 /// Was der Ablauf vom Server braucht. Austauschbar für Tests.
 class AccountApi {
@@ -58,7 +59,27 @@ class AuthFlow extends ChangeNotifier {
 
   AuthFlow({this.api = const AccountApi(), DateTime Function()? now, AuthStep start = AuthStep.signIn})
       : _now = now ?? DateTime.now,
-        _step = start;
+        _step = start {
+    Telemetry.screen(screenName(start));
+  }
+
+  /// Bildschirmname fürs Dashboard (Pfade im Sankey): konto_registrieren usw.
+  static String screenName(AuthStep s) => switch (s) {
+        AuthStep.signIn => 'konto_anmelden',
+        AuthStep.signUp => 'konto_registrieren',
+        AuthStep.verifySignup => 'konto_code',
+        AuthStep.forgot => 'konto_vergessen',
+        AuthStep.resetCode => 'konto_neues_passwort',
+        AuthStep.linkFailed => 'konto_link_ungueltig',
+      };
+
+  /// Art des letzten Fehlers (fürs Dashboard: warum brechen Leute ab?).
+  AuthErrorKind? lastErrorKind;
+
+  void _result(String name, bool ok, [Map<String, Object?> props = const {}]) => Telemetry.track(
+        ok ? '${name}_ok' : '${name}_failed',
+        props: {...props, if (!ok && lastErrorKind != null) 'kind': lastErrorKind!.name},
+      );
 
   AuthStep _step;
   AuthStep get step => _step;
@@ -88,6 +109,7 @@ class AuthFlow extends ChangeNotifier {
 
   void goTo(AuthStep step, {String? email, String? info}) {
     _step = step;
+    Telemetry.screen(screenName(step));
     if (email != null) _email = normEmail(email);
     error = null;
     actions = const [];
@@ -110,7 +132,8 @@ class AuthFlow extends ChangeNotifier {
     final problem = checkEmail(email) ?? (password.isEmpty ? 'Bitte das Passwort eingeben.' : null);
     if (problem != null) return _fail(problem);
     _email = normEmail(email);
-    return _run(() => api.signIn(_email, password), onError: (e) async {
+    Telemetry.track('signin_submitted');
+    final ok = await _run(() => api.signIn(_email, password), onError: (e) async {
       if (e.kind == AuthErrorKind.emailNotConfirmed) {
         // Noch nicht bestätigt: direkt zur Code-Eingabe, neuen Code schicken
         goTo(AuthStep.verifySignup);
@@ -121,18 +144,23 @@ class AuthFlow extends ChangeNotifier {
       if (e.kind == AuthErrorKind.invalidCredentials) actions = const [AuthAction.forgotPassword];
       return false;
     });
+    _result('signin', ok && api.isSignedIn);
+    return ok;
   }
 
   Future<bool> signUp(String email, String password, String? inviteCode) async {
     final problem = checkEmail(email) ?? checkPassword(password);
     if (problem != null) return _fail(problem);
     _email = normEmail(email);
+    final invite = inviteCode != null && inviteCode.trim().isNotEmpty;
+    Telemetry.track('signup_submitted', props: {'invite': invite});
     final ok = await _run(() => api.signUp(_email, password, inviteCode), onError: (e) async {
       if (e.kind == AuthErrorKind.userExists) {
         actions = const [AuthAction.goSignIn, AuthAction.forgotPassword];
       }
       return false;
     });
+    _result('signup', ok, {'invite': invite});
     if (ok) {
       _startCooldown();
       goTo(AuthStep.verifySignup, info: 'Wir haben dir einen Code an $_email geschickt. Gib ihn hier ein.');
@@ -143,7 +171,10 @@ class AuthFlow extends ChangeNotifier {
   Future<bool> verifySignup(String code) async {
     final problem = checkCode(code);
     if (problem != null) return _fail(problem);
-    return _run(() => api.confirmSignUp(_email, code.trim()), onError: _codeError);
+    final ok = await _run(() => api.confirmSignUp(_email, code.trim()), onError: _codeError);
+    _result('signup_verify', ok);
+    if (ok) Telemetry.first('first_account_confirmed');
+    return ok;
   }
 
   Future<bool> requestReset(String email) async {
@@ -151,6 +182,7 @@ class AuthFlow extends ChangeNotifier {
     if (problem != null) return _fail(problem);
     _email = normEmail(email);
     final ok = await _send(() => api.requestPasswordReset(_email));
+    _result('reset_request', ok);
     if (ok) {
       goTo(AuthStep.resetCode,
           info: 'Falls es ein Konto mit $_email gibt, ist ein Code unterwegs. '
@@ -165,7 +197,9 @@ class AuthFlow extends ChangeNotifier {
   Future<bool> resetWithCode(String code, String password) async {
     final problem = checkCode(code) ?? checkPassword(password);
     if (problem != null) return _fail(problem);
-    return _run(() => api.resetPassword(_email, code.trim(), password), onError: _codeError);
+    final ok = await _run(() => api.resetPassword(_email, code.trim(), password), onError: _codeError);
+    _result('reset', ok);
+    return ok;
   }
 
   /// Neuen Code schicken, passend zum Schritt.
@@ -175,6 +209,7 @@ class AuthFlow extends ChangeNotifier {
         ? () => api.resendSignUpCode(_email)
         : () => api.requestPasswordReset(_email));
     if (ok) {
+      Telemetry.track('code_resent', props: {'step': _step.name});
       error = null;
       actions = const [];
       info = 'Neuer Code an $_email ist unterwegs. Der alte gilt nicht mehr.';
@@ -248,6 +283,7 @@ class AuthFlow extends ChangeNotifier {
       _lastAction = null;
     } on AccountException catch (e) {
       err = e;
+      lastErrorKind = e.kind;
       error = e.message;
       if (e.kind == AuthErrorKind.rateLimit) {
         _startCooldown(e.retryAfter ?? cooldown);
