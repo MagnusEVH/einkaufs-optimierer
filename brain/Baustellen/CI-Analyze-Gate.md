@@ -1,9 +1,9 @@
----
+﻿---
 type: baustelle
-status: offen
+status: erledigt
 prioritaet: niedrig
 modell: mittel
-aktualisiert: 2026-11-22
+aktualisiert: 2026-11-28
 tags: [baustelle]
 ---
 # CI-Analyze-Gate
@@ -11,6 +11,6 @@ tags: [baustelle]
 `flutter analyze` läuft nicht im CI-Gate. Flutter-Version ist nicht fixiert (`stable`, aktuell 3.50.1). Seit 3.47 meldet analyze `material.dart` als veraltet (Info, in jeder Datei).
 
 ## Nächste Schritte
-- [ ] Entscheiden: Infos ignorieren oder auf `material_ui` umstellen
-- [ ] Danach `flutter analyze --no-fatal-infos` ins Gate
-- [ ] Flutter-Version fixieren
+- [x] Infos ignorieren (`--no-fatal-infos`), 21 Hinweise bleiben – 2026-11-28
+- [x] `flutter analyze --no-fatal-infos` im Gate – 2026-11-28
+- [x] Flutter 3.50.1 fest – 2026-11-28

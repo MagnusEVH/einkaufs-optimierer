@@ -25,3 +25,6 @@ App läuft ohne Supabase im Demo-Modus. Secrets `SUPABASE_URL` und `SUPABASE_ANO
 - [x] Admin eingetragen – 2026-11-28
 - [x] Zwei-Geräte-Test (iPhone + PC) – 2026-11-28
 - [x] Anmelde-System per Code, ohne Sackgassen (PR #36) – 2026-11-28
+- [x] Alte Edge Functions: nie deployt, Code archiviert – 2026-11-28
+- [x] Backup-Repo (privat) mit täglichem Lauf angelegt – 2026-11-28
+- [ ] Geheimnis `SUPABASE_DB_URL` im Backup-Repo setzen und ersten Lauf starten (Magnus)

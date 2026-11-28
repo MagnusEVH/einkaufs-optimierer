@@ -1,5 +1,5 @@
-name: einkaufs_optimierer
-description: Einkaufs-Optimierer für Lidl, Aldi und Rewe mit PostGIS-Clustering und Routing.
+﻿name: einkaufs_optimierer
+description: Einkaufsliste mit Preisvergleich für Supermärkte und Drogerien, gemeinsam im Haushalt.
 publish_to: 'none'
 version: 1.0.0+1
 
