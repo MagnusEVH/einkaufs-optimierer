@@ -1,4 +1,4 @@
-# AGENTS.md – Einkaufs-Optimierer Projekt-Leitfaden
+﻿# AGENTS.md – Einkaufs-Optimierer Projekt-Leitfaden
 
 Dieser Leitfaden dient als verbindliche Orientierung für alle KI-Agenten (Claude Code, Antigravity/Gemini u. a.), um unnötige Datei-Scans zu vermeiden und Änderungen direkt zielgerichtet umzusetzen.
 
@@ -76,7 +76,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | `supabase/migrations/20261126000001_konten_haushalte.sql` | Konten, Haushalte, Mitglieder, Einladungen (nur Hash), gemeinsame Einkaufsliste, Admin-Statistik. Registrierung nur mit Einladungscode oder Allowlist, Haushalt erst nach E-Mail-Bestätigung. Alles mit RLS |
 | `supabase/tests/` | RLS-Tests mit PGlite (Postgres in Node, ohne Docker): `cd supabase/tests && npm ci && npm test`. `supabase_shim.sql` baut `auth`, Rollen und Standardrechte von Supabase nach |
 | `supabase/archiv/` | Alte Migrationen (nicht installierbar, Rechte-Lücken). Nicht mehr anwenden, nur als Nachschlagewerk |
-| `supabase/functions/{optimize-route,import-catalog,places-proxy}/index.ts` | Edge Functions (Deno/TypeScript) |
+| `supabase/archiv/functions/` | Alte Edge Functions (ohne Auth-Prüfung, V23). Nicht deployt (geprüft 2026-11-28), nicht mehr deployen. Nur Nachschlagewerk |
 
 ### 3. Scrapers & Normalizer (`scrapers/`)
 *Node.js basierte Web- & API-Scraper für Discounter und Supermärkte.*

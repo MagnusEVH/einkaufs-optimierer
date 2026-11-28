@@ -1,11 +1,11 @@
-{
+﻿{
     "name": "Einkaufs-Optimierer",
     "short_name": "Einkaufs-Opt.",
     "start_url": "./",
     "display": "standalone",
     "background_color": "#F8FAFC",
     "theme_color": "#059669",
-    "description": "Intelligenter Einkaufs-Optimierer für Supermärkte & Drogerien mit Multi-Store Routing",
+    "description": "Einkaufsliste mit Preisvergleich für Supermärkte und Drogerien, gemeinsam im Haushalt",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
