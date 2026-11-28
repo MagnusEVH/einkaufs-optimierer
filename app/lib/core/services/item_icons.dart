@@ -7,6 +7,7 @@
 // (Google, SIL Open Font License), geladen von fonts.gstatic.com und per sw.js gecacht.
 
 import '../models/product.dart';
+import 'grundartikel.dart';
 
 class ItemCategory {
   final String id;
@@ -21,16 +22,22 @@ class ItemIcons {
   static const fallbackIcon = '🛒';
   static const other = ItemCategory('sonstiges', 'Sonstiges', '🛒');
 
-  /// Warengruppen, IDs wie im Katalog (products_seed_250.json).
+  /// Warengruppen in der Reihenfolge eines typischen Wegs durch den Markt.
+  /// Die IDs mit 1111… sind die des Preis-Katalogs (products_seed_250.json),
+  /// die anderen gibt es nur für die Liste (siehe [Warengruppe]).
   static const categories = <ItemCategory>[
-    ItemCategory('11111111-0000-0000-0000-000000000001', 'Obst & Gemüse', '🥦'),
-    ItemCategory('11111111-0000-0000-0000-000000000003', 'Brot & Backwaren', '🍞'),
-    ItemCategory('11111111-0000-0000-0000-000000000002', 'Molkerei & Eier', '🥛'),
-    ItemCategory('11111111-0000-0000-0000-000000000004', 'Fleisch, Fisch & Veggie', '🍗'),
-    ItemCategory('11111111-0000-0000-0000-000000000005', 'Vorrat & Teigwaren', '🥫'),
-    ItemCategory('11111111-0000-0000-0000-000000000006', 'Süßes & Snacks', '🍪'),
-    ItemCategory('11111111-0000-0000-0000-000000000007', 'Getränke & Kaffee', '🥤'),
-    ItemCategory('11111111-0000-0000-0000-000000000008', 'Drogerie & Haushalt', '🧴'),
+    ItemCategory(Warengruppe.obst, 'Obst & Gemüse', '🥦'),
+    ItemCategory(Warengruppe.brot, 'Brot & Backwaren', '🍞'),
+    ItemCategory(Warengruppe.molkerei, 'Molkerei & Eier', '🥛'),
+    ItemCategory(Warengruppe.fleisch, 'Fleisch, Fisch & Veggie', '🍗'),
+    ItemCategory(Warengruppe.tiefkuehl, 'Tiefkühl', '🧊'),
+    ItemCategory(Warengruppe.vorrat, 'Vorrat & Teigwaren', '🥫'),
+    ItemCategory(Warengruppe.backen, 'Gewürze & Backen', '🧂'),
+    ItemCategory(Warengruppe.suess, 'Süßes & Snacks', '🍪'),
+    ItemCategory(Warengruppe.getraenke, 'Getränke & Kaffee', '🥤'),
+    ItemCategory(Warengruppe.drogerie, 'Drogerie & Haushalt', '🧴'),
+    ItemCategory(Warengruppe.baby, 'Baby', '👶'),
+    ItemCategory(Warengruppe.tier, 'Tierbedarf', '🐾'),
   ];
 
   static const _obst = '11111111-0000-0000-0000-000000000001';
@@ -147,7 +154,15 @@ class ItemIcons {
     (['gemüse', 'gemuese'], '🥦', _obst),
   ];
 
+  /// Icon und Warengruppe aus dem Text: zuerst der Grundartikel-Katalog
+  /// (Gurke, Klopapier …), sonst die Wortregeln unten.
   static (String, String)? _match(String text) {
+    final g = Grundartikel.find(text);
+    if (g != null) return (g.icon, g.category);
+    return _matchRules(text);
+  }
+
+  static (String, String)? _matchRules(String text) {
     final n = ' ${text.toLowerCase()} ';
     for (final (words, icon, cat) in _rules) {
       for (final w in words) {
@@ -181,9 +196,15 @@ class ItemIcons {
 
   /// true, wenn der Text klar zu einer anderen Warengruppe gehört als das
   /// zugeordnete Produkt (Hinweis auf eine falsche Zuordnung).
+  /// Nur Warengruppen, die es auch im Preis-Katalog gibt, zählen ("TK-Erbsen"
+  /// steht in der Liste unter Tiefkühl, im Katalog evtl. unter Vorrat).
   static bool contradicts(String text, Product product) {
     final fromText = _match(text)?.$2;
-    return fromText != null && product.categoryId != null && fromText != product.categoryId;
+    return fromText != null &&
+        product.categoryId != null &&
+        Warengruppe.katalog.contains(fromText) &&
+        Warengruppe.katalog.contains(product.categoryId) &&
+        fromText != product.categoryId;
   }
 
   static ItemCategory? _byId(String? id) {

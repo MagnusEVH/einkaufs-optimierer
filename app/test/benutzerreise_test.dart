@@ -80,8 +80,8 @@ void main() {
 
     test('Freitext ohne Katalog bekommt eine Warengruppe, Unbekanntes das Einkaufswagen-Icon', () {
       expect(ItemIcons.categoryFor('gurke').name, 'Obst & Gemüse');
-      expect(ItemIcons.iconFor('Geschenkpapier'), ItemIcons.fallbackIcon);
-      expect(ItemIcons.categoryFor('Geschenkpapier').id, ItemIcons.other.id);
+      expect(ItemIcons.iconFor('Xylophon'), ItemIcons.fallbackIcon);
+      expect(ItemIcons.categoryFor('Xylophon').id, ItemIcons.other.id);
     });
   });
 

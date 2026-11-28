@@ -65,7 +65,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | **Core Models** | `app/lib/core/models/` | `product.dart`, `list_item.dart`, `store.dart`, `optimization_result.dart`, `loyalty_wallet.dart`, `user_preferences.dart` |
 | **Core Services** | `app/lib/core/services/` | `catalog_service.dart` (Katalog & Cache)<br>`optimizer_service.dart` (Optimierungs-Algorithmus)<br>`supabase_service.dart` (Supabase Client & Offline-Fallback)<br>`wallet_service.dart` (Karten & Coupons)<br>`location_service.dart` (Geolocator) |
 | **Config** | `app/lib/core/config/app_config.dart` | Kachel-URLs, Carto-Key (`--dart-define=CARTO_API_KEY`) |
-| **Weitere Services** | `app/lib/core/services/` | `preferences_storage.dart`, `notification_service.dart`, `analytics_service.dart` |
+| **Weitere Services** | `app/lib/core/services/` | `preferences_storage.dart`, `notification_service.dart`, `analytics_service.dart`, `grundartikel.dart` (Alltagsartikel wie bei Bring!: Icon, Warengruppe, Synonyme, ohne Preis; fehlt etwas, eine Zeile ergänzen) |
 | **Weitere Screens** | `app/lib/features/` | `onboarding/`, `profile/`, `my_apps/` (Meine Apps Hub), `shopping_list/post_shopping_summary_dialog.dart` |
 | **App Entry** | `app/lib/main.dart` | Theme, ProviderScope, NavigationBar mit 5 Tabs (Einkaufsliste, Karte, Meine Apps, Angebote, Profil) |
 
