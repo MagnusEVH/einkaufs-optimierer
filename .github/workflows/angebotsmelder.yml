@@ -1,0 +1,28 @@
+name: Angebotsmelder (täglich)
+
+# Stößt den täglichen Abgleich der Supabase-Funktion "angebotsmelder" an.
+# Die Funktion läuft höchstens einmal in 20 Stunden, weitere Aufrufe tun
+# nichts. Darum reichen die öffentlichen Repo-Variablen (kein Geheimnis).
+
+on:
+  schedule:
+    - cron: '15 5 * * *' # 06:15 Winterzeit / 07:15 Sommerzeit
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Abgleich anstoßen
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_KEY }}
+        run: |
+          set -e
+          if [ -z "$URL" ]; then echo "SUPABASE_URL fehlt"; exit 1; fi
+          code=$(curl -s -o out.json -w '%{http_code}' -X POST "$URL/functions/v1/angebotsmelder" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"daily"}')
+          cat out.json; echo
+          test "$code" = "200"

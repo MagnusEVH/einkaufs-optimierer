@@ -58,6 +58,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | **Shopping List** | `app/lib/features/shopping_list/shopping_list_screen.dart`<br>`app/lib/features/shopping_list/shopping_list_controller.dart` | Einkaufsliste, Schnellauswahl aus Katalog, Mengenanpassung |
 | **Optimizer Engine UI** | `app/lib/features/optimizer/optimizer_screen.dart` | Ergebnisansicht für Single-Store vs. Split-Store (Multi-Shop-Optimierung) |
 | **Stores & Karte** | `app/lib/features/stores_map/stores_screen.dart` (State, AppBar, Karte)<br>`stores_map/data/rlp_stores.dart` (49 Filialen MZ-BIN/RH)<br>`stores_map/store_filters.dart`, `chain_style.dart`, `map_tile_style.dart`<br>`stores_map/widgets/` (Filterleiste, Marker, Detail-Sheet, Liste) | Filialanzeige, Landkreis-/Kategorie-Filter, Cluster-Darstellung |
+| **Angebotsmelder** | `app/lib/features/offer_alert/offer_alert_section.dart`<br>`app/lib/core/services/offer_watch_service.dart` | Gemerkte Produkte oben im Angebote-Tab, Suche/Merken, Glocke im Listeneintrag |
 | **Wallet & Coupons** | `app/lib/features/wallet/wallet_screen.dart` | Treuekarten (Lidl Plus, Payback etc.), Coupon-Tresor, Ersparnisanzeige |
 | **Preismeldungen** | `app/lib/features/price_reports/price_report_screen.dart` | Community-Preismeldungen, Quittungs- und Bon-Upload |
 | **Settings** | `app/lib/features/settings/settings_screen.dart` | Store-Präferenzen, Umkreis-Filter, Transportmittel (Auto/Fahrrad/Fuß) |
@@ -77,6 +78,8 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | `supabase/migrations/20261128000002_nutzungsdaten.sql` | Nutzungsdaten (`app_events`): Einliefern nur über `track_events` (gedrosselt, auch ohne Konto), Lesen nur für Admins (`admin_overview`, `admin_funnel`, `admin_paths`, `admin_recent_events`). Keine Freitexte, 180 Tage |
 | `supabase/migrations/20261128000003_einladung_pruefen.sql` | `check_invitation(code)`: Einladungscode vor dem Registrieren prüfen (auch ohne Konto, verbraucht nichts, gedrosselt). Für den Einladungslink `?einladung=CODE` |
 | `supabase/migrations/20261128000004_app_einladung.sql` | Einladen in die App (`create_app_invitation`, jedes Konto, 10 pro Tag): Einladung ohne Haushalt, der Neue bekommt nach Bestätigung einen eigenen. `check_invitation` liefert Art (app/group) und Einladenden |
+| `supabase/migrations/20261128000005_angebotsmelder.sql` | Angebotsmelder: `offer_watches` (gemerkte Marke+Produkt+PLZ, `*` = ganze Marke, max. 30), `offer_hits` (Angebote, nur Funktion schreibt, Konto sieht nur Gemerktes), `offer_melder_runs` (Drossel) |
+| `supabase/functions/angebotsmelder/` | Edge Function (Deno): `search` (mit Konto, 30/h) und `daily` (max. 1× in 20 h, ohne Geheimnis). Quelle marktguru, **inoffiziell** (Entscheidung Magnus 28.11., AGB-Risiko). Bereitstellen mit „Verify JWT“ aus. Täglicher Anstoß: `.github/workflows/angebotsmelder.yml` |
 | `supabase/tests/` | RLS-Tests mit PGlite (Postgres in Node, ohne Docker): `cd supabase/tests && npm ci && npm test`. `supabase_shim.sql` baut `auth`, Rollen und Standardrechte von Supabase nach |
 | `supabase/archiv/` | Alte Migrationen (nicht installierbar, Rechte-Lücken). Nicht mehr anwenden, nur als Nachschlagewerk |
 | `supabase/archiv/functions/` | Alte Edge Functions (ohne Auth-Prüfung, V23). Nicht deployt (geprüft 2026-11-28), nicht mehr deployen. Nur Nachschlagewerk |

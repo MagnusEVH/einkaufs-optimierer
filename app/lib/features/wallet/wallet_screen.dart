@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/wallet_service.dart';
 import 'weekly_round_card.dart';
 import '../../core/theme/app_theme.dart';
+import '../offer_alert/offer_alert_section.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -182,6 +183,9 @@ class _WalletScreenState extends State<WalletScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Angebotsmelder: gemerkte Produkte und Angebote in der Nähe
+          const OfferAlertSection(),
+          const SizedBox(height: AppSpace.l),
           // Überblick: nur Zahlen, ruhige Fläche
           Container(
             padding: const EdgeInsets.all(AppSpace.xxl),

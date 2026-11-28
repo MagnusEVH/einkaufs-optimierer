@@ -570,6 +570,44 @@ await test('Gruppen-Einladung: Prüfung nennt Gruppe und Einladenden', async () 
   assert.ok(info.household);
 });
 
+await test('Angebotsmelder: eigene gemerkte Produkte, Treffer nur dazu, schreiben nur die Funktion', async () => {
+  await as(mama);
+  await db.query(`insert into public.offer_watches (brand, product, zip) values ('Monster Energy', 'Energy Drink', '55411')`);
+  await fails(`insert into public.offer_watches (brand, product, zip) values ('X', 'Y', '5541')`, [], /check constraint/, 'PLZ');
+  await fails(`insert into public.offer_watches (user_id, brand, product, zip) values ($1, 'X', 'Y', '55411')`, [fremder], /row-level security/, 'für andere');
+  await fails(`insert into public.offer_hits (offer_id, zip, brand, product, chain) values (1, '55411', 'Monster Energy', 'Energy Drink', 'rewe')`, [], /permission denied/, 'Konto schreibt Treffer');
+  await fails(`update public.offer_watches set brand = 'Anders'`, [], /permission denied/, 'nur seen_at änderbar');
+  await db.query(`update public.offer_watches set seen_at = now()`);
+
+  await asSuper();
+  await db.exec(`set role service_role;`);
+  await db.query(`insert into public.offer_hits (offer_id, zip, brand, product, chain, price_cents, valid_to) values
+    (1, '55411', 'Monster Energy', 'Energy Drink', 'rewe', 99, current_date),
+    (2, '55411', 'Ferrero', 'Mon Chéri', 'edeka', 329, current_date),
+    (3, '10115', 'Monster Energy', 'Energy Drink', 'penny', 89, current_date)`);
+  await db.query(`insert into public.offer_melder_runs (kind, requests) values ('daily', 1)`);
+
+  await as(mama);
+  assert.deepEqual((await q(`select offer_id from public.offer_hits order by 1`)).map((r) => Number(r.offer_id)), [1], 'nur gemerkt + eigene PLZ');
+  await fails(`select * from public.offer_melder_runs`, [], /permission denied/, 'Protokoll');
+  await db.query(`insert into public.offer_watches (brand, product, zip) values ('monster', '*', '55411')`);
+  await db.query(`delete from public.offer_watches where product = 'Energy Drink'`);
+  assert.deepEqual((await q(`select offer_id from public.offer_hits order by 1`)).map((r) => Number(r.offer_id)), [1], 'Marke enthält Begriff, Mon Chéri nicht');
+  await db.query(`delete from public.offer_watches where product = '*'`);
+  await as(fremder);
+  assert.equal((await q(`select * from public.offer_hits`)).length, 0, 'fremdes Konto sieht nichts');
+  assert.equal((await q(`select * from public.offer_watches`)).length, 0, 'fremde Merkliste unsichtbar');
+  await asAnon();
+  await fails(`select * from public.offer_hits`, [], /permission denied/, 'anon');
+  await fails(`select * from public.offer_watches`, [], /permission denied/, 'anon');
+
+  await as(fremder);
+  for (let i = 0; i < 30; i++) await db.query(`insert into public.offer_watches (brand, product, zip) values ('B', $1, '55411')`, [`P${i}`]);
+  await fails(`insert into public.offer_watches (brand, product, zip) values ('B', 'zu viel', '55411')`, [], /too many watches/, 'höchstens 30');
+  await asSuper();
+  await db.query(`delete from public.offer_watches where user_id = $1`, [fremder]);
+});
+
 await test('Owner löscht Konto: Mitglied wird Owner, Haushalt ohne Mitglieder verschwindet', async () => {
   await as(magnus); // Owner von "Haushalt Magnus", Mama ist dort Mitglied
   await db.query(`select public.delete_my_account()`);
