@@ -19,4 +19,5 @@ Ziel: alle Läden in Rheinland-Pfalz, Liste vom Zettel übernehmen, Einkauf auf 
 
 ## Nächste Schritte
 - „Verify JWT“ für `wegplaner` aus, Praxistest mit Konto
-- Schritt 4: Wo gibt es X
+- Praxistest „Gibt's hier“ mit Konto (Migration `20261129000001_wo_gibt_es.sql` live seit 29.11.)
+- Später: Bon-Scan → Meldungen (braucht Filiale statt nur Kette)
