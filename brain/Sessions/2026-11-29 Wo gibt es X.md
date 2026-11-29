@@ -16,7 +16,7 @@ tags: [session]
 - Tests: 22 RLS-Prüfungen in einem Test (anon, fremde Zeilen, Limit, Eingaben), 22 Flutter-Tests (Merkmale, Rangfolge, Umweg, Widget-Tests)
 
 ## Offen
-- Migration live einspielen, danach mit Konto melden und suchen (Praxistest)
+- Praxistest mit Konto: im Laden „Gibt's hier“ melden, danach suchen (Migration ist live seit 29.11. nachts, per SQL-Editor, Rechte nachgeprüft)
 - Bon-Scan erzeugt noch keine Meldungen: Bonpreise kennen nur die Kette, nicht die Filiale
 - Grundartikel: „Buchweizen“ wird als Bier erkannt (Synonym „weizen“), schon vorher so
 
