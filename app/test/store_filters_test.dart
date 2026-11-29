@@ -75,7 +75,7 @@ void main() {
   });
 
   test('Cluster-Filter liefert nur Läden mit Cluster', () {
-    final r = f(chain: 'Cluster (<500m)');
+    final r = f(chain: 'Mehrere an einem Ort');
     expect(r, isNotEmpty);
     expect(r.every((s) => s.clusterNum != null), isTrue);
   });

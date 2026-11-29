@@ -20,19 +20,27 @@ String tileUrlFor(TileStyle style) {
   }
 }
 
-/// Kurzes Label für den Badge in der AppBar.
-String tileStyleLabel(TileStyle style) => style == TileStyle.voyager
-    ? 'CartoDB Voyager'
-    : (style == TileStyle.satellite ? 'Satellit' : 'OSM');
+/// Name im Kartenstil-Menü.
+String tileStyleLabel(TileStyle style) => switch (style) {
+      TileStyle.voyager => 'Standard',
+      TileStyle.openStreetMap => 'OpenStreetMap klassisch',
+      TileStyle.satellite => 'Satellit',
+    };
 
-/// Pflicht-Namensnennung für den gewählten Kachel-Anbieter.
-String tileAttributionFor(TileStyle style) {
-  switch (style) {
-    case TileStyle.voyager:
-      return '© OpenStreetMap-Mitwirkende, © CARTO';
-    case TileStyle.openStreetMap:
-      return '© OpenStreetMap-Mitwirkende';
-    case TileStyle.satellite:
-      return 'Tiles © Esri, Maxar, Earthstar Geographics';
-  }
-}
+/// Eine Pflicht-Namensnennung mit Link zur Lizenz.
+typedef MapCredit = ({String text, String url});
+
+const osmCredit = (text: '© OpenStreetMap-Mitwirkende (ODbL)', url: 'https://www.openstreetmap.org/copyright');
+const cartoCredit = (text: '© CARTO', url: 'https://carto.com/attributions');
+const esriCredit = (text: 'Luftbilder © Esri, Maxar, Earthstar Geographics', url: 'https://www.esri.com/en-us/legal/terms/full-master-agreement');
+
+/// Pflicht-Namensnennung für den gewählten Kachel-Anbieter. Die Ladendaten
+/// stammen immer aus OpenStreetMap, darum steht OSM auch beim Luftbild.
+List<MapCredit> tileCreditsFor(TileStyle style) => switch (style) {
+      TileStyle.voyager => const [osmCredit, cartoCredit],
+      TileStyle.openStreetMap => const [osmCredit],
+      TileStyle.satellite => const [esriCredit, osmCredit],
+    };
+
+/// Kurzfassung in einer Zeile (für Tests und Bildschirmleser).
+String tileAttributionFor(TileStyle style) => tileCreditsFor(style).map((c) => c.text).join(', ');

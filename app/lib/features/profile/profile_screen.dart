@@ -14,6 +14,7 @@ import '../../core/app_navigation.dart';
 import '../../core/services/app_links.dart';
 import '../stores_map/my_stores_screen.dart';
 import '../../core/theme/app_theme.dart';
+import 'legal_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -488,6 +489,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
 
+          const SizedBox(height: 16),
+
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
+            child: ListTile(
+              key: const Key('legal'),
+              leading: const Icon(Icons.gavel_rounded, color: AppColors.inkMuted),
+              title: const Text('Rechtliches & Lizenzen'),
+              subtitle: const Text('Kartendaten, Luftbilder, Wege'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalScreen())),
+            ),
+          ),
           const SizedBox(height: 16),
 
           // App Version Footer, mit dem Wappen

@@ -18,6 +18,6 @@ Ziel: alle Läden in Rheinland-Pfalz, Liste vom Zettel übernehmen, Einkauf auf 
 4. [x] Wo gibt es X ([[2026-11-29 Wo gibt es X]]): „vermutlich“ (Ladentyp, z. B. Asia) und „gemeldet“ („Gibt's hier“, für alle sichtbar, mit Datum)
 
 ## Nächste Schritte
+- Praxistest „Gibt's hier“ bestanden (29.11., Magnus, iPhone)
 - „Verify JWT“ für `wegplaner` aus, Praxistest mit Konto
-- Praxistest „Gibt's hier“ mit Konto (Migration `20261129000001_wo_gibt_es.sql` live seit 29.11.)
 - Später: Bon-Scan → Meldungen (braucht Filiale statt nur Kette)
