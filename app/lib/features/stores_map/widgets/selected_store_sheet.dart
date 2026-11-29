@@ -3,7 +3,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/models/store.dart';
+import '../../../core/services/location_service.dart';
 import '../../../core/services/my_stores_service.dart';
+import '../../../core/services/optimizer_service.dart';
 import '../chain_style.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -12,20 +14,28 @@ class SelectedStoreSheet extends StatelessWidget {
   const SelectedStoreSheet({
     super.key,
     required this.store,
+    this.userLocation,
     required this.onClose,
     required this.onPlanFromStore,
   });
 
   final Store store;
+
+  /// Standort für Weg-Zeiten (Luftlinie). Ohne Standort keine Zeiten.
+  final UserLocation? userLocation;
   final VoidCallback onClose;
   final ValueChanged<Store> onPlanFromStore;
 
   @override
   Widget build(BuildContext context) {
     final chainColor = chainColorFor(store.chain);
-    final distanceMeters = store.distanceMeters?.toInt() ?? 250;
-    final walkMinutes = (distanceMeters / 75).ceil();
-    final driveMinutes = math.max(1, (distanceMeters / 400).ceil());
+    final loc = userLocation;
+    final distanceMeters = loc == null
+        ? null
+        : OptimizerService.haversineMeters(loc.latitude, loc.longitude, store.latitude, store.longitude);
+    // Luftlinie × 1,3 ≈ Weg; 75 m/min zu Fuß, 500 m/min mit dem Auto
+    final walkMinutes = distanceMeters == null ? null : (distanceMeters * 1.3 / 75).ceil();
+    final driveMinutes = distanceMeters == null ? null : math.max(1, (distanceMeters * 1.3 / 500).ceil());
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -59,10 +69,7 @@ class SelectedStoreSheet extends StatelessWidget {
                   border: Border.all(color: chainColor.withValues(alpha: 0.25)),
                 ),
                 child: Icon(
-                  store.chain == SupermarketChain.dm ||
-                          store.chain == SupermarketChain.rossmann
-                      ? Icons.clean_hands_rounded
-                      : Icons.storefront_rounded,
+                  chainIconFor(store.chain),
                   color: chainColor,
                   size: 24,
                 ),
@@ -118,19 +125,23 @@ class SelectedStoreSheet extends StatelessWidget {
                     size: 15, color: AppColors.primary),
                 const SizedBox(width: 6),
                 const Text(
-                  'Geöffnet',
+                  'Öffnungszeiten',
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primary),
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  '•  ${store.displayOpeningHours}',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.primary),
+                Expanded(
+                  child: Text(
+                    '•  ${store.displayOpeningHours}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.primary),
+                  ),
                 ),
               ],
             ),
@@ -140,6 +151,7 @@ class SelectedStoreSheet extends StatelessWidget {
           // Details row: Walking / Driving times & Cluster
           Row(
             children: [
+              if (walkMinutes != null) ...[
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -183,7 +195,9 @@ class SelectedStoreSheet extends StatelessWidget {
                   ],
                 ),
               ),
+              ],
               const Spacer(),
+              if (store.clusterNum != null)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -191,7 +205,7 @@ class SelectedStoreSheet extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  'Cluster ${store.clusterNum ?? '-'}',
+                  'Cluster ${store.clusterNum}',
                   style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -216,13 +230,24 @@ class SelectedStoreSheet extends StatelessWidget {
           ),
           const SizedBox(height: 6),
 
+          // Ohne Preise kann der Optimierer hier nicht rechnen: ehrlich sagen.
+          if (!store.chain.hasPrices)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Für ${store.chain.displayName} gibt es noch keine Preise. '
+                'Der Markt erscheint auf der Karte, die Planung vergleicht ihn noch nicht.',
+                style: const TextStyle(fontSize: 12, color: AppColors.inkSubtle),
+              ),
+            ),
+
           // Primary Action Button: "Von diesem Laden ausplanen"
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
               icon: const Icon(Icons.alt_route_rounded, size: 20),
               label: const Text('Einkauf hier beginnen'),
-              onPressed: () => onPlanFromStore(store),
+              onPressed: store.chain.hasPrices ? () => onPlanFromStore(store) : null,
             ),
           ),
         ],

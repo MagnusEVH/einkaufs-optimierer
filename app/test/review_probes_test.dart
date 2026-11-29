@@ -9,7 +9,7 @@ import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
 import 'package:einkaufs_optimierer/core/services/location_service.dart';
 import 'package:einkaufs_optimierer/core/services/optimizer_service.dart';
 import 'package:einkaufs_optimierer/core/services/wallet_service.dart';
-import 'package:einkaufs_optimierer/features/stores_map/data/rlp_stores.dart';
+import 'package:einkaufs_optimierer/core/services/store_directory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _bingen = UserLocation(latitude: 49.9667, longitude: 7.9000);
@@ -48,6 +48,7 @@ void main() {
   setUpAll(() async {
     await CatalogService.loadCatalog();
     await WalletService.loadScrapedOffers(forceRefresh: true);
+    await StoreDirectory.load();
   });
 
   test('A1: dm/Rossmann ohne Preise gewinnen nicht per Pauschalpreis', () async {
@@ -174,7 +175,7 @@ void main() {
   });
 
   test('A11: Optimierer nutzt die Filialen der Karte', () async {
-    final ids = rlpStores.map((s) => s.id).toSet();
+    final ids = StoreDirectory.all.map((s) => s.id).toSet();
     final r = await _run([_free('bananen'), _free('vollmilch'), _free('kerrygold')]);
     for (final s in r.stops) {
       expect(ids, contains(s.storeId));

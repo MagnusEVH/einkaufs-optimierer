@@ -3,7 +3,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import '../../features/stores_map/data/rlp_stores.dart';
+import 'store_directory.dart';
 import '../models/item_amount.dart';
 import '../models/list_item.dart';
 import '../models/optimization_result.dart';
@@ -91,7 +91,7 @@ class OptimizerService {
       userLocation: userLocation,
       items: openItems,
       preferences: preferences,
-      stores: availableStores ?? rlpStores,
+      stores: availableStores ?? StoreDirectory.all,
       anchorStore: anchorStore,
       fixedRoute: fixedRoute,
       excludedStoreIds: excludedStoreIds ?? MyStoresService.disabledStoreIds,
@@ -139,6 +139,8 @@ class OptimizerService {
     final allowed = preferences.preferredChains.map((c) => c.toLowerCase()).toSet();
     final result = stores.where((s) {
       if (excludedStoreIds.contains(s.id)) return false;
+      // Ketten ohne Preise (EDEKA, Asia-Märkte … aus OSM) kann die Planung nicht vergleichen.
+      if (!s.chain.hasPrices) return false;
       if (allowed.isNotEmpty && !allowed.contains(s.chain.name)) return false;
       final d = haversineMeters(userLocation.latitude, userLocation.longitude, s.latitude, s.longitude);
       return d <= preferences.searchRadiusMeters;

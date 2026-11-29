@@ -2,6 +2,18 @@
 
 import '../../core/models/store.dart';
 
+/// Kategorien der Filterleiste (Reihenfolge = Anzeige).
+const storeCategories = [
+  'Alle',
+  'Mit Preisen',
+  'Discounter',
+  'Supermarkt',
+  'Drogerie',
+  'Bio',
+  'Asia & International',
+  'Cluster (<500m)',
+];
+
 /// Filtert Filialen nach Landkreis und Kategorie ('Alle' = kein Filter).
 List<Store> filterStores(
   List<Store> stores, {
@@ -9,28 +21,23 @@ List<Store> filterStores(
   required String chainFilter,
 }) {
   return stores.where((s) {
-    // 1. District isolation filter
-    if (district != 'Alle' && s.district != district) {
-      return false;
+    if (district != 'Alle' && s.district != district) return false;
+    switch (chainFilter) {
+      case 'Mit Preisen':
+        return s.chain.hasPrices;
+      case 'Discounter':
+        return s.chain.isDiscounter;
+      case 'Supermarkt':
+        return s.chain.isSupermarket;
+      case 'Drogerie':
+        return s.chain.isDrugstore;
+      case 'Bio':
+        return s.chain == SupermarketChain.bio;
+      case 'Asia & International':
+        return s.chain.isSpecialty;
+      case 'Cluster (<500m)':
+        return s.clusterNum != null;
     }
-
-    // 2. Supermarket chain filter
-    if (chainFilter == 'Discounter') {
-      return s.chain == SupermarketChain.aldi_sued ||
-          s.chain == SupermarketChain.lidl ||
-          s.chain == SupermarketChain.netto;
-    }
-    if (chainFilter == 'Supermarkt') {
-      return s.chain == SupermarketChain.rewe;
-    }
-    if (chainFilter == 'Drogerie') {
-      return s.chain == SupermarketChain.dm ||
-          s.chain == SupermarketChain.rossmann;
-    }
-    if (chainFilter == 'Cluster (<500m)') {
-      return s.clusterNum != null;
-    }
-
     return true;
   }).toList();
 }

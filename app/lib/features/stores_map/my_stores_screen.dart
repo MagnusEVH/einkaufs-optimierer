@@ -11,7 +11,7 @@ import '../../core/services/my_stores_service.dart';
 import '../../core/services/optimizer_service.dart';
 import '../../core/theme/app_theme.dart';
 import 'chain_style.dart';
-import 'data/rlp_stores.dart';
+import '../../core/services/store_directory.dart';
 
 class MyStoresScreen extends StatefulWidget {
   const MyStoresScreen({super.key});
@@ -31,6 +31,9 @@ class _MyStoresScreenState extends State<MyStoresScreen> {
     });
   }
 
+  /// Nur Läden mit Preisen im Umkreis: die Planung kann nur die vergleichen.
+  static const _radiusKm = 25.0;
+
   double? _km(Store s) {
     final l = _location;
     if (l == null) return null;
@@ -42,8 +45,14 @@ class _MyStoresScreenState extends State<MyStoresScreen> {
     return ValueListenableBuilder<int>(
       valueListenable: MyStoresService.revision,
       builder: (context, _, __) {
+        final loc = _location ?? LocationService.bingenLocation;
+        final nearby = StoreDirectory.all
+            .where((s) =>
+                s.chain.hasPrices &&
+                OptimizerService.haversineMeters(loc.latitude, loc.longitude, s.latitude, s.longitude) <= _radiusKm * 1000)
+            .toList();
         final byChain = <SupermarketChain, List<Store>>{};
-        for (final s in rlpStores) {
+        for (final s in nearby) {
           byChain.putIfAbsent(s.chain, () => []).add(s);
         }
         for (final list in byChain.values) {
@@ -51,7 +60,7 @@ class _MyStoresScreenState extends State<MyStoresScreen> {
         }
         final chains = byChain.keys.toList()
           ..sort((a, b) => (_km(byChain[a]!.first) ?? 0).compareTo(_km(byChain[b]!.first) ?? 0));
-        final active = rlpStores.where((s) => MyStoresService.isActive(s.id)).length;
+        final active = nearby.where((s) => MyStoresService.isActive(s.id)).length;
 
         return Scaffold(
           appBar: AppBar(title: const Text('Meine Märkte')),
@@ -61,7 +70,7 @@ class _MyStoresScreenState extends State<MyStoresScreen> {
               Padding(
                 padding: const EdgeInsets.all(AppSpace.l),
                 child: Text(
-                  '$active von ${rlpStores.length} Märkten aktiv. Die Planung nutzt nur aktive Märkte im Umkreis. '
+                  '$active von ${nearby.length} Märkten im Umkreis von ${_radiusKm.round()} km aktiv. Die Planung nutzt nur aktive Märkte. '
                   'Unter „Reihenfolge“ legst du fest, wie die Warengruppen im Markt liegen.',
                   style: AppText.small,
                 ),

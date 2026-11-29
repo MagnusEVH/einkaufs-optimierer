@@ -30,13 +30,15 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Einladen in die App (jedes Konto) oder in eine Gruppe, per Link mit geprüftem Code. Bestätigung per Mail-Link („Erfolgreich, Tab schließen“), App meldet selbst an. Benutzername Pflicht, alte Konten werden gefragt. Altes Cockpit entfernt.
 - Angebotsmelder: Produkt merken, Angebote in der Nähe oben im Angebote-Tab (Quelle marktguru, inoffiziell). Live seit 28.11.
 - Alltagsartikel wie bei Bring! (Gurke, Klopapier …), keine roten „Bitte prüfen“ mehr für Artikel ohne Preis.
-- Letzte Session: [[2026-11-28 Alltagsartikel]]
+- Alle Läden in RLP aus OpenStreetMap (1.796, 35 Kreise), neue Ketten inkl. Asia/International, Karte mit Punkten/Markern je Zoom. Alte Handliste (teils falsch) ersetzt.
+- Letzte Session: [[2026-11-29 Läden RLP]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
+- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1 fertig)
 - [[Mobile-Builds]] – niedrig
 
 Alle Baustellen, Entscheidungen und Sessions als Tabelle: [[Übersicht.base|Übersicht]]

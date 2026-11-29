@@ -48,10 +48,7 @@ class StoreListView extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: chainColor.withValues(alpha: 0.15),
                   child: Icon(
-                    store.chain == SupermarketChain.dm ||
-                            store.chain == SupermarketChain.rossmann
-                        ? Icons.sanitizer_outlined
-                        : Icons.storefront_rounded,
+                    chainIconFor(store.chain),
                     color: chainColor,
                     size: 20,
                   ),
@@ -75,16 +72,20 @@ class StoreListView extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Text(
+                          Expanded(
+                            child: Text(
                             store.displayOpeningHours,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.primary),
                           ),
-                          const Spacer(),
+                          ),
+                          if (store.clusterNum != null)
                           Text(
-                            'Cluster ${store.clusterNum ?? '-'}',
+                            'Cluster ${store.clusterNum}',
                             style: const TextStyle(
                                 fontSize: 12, color: AppColors.inkSubtle),
                           ),
@@ -100,7 +101,7 @@ class StoreListView extends StatelessWidget {
                   ),
                   tooltip: 'Von hier ausplanen',
                   icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                  onPressed: () => onPlanFromStore(store),
+                  onPressed: store.chain.hasPrices ? () => onPlanFromStore(store) : null,
                 ),
               ],
             ),

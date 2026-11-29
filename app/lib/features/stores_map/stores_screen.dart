@@ -1,13 +1,16 @@
 // app/lib/features/stores_map/stores_screen.dart
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/models/store.dart';
 import '../../core/services/location_service.dart';
+import '../../core/services/optimizer_service.dart';
 import '../../core/config/app_config.dart';
 import '../optimizer/optimizer_screen.dart';
-import 'data/rlp_stores.dart';
+import '../../core/services/store_directory.dart';
 import 'map_tile_style.dart';
 import 'my_stores_screen.dart';
 import 'store_filters.dart';
@@ -40,6 +43,32 @@ class _StoresScreenState extends State<StoresScreen> {
   // Map Controller for smooth programmatic zooming and centering
   final MapController _mapController = MapController();
 
+  /// Sichtbarer Ausschnitt: nur dort Marker zeichnen (1.800 Läden in RLP).
+  LatLngBounds? _visible;
+  double _zoom = 13.0;
+  Timer? _cameraDebounce;
+
+  /// Ab dieser Zoomstufe gibt es Marker mit Beschriftung, darunter Punkte.
+  static const _markerZoom = 12.0;
+  static const _maxMarkers = 250;
+
+  @override
+  void dispose() {
+    _cameraDebounce?.cancel();
+    super.dispose();
+  }
+
+  void _onCamera(MapCamera camera) {
+    _cameraDebounce?.cancel();
+    _cameraDebounce = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted) return;
+      setState(() {
+        _visible = camera.visibleBounds;
+        _zoom = camera.zoom;
+      });
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -58,10 +87,18 @@ class _StoresScreenState extends State<StoresScreen> {
   }
 
   List<Store> get _filteredStores => filterStores(
-        rlpStores,
+        StoreDirectory.all,
         district: _activeDistrict,
         chainFilter: _activeChainFilter,
       );
+
+  /// Liste: nächste Läden zuerst.
+  List<Store> _byDistance(List<Store> stores, UserLocation loc) {
+    final d = {
+      for (final s in stores) s.id: OptimizerService.haversineMeters(loc.latitude, loc.longitude, s.latitude, s.longitude),
+    };
+    return [...stores]..sort((a, b) => d[a.id]!.compareTo(d[b.id]!));
+  }
 
   void _onChainFilterSelected(String filter) {
     setState(() {
@@ -106,13 +143,15 @@ class _StoresScreenState extends State<StoresScreen> {
       _selectedStore = null;
     });
 
-    if (district == 'Mainz-Bingen') {
-      _mapController.move(const LatLng(49.965, 7.95), 12.0);
-    } else if (district == 'Rhein-Hunsrück') {
-      _mapController.move(const LatLng(50.08, 7.60), 11.0);
-    } else {
-      _mapController.move(const LatLng(50.02, 7.78), 10.5);
-    }
+    final points = [
+      for (final s in StoreDirectory.all)
+        if (district == 'Alle' || s.district == district) LatLng(s.latitude, s.longitude),
+    ];
+    if (points.length < 2 || !_isMapView || _visible == null) return; // Karte noch nicht bereit
+    _mapController.fitCamera(CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints(points),
+      padding: const EdgeInsets.all(32),
+    ));
   }
 
   @override
@@ -156,7 +195,7 @@ class _StoresScreenState extends State<StoresScreen> {
               ],
             ),
             Text(
-              '${filtered.length} Filialen · Echte Straßenkarten',
+              '${filtered.length} Läden · Daten: OpenStreetMap',
               style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.inkSubtle,
@@ -251,7 +290,7 @@ class _StoresScreenState extends State<StoresScreen> {
                     DistrictFilterBar(
                       activeDistrict: _activeDistrict,
                       activeChainFilter: _activeChainFilter,
-                      allStores: rlpStores,
+                      allStores: StoreDirectory.all,
                       onDistrictSelected: _onDistrictSelected,
                       onChainFilterSelected: _onChainFilterSelected,
                     ),
@@ -261,7 +300,7 @@ class _StoresScreenState extends State<StoresScreen> {
                       child: _isMapView
                           ? _buildRealTileMapView(userLoc, filtered)
                           : StoreListView(
-                              stores: filtered,
+                              stores: _byDistance(filtered, userLoc),
                               selectedStoreId: _selectedStore?.id,
                               onPlanFromStore: _planFromStore,
                             ),
@@ -277,6 +316,7 @@ class _StoresScreenState extends State<StoresScreen> {
                     bottom: 0,
                     child: SelectedStoreSheet(
                       store: _selectedStore!,
+                      userLocation: _location,
                       onClose: () => setState(() => _selectedStore = null),
                       onPlanFromStore: _planFromStore,
                     ),
@@ -289,6 +329,16 @@ class _StoresScreenState extends State<StoresScreen> {
   /// Real Tile Map View powered by flutter_map and CartoDB/OpenStreetMap
   Widget _buildRealTileMapView(UserLocation userLoc, List<Store> stores) {
     final userPos = LatLng(userLoc.latitude, userLoc.longitude);
+    final bounds = _visible;
+    // Bis die Karte ihren Ausschnitt meldet: Punkte zeigen, keine Marker.
+    final inView = bounds == null
+        ? <Store>[]
+        : stores.where((s) => bounds.contains(LatLng(s.latitude, s.longitude))).toList();
+    final showMarkers = bounds != null && _zoom >= _markerZoom && inView.length <= _maxMarkers;
+    if (!showMarkers) inView.clear();
+    if (_selectedStore != null && !inView.any((s) => s.id == _selectedStore!.id)) {
+      inView.add(_selectedStore!);
+    }
 
     return Stack(
       children: [
@@ -302,6 +352,8 @@ class _StoresScreenState extends State<StoresScreen> {
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all,
             ),
+            onMapReady: () => _onCamera(_mapController.camera),
+            onPositionChanged: (camera, _) => _onCamera(camera),
           ),
           children: [
             // Echte Kartenkacheln (CartoDB Voyager / OpenStreetMap / Satellite)
@@ -320,6 +372,9 @@ class _StoresScreenState extends State<StoresScreen> {
               alignment: Alignment.bottomLeft,
             ),
 
+            // Herausgezoomt: alle Läden als Punkte
+            if (!showMarkers) CircleLayer(circles: buildStoreDots(stores)),
+
             // User Location Marker
             MarkerLayer(
               markers: [
@@ -331,7 +386,7 @@ class _StoresScreenState extends State<StoresScreen> {
                   child: const UserLocationMarker(),
                 ),
                 ...buildStoreMarkers(
-                  stores: stores,
+                  stores: inView,
                   selectedStoreId: _selectedStore?.id,
                   onStoreTap: (store) => setState(() => _selectedStore = store),
                 ),

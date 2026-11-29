@@ -7,7 +7,18 @@ enum SupermarketChain {
   netto,
   rewe,
   dm,
-  rossmann;
+  rossmann,
+  // Ab 2026-11-29 aus OpenStreetMap: auf Karte und Route, Preise noch keine.
+  edeka,
+  kaufland,
+  penny,
+  norma,
+  globus,
+  mueller,
+  bio,
+  asia,
+  international,
+  other;
 
   String get displayName {
     switch (this) {
@@ -25,31 +36,57 @@ enum SupermarketChain {
         return 'dm-drogerie markt';
       case SupermarketChain.rossmann:
         return 'Rossmann';
+      case SupermarketChain.edeka:
+        return 'EDEKA';
+      case SupermarketChain.kaufland:
+        return 'Kaufland';
+      case SupermarketChain.penny:
+        return 'Penny';
+      case SupermarketChain.norma:
+        return 'Norma';
+      case SupermarketChain.globus:
+        return 'Globus';
+      case SupermarketChain.mueller:
+        return 'Müller';
+      case SupermarketChain.bio:
+        return 'Bio-Laden';
+      case SupermarketChain.asia:
+        return 'Asia-Markt';
+      case SupermarketChain.international:
+        return 'Internationaler Markt';
+      case SupermarketChain.other:
+        return 'Weitere Märkte';
     }
   }
 
+  /// Ketten mit Preisen im Katalog. Alle anderen zeigt die App auf Karte und
+  /// Route, der Optimierer kann sie aber (noch) nicht vergleichen.
+  static const pricedChains = {lidl, aldi_nord, aldi_sued, netto, rewe, dm, rossmann};
+
+  bool get hasPrices => pricedChains.contains(this);
+
+  bool get isDiscounter => this == aldi_sued || this == aldi_nord || this == lidl || this == netto || this == penny || this == norma;
+  bool get isSupermarket => this == rewe || this == edeka || this == kaufland || this == globus;
+  bool get isDrugstore => this == dm || this == rossmann || this == mueller;
+  bool get isSpecialty => this == asia || this == international;
+
   static SupermarketChain fromString(String val) {
-    switch (val.toLowerCase().replaceAll(' ', '_')) {
-      case 'lidl':
-        return SupermarketChain.lidl;
-      case 'aldi_nord':
+    final key = val.toLowerCase().replaceAll(' ', '_');
+    switch (key) {
       case 'aldi':
-        return SupermarketChain.aldi_nord;
-      case 'aldi_sued':
+        return SupermarketChain.aldi_sued;
       case 'aldi_süd':
         return SupermarketChain.aldi_sued;
-      case 'netto':
-        return SupermarketChain.netto;
-      case 'rewe':
-        return SupermarketChain.rewe;
-      case 'dm':
       case 'dm_drogerie_markt':
         return SupermarketChain.dm;
-      case 'rossmann':
-        return SupermarketChain.rossmann;
-      default:
-        return SupermarketChain.rewe;
+      case 'müller':
+        return SupermarketChain.mueller;
     }
+    for (final c in SupermarketChain.values) {
+      if (c.name == key) return c;
+    }
+    // Unbekannt ist nicht REWE: sonst bekäme ein fremder Laden REWE-Preise.
+    return SupermarketChain.other;
   }
 }
 
@@ -82,14 +119,18 @@ class Store {
     this.openingHours,
   });
 
+  /// Öffnungszeiten im OSM-Format ("Mo-Sa 07:00-22:00; PH off") lesbarer machen.
   String get displayOpeningHours {
     if (openingHours != null && openingHours!.isNotEmpty) {
-      return openingHours!;
+      return openingHours!
+          .replaceAll('; PH off', '')
+          .replaceAll('PH off', '')
+          .replaceAllMapped(RegExp(r'(dd:dd)-(dd:dd)'), (m) => '${m[1]}–${m[2]}')
+          .replaceAll('Mo-', 'Mo–')
+          .replaceAll(';', ',')
+          .trim();
     }
-    if (chain == SupermarketChain.dm || chain == SupermarketChain.rossmann) {
-      return 'Mo–Sa 08:30–20:00 Uhr';
-    }
-    return 'Mo–Sa 07:00–21:00 Uhr';
+    return 'Öffnungszeiten unbekannt';
   }
 
   factory Store.fromJson(Map<String, dynamic> json) {

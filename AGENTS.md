@@ -57,7 +57,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | :--- | :--- | :--- |
 | **Shopping List** | `app/lib/features/shopping_list/shopping_list_screen.dart`<br>`app/lib/features/shopping_list/shopping_list_controller.dart` | Einkaufsliste, Schnellauswahl aus Katalog, Mengenanpassung |
 | **Optimizer Engine UI** | `app/lib/features/optimizer/optimizer_screen.dart` | Ergebnisansicht für Single-Store vs. Split-Store (Multi-Shop-Optimierung) |
-| **Stores & Karte** | `app/lib/features/stores_map/stores_screen.dart` (State, AppBar, Karte)<br>`stores_map/data/rlp_stores.dart` (49 Filialen MZ-BIN/RH)<br>`stores_map/store_filters.dart`, `chain_style.dart`, `map_tile_style.dart`<br>`stores_map/widgets/` (Filterleiste, Marker, Detail-Sheet, Liste) | Filialanzeige, Landkreis-/Kategorie-Filter, Cluster-Darstellung |
+| **Stores & Karte** | `app/lib/features/stores_map/stores_screen.dart` (State, AppBar, Karte)<br>`core/services/store_directory.dart` lädt `app/assets/stores_rlp_osm.json` (alle Läden RLP aus OSM, erzeugt von `scrapers/osm_stores_rlp.js`)<br>`stores_map/store_filters.dart`, `chain_style.dart`, `map_tile_style.dart`<br>`stores_map/widgets/` (Filterleiste, Marker, Detail-Sheet, Liste) | Filialanzeige, Landkreis-/Kategorie-Filter, Cluster-Darstellung |
 | **Angebotsmelder** | `app/lib/features/offer_alert/offer_alert_section.dart`<br>`app/lib/core/services/offer_watch_service.dart` | Gemerkte Produkte oben im Angebote-Tab, Suche/Merken, Glocke im Listeneintrag |
 | **Wallet & Coupons** | `app/lib/features/wallet/wallet_screen.dart` | Treuekarten (Lidl Plus, Payback etc.), Coupon-Tresor, Ersparnisanzeige |
 | **Preismeldungen** | `app/lib/features/price_reports/price_report_screen.dart` | Community-Preismeldungen, Quittungs- und Bon-Upload |
@@ -100,6 +100,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | `scrapers/base_scraper.js` | Basisklasse (`safeFetch`, Promo-Gültigkeitsdaten) |
 | `scrapers/run_rlp_scraping.js` | Master-Runner (Bingen 55411 / Oberwesel 55430), schreibt `app/assets/live_scraped_offers_rlp.json` |
 | `scrapers/price_quality_monitor.js` | Preisqualitäts-Check |
+| `scrapers/osm_stores_rlp.js` | Alle Läden in RLP aus OpenStreetMap (Overpass) → `app/assets/stores_rlp_osm.json`. Etwa monatlich laufen lassen. Alte IDs: `scrapers/data/legacy_store_ids.json` |
 
 ### 4. Tests (`backend_tests/`)
 *Automatisierte Tests zur Validierung der Optimierungs- und Scraping-Logik.*
@@ -206,7 +207,7 @@ Vor jedem Abschluss: Backend-Tests ausführen; bei Dart-Änderungen zusätzlich 
 
 * **Sprache:** UI-Texte und Doku auf Deutsch; Code, Bezeichner und Commit-Typen auf Englisch (Conventional Commits: `feat(scope):`, `fix(scope):`).
 * **Geld:** Preise intern als Integer-Cent (`price_cents`), Umrechnung nur in der Anzeige.
-* **Ketten-IDs:** klein geschrieben (`lidl`, `aldi_sued`, `rewe`, `netto`, `dm`, `rossmann`).
+* **Ketten-IDs:** klein geschrieben (`lidl`, `aldi_sued`, `rewe`, `netto`, `dm`, `rossmann`; ohne Preise: `edeka`, `kaufland`, `penny`, `norma`, `globus`, `mueller`, `bio`, `asia`, `international`, `other`). Nur `SupermarketChain.pricedChains` gehen in Optimierer und Import.
 * **Scraper:** je Kette ein Connector, erbt von `BaseScraper`; Live-Abruf via `safeFetch` mit Fallback auf kuratierte Daten; Einheiten nur über `normalizer.js`.
 * **Migrationen:** nur neue, fortlaufend nummerierte Dateien (`2026…_NNNNNN_name.sql`) anlegen; bestehende nie ändern (Ausnahme: solange nichts live eingespielt ist). Nur additiv, sonst `min_app_version()` erhöhen. Neue Tabellen immer mit RLS **und** Negativtest in `supabase/tests/rls.test.mjs`.
 * **Flutter:** State via Riverpod, Material 3; ohne Supabase-Credentials läuft die App im Demo-Modus (`SupabaseService.isDemoMode`) – neue Features müssen offline/demo funktionieren.
