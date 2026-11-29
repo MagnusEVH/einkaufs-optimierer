@@ -30,6 +30,7 @@ import 'features/wallet/import_offers_screen.dart';
 import 'features/wallet/wallet_screen.dart';
 import './core/theme/app_theme.dart';
 import 'core/services/store_directory.dart';
+import 'core/services/my_places_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,7 @@ void main() async {
     OfferImportService.loadMappings(), // gemerkte Zuordnungen
     MyStoresService.load(),
     StoreDirectory.load(), // alle Läden in RLP (OpenStreetMap)
+    MyPlacesService.load(), // Zuhause/Arbeit (nur lokal)
     LoyaltyService.load(),
     Telemetry.init(), // Nutzungsdaten fürs Entwickler-Dashboard (abschaltbar)
   ]);

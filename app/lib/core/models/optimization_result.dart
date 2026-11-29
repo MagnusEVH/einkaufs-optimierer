@@ -135,12 +135,20 @@ class OptimizationResult {
   /// Sie sind in keiner Summe enthalten.
   final List<String> unpricedItems;
 
+  /// Einkauf auf dem Weg (Start ≠ Ziel): Strecke und Fahrtkosten sind der Umweg.
+  final bool isCommute;
+
+  /// Entfernungen geschätzt (Luftlinie × Faktor) statt über Straßen berechnet.
+  final bool distanceEstimated;
+
   const OptimizationResult({
     required this.recommendationMode,
     required this.summary,
     required this.stops,
     this.baselineSingleStore,
     this.unpricedItems = const [],
+    this.isCommute = false,
+    this.distanceEstimated = true,
   });
 
   bool get isMultiStore => recommendationMode == 'MULTI_STORE';

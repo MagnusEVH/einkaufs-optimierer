@@ -24,6 +24,10 @@ import '../../core/services/store_directory.dart';
 import '../trip/trip_controller.dart';
 import '../trip/trip_screen.dart';
 
+import '../../core/services/my_places_service.dart';
+import '../../core/services/route_service.dart';
+import 'trip_mode_panel.dart';
+
 enum _Option { recommended, single, custom }
 
 class OptimizerResultScreen extends ConsumerStatefulWidget {
@@ -45,6 +49,14 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
   _Option _selected = _Option.recommended;
   List<Store> _customStores = [];
 
+  // Arbeitsroute
+  TripMode _mode = TripMode.here;
+  int? _stops;
+  TimeOfDay _departure = TimeOfDay.now();
+  TripFrame? _frame;
+  bool _needsPlaces = false;
+  int _runId = 0; // nur der neueste Lauf darf Ergebnisse setzen
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +67,8 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
   String _routeKey(OptimizationResult r) => r.stops.map((s) => s.storeId).join('|');
 
   Future<void> _run() async {
+    final id = ++_runId;
+    bool stale() => id != _runId || !mounted;
     setState(() {
       _loading = true;
       _error = null;
@@ -62,30 +76,63 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
     try {
       final items = ref.read(shoppingListProvider).items;
       _location = await LocationService.getCurrentLocation();
-      _prefs = await SupabaseService.fetchPreferences();
+      final saved = await SupabaseService.fetchPreferences();
+      if (stale()) return;
+      _stops ??= saved.maxStops.clamp(1, 3);
+      _prefs = saved.copyWith(maxStops: _stops);
       _results.clear();
+      _frame = null;
+      _needsPlaces = false;
+      if (_mode != TripMode.here && widget.startStore == null) {
+        final from = _mode == TripMode.toWork ? MyPlacesService.home : MyPlacesService.work;
+        final to = _mode == TripMode.toWork ? MyPlacesService.work : MyPlacesService.home;
+        if (from == null || to == null) {
+          // Ohne Orte nichts rechnen, das Panel zeigt den Hinweis
+          if (stale()) return;
+          setState(() {
+            _needsPlaces = true;
+            _loading = false;
+          });
+          return;
+        }
+        final frame = await RouteService.commuteFrame(
+          from: from.location,
+          to: to.location,
+          preferences: _prefs!,
+          stores: StoreDirectory.all,
+          excludedStoreIds: MyStoresService.disabledStoreIds,
+          departure: nextDeparture(_departure, DateTime.now()),
+        );
+        if (stale()) return;
+        _frame = frame;
+        Telemetry.track('commute_planned', props: {'to_work': _mode == TripMode.toWork, 'stops': _stops, 'road': !_frame!.usesEstimate});
+      }
       final recommended = await OptimizerService.optimizeShoppingList(
         userLocation: _location!,
         items: items,
         preferences: _prefs!,
         anchorStore: widget.startStore,
+        frame: _frame,
       );
+      if (stale()) return;
       _results[_Option.recommended] = recommended;
       if (widget.startStore == null && _prefs!.maxStops > 1) {
         final single = await OptimizerService.optimizeShoppingList(
           userLocation: _location!,
           items: items,
           preferences: _prefs!.copyWith(maxStops: 1),
+          frame: _frame,
         );
+        if (stale()) return;
         if (_routeKey(single) != _routeKey(recommended)) _results[_Option.single] = single;
       }
       if (_customStores.isNotEmpty) await _runCustom();
       if (!_results.containsKey(_selected)) _selected = _Option.recommended;
-      if (!mounted) return;
+      if (stale()) return;
       setState(() => _loading = false);
       AnalyticsService.trackShoppingRouteStarted(stopCount: recommended.stops.length, totalDistanceKm: recommended.summary.routeDistanceKm);
     } catch (e) {
-      if (!mounted) return;
+      if (stale()) return;
       setState(() {
         _error = e.toString().replaceAll('Exception: ', '');
         _loading = false;
@@ -106,6 +153,7 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
       items: ref.read(shoppingListProvider).items,
       preferences: _prefs!,
       fixedRoute: _customStores,
+      frame: _frame,
     );
     if (!mounted) return;
     setState(() {
@@ -171,11 +219,41 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
                 Text('Vergleiche deine Märkte …', style: AppText.bodyStrong),
               ]),
             )
-          : _error != null
+          : _error != null && widget.startStore != null
               ? _buildError()
               : ListView(
                   padding: const EdgeInsets.all(AppSpace.l),
                   children: [
+                    if (widget.startStore == null) ...[
+                      TripModePanel(
+                        mode: _mode,
+                        stops: _stops ?? 2,
+                        departure: _departure,
+                        onModeChanged: (m) {
+                          setState(() => _mode = m);
+                          _run();
+                        },
+                        onStopsChanged: (n) {
+                          setState(() => _stops = n);
+                          _run();
+                        },
+                        onDepartureChanged: (t) {
+                          setState(() => _departure = t);
+                          _run();
+                        },
+                      ),
+                      const SizedBox(height: AppSpace.l),
+                    ],
+                    if (_needsPlaces)
+                      const _InfoBox(
+                        icon: Icons.info_outline_rounded,
+                        text: 'Für den Weg zur Arbeit oder nach Hause braucht die App beide Orte. Tippe oben auf „Zuhause und Arbeit festlegen“.',
+                      ),
+                    if (_error != null) ...[
+                      _InfoBox(icon: Icons.error_outline, warning: true, text: _error!),
+                      const SizedBox(height: AppSpace.m),
+                    ],
+                    if (_error == null && !_needsPlaces) ...[
                     if (widget.startStore != null) ...[
                       _InfoBox(icon: Icons.flag_rounded, text: 'Start im Markt ${widget.startStore!.name}'),
                       const SizedBox(height: AppSpace.m),
@@ -194,6 +272,13 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
                             onTap: () => setState(() => _selected = o),
                           ),
                         ),
+                    if (res != null && res.isCommute && res.distanceEstimated) ...[
+                      const _InfoBox(
+                        icon: Icons.straighten_rounded,
+                        text: 'Umwege geschätzt (Luftlinie × 1,3). Straßenwege gibt es mit Konto und Verbindung.',
+                      ),
+                      const SizedBox(height: AppSpace.s),
+                    ],
                     OutlinedButton.icon(
                       icon: const Icon(Icons.storefront_outlined),
                       label: Text(_customStores.isEmpty ? 'Märkte selbst wählen' : 'Eigene Wahl ändern (${_customStores.length})'),
@@ -209,17 +294,23 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
                         ),
                         const SizedBox(height: AppSpace.m),
                       ],
-                      Text('Route · ${_km(res.summary.totalRouteDistanceMeters)}', style: AppText.section),
+                      Text(
+                        res.isCommute
+                            ? 'Umweg · ${_km(res.summary.totalRouteDistanceMeters)}${res.distanceEstimated ? ' (geschätzt)' : ''}'
+                            : 'Route · ${_km(res.summary.totalRouteDistanceMeters)}',
+                        style: AppText.section,
+                      ),
                       const SizedBox(height: AppSpace.s),
                       for (var i = 0; i < res.stops.length; i++) ...[
                         _StopCard(stop: res.stops[i]),
                         if (i + 1 < res.stops.length) _Connector(from: res.stops[i], to: res.stops[i + 1]),
                       ],
                     ],
+                    ],
                     const SizedBox(height: 80),
                   ],
                 ),
-      bottomNavigationBar: _loading || _error != null || res == null
+      bottomNavigationBar: _loading || _error != null || _needsPlaces || res == null
           ? null
           : SafeArea(
               child: Container(
@@ -249,6 +340,12 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
       ),
     );
   }
+}
+
+/// Abfahrt heute zur gewählten Uhrzeit; ist sie schon vorbei, morgen (Hinweg am Vorabend planen).
+DateTime nextDeparture(TimeOfDay t, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day, t.hour, t.minute);
+  return today.isBefore(now.subtract(const Duration(minutes: 30))) ? today.add(const Duration(days: 1)) : today;
 }
 
 String _km(num meters) => '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
