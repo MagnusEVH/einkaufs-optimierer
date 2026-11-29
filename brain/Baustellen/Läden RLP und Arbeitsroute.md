@@ -1,0 +1,20 @@
+---
+type: baustelle
+status: in Arbeit
+prioritaet: mittel
+modell: stark
+aktualisiert: 2026-11-29
+tags: [baustelle]
+---
+# Läden RLP und Arbeitsroute
+
+Ziel: alle Läden in Rheinland-Pfalz, Liste vom Zettel übernehmen, Einkauf auf dem Weg zur/von der Arbeit planen, zeigen wo es ein bestimmtes Produkt gibt.
+
+## Schritte
+1. [x] Alle Läden in RLP aus OSM – [[2026-11-29 Läden RLP]]
+2. [ ] Liste einfügen (mehrere Zeilen; Zettel per iPhone Live Text kopieren). Keine kostenpflichtige Texterkennung
+3. [ ] Arbeitsroute: Zuhause/Arbeit, Hin- oder Rückweg, 1–3 Stopps, Umweg-Kosten, Öffnungszeiten. Straßenweg über OpenRouteService (kostenloser Plan), Aufruf über eine Supabase-Funktion, damit der Schlüssel nicht im Web-Bundle landet
+4. [ ] Wo gibt es X: „vermutlich“ (Ladentyp, z. B. Asia) und „gemeldet“ („Gibt's hier“, für alle sichtbar, mit Datum)
+
+## Nächste Schritte
+- Schritt 2 umsetzen
