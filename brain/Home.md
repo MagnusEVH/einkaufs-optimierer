@@ -32,14 +32,15 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Alltagsartikel wie bei Bring! (Gurke, Klopapier …), keine roten „Bitte prüfen“ mehr für Artikel ohne Preis.
 - Alle Läden in RLP aus OpenStreetMap (1.796, 35 Kreise), neue Ketten inkl. Asia/International, Karte mit Punkten/Markern je Zoom. Alte Handliste (teils falsch) ersetzt.
 - Liste einfügen: Zettel per iPhone Live Text oder Notiz einfügen, jede Zeile ein Artikel mit Menge.
-- Letzte Session: [[2026-11-29 Liste einfügen]]
+- Arbeitsroute: Einkauf auf dem Weg zur Arbeit oder nach Hause, 1–3 Stopps, Umweg statt Hin-und-zurück, Straßenwege über OpenRouteService (Funktion `wegplaner`), Öffnungszeiten beachtet.
+- Letzte Session: [[2026-11-29 Arbeitsroute]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
-- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–2 fertig)
+- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–3 fertig)
 - [[Mobile-Builds]] – niedrig
 
 Alle Baustellen, Entscheidungen und Sessions als Tabelle: [[Übersicht.base|Übersicht]]
