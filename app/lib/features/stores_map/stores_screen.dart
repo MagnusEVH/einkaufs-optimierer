@@ -1,6 +1,7 @@
 // app/lib/features/stores_map/stores_screen.dart
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -13,6 +14,7 @@ import '../optimizer/optimizer_screen.dart';
 import '../../core/services/store_directory.dart';
 import 'map_tile_style.dart';
 import 'my_stores_screen.dart';
+import 'store_clustering.dart';
 import 'store_filters.dart';
 import 'widgets/district_filter_bar.dart';
 import 'widgets/selected_store_sheet.dart';
@@ -43,14 +45,14 @@ class _StoresScreenState extends State<StoresScreen> {
   // Map Controller for smooth programmatic zooming and centering
   final MapController _mapController = MapController();
 
-  /// Sichtbarer Ausschnitt: nur dort Marker zeichnen (1.800 Läden in RLP).
+  /// Sichtbarer Ausschnitt: nur dort Marker zeichnen (über 2.000 Läden).
   LatLngBounds? _visible;
   double _zoom = 13.0;
   Timer? _cameraDebounce;
 
-  /// Ab dieser Zoomstufe gibt es Marker mit Beschriftung, darunter Punkte.
-  static const _markerZoom = 12.0;
-  static const _maxMarkers = 250;
+  /// Gruppen je ganze Zoomstufe und Filter (Schieben ändert nichts, nur Zoomen).
+  String? _clusterKey;
+  List<StoreCluster> _clusters = const [];
 
   @override
   void dispose() {
@@ -145,13 +147,46 @@ class _StoresScreenState extends State<StoresScreen> {
 
     final points = [
       for (final s in StoreDirectory.all)
-        if (district == 'Alle' || s.district == district) LatLng(s.latitude, s.longitude),
+        if (inArea(s, district)) LatLng(s.latitude, s.longitude),
     ];
     if (points.length < 2 || !_isMapView || _visible == null) return; // Karte noch nicht bereit
     _mapController.fitCamera(CameraFit.bounds(
       bounds: LatLngBounds.fromPoints(points),
       padding: const EdgeInsets.all(32),
     ));
+  }
+
+  /// Gruppe antippen: so weit hineinzoomen, dass sie auseinanderfällt (wie Google Maps).
+  void _onClusterTap(StoreCluster cluster) {
+    final b = cluster.bounds;
+    final camera = _mapController.camera;
+    final samePlace = b.north - b.south < 1e-5 && b.east - b.west < 1e-5;
+    if (samePlace || camera.zoom >= clusterUntilZoom - 1) {
+      _mapController.move(cluster.center, clusterUntilZoom.toDouble());
+      return;
+    }
+    final fit = CameraFit.bounds(bounds: b, padding: const EdgeInsets.all(72), maxZoom: clusterUntilZoom.toDouble());
+    final target = fit.fit(camera);
+    // Mindestens eine Stufe hinein, sonst bliebe die Gruppe bei weit verteilten Läden gleich.
+    _mapController.move(target.center, math.max(target.zoom, camera.zoom.floorToDouble() + 1));
+  }
+
+  static LatLngBounds _padded(LatLngBounds b, double f) {
+    final dLat = (b.north - b.south) * f, dLon = (b.east - b.west) * f;
+    return LatLngBounds(
+      LatLng((b.south - dLat).clamp(-85.0, 85.0), (b.west - dLon).clamp(-180.0, 180.0)),
+      LatLng((b.north + dLat).clamp(-85.0, 85.0), (b.east + dLon).clamp(-180.0, 180.0)),
+    );
+  }
+
+  List<StoreCluster> _clustersFor(List<Store> stores) {
+    final z = _zoom.floor();
+    final key = '$_activeDistrict|$_activeChainFilter|$z|${stores.length}|${StoreDirectory.all.length}';
+    if (key != _clusterKey) {
+      _clusterKey = key;
+      _clusters = clusterStores(stores, z);
+    }
+    return _clusters;
   }
 
   @override
@@ -330,14 +365,17 @@ class _StoresScreenState extends State<StoresScreen> {
   Widget _buildRealTileMapView(UserLocation userLoc, List<Store> stores) {
     final userPos = LatLng(userLoc.latitude, userLoc.longitude);
     final bounds = _visible;
-    // Bis die Karte ihren Ausschnitt meldet: Punkte zeigen, keine Marker.
-    final inView = bounds == null
-        ? <Store>[]
-        : stores.where((s) => bounds.contains(LatLng(s.latitude, s.longitude))).toList();
-    final showMarkers = bounds != null && _zoom >= _markerZoom && inView.length <= _maxMarkers;
-    if (!showMarkers) inView.clear();
-    if (_selectedStore != null && !inView.any((s) => s.id == _selectedStore!.id)) {
-      inView.add(_selectedStore!);
+    // Nur Gruppen und Läden im Ausschnitt (plus Rand, damit beim Schieben nichts aufblitzt).
+    final view = bounds == null ? null : _padded(bounds, 0.25);
+    final clusters = [
+      for (final c in _clustersFor(stores))
+        if (view == null || view.contains(c.center)) c,
+    ];
+    final singles = [for (final c in clusters) if (c.isSingle) c.stores.first];
+    final groups = [for (final c in clusters) if (!c.isSingle) c];
+    // Ausgewählter Laden bleibt sichtbar, auch wenn er gerade in einer Gruppe steckt.
+    if (_selectedStore != null && !singles.any((s) => s.id == _selectedStore!.id)) {
+      singles.add(_selectedStore!);
     }
 
     return Stack(
@@ -347,7 +385,7 @@ class _StoresScreenState extends State<StoresScreen> {
           options: MapOptions(
             initialCenter: userPos,
             initialZoom: 13.0,
-            minZoom: 7.0,
+            minZoom: 5.0, // Rheinland-Pfalz und Vorpommern gleichzeitig
             maxZoom: 18.5,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all,
@@ -372,10 +410,7 @@ class _StoresScreenState extends State<StoresScreen> {
               alignment: Alignment.bottomLeft,
             ),
 
-            // Herausgezoomt: alle Läden als Punkte
-            if (!showMarkers) CircleLayer(circles: buildStoreDots(stores)),
-
-            // User Location Marker
+            // Standort, Gruppen (Kreis mit Anzahl) und einzelne Läden
             MarkerLayer(
               markers: [
                 Marker(
@@ -385,8 +420,9 @@ class _StoresScreenState extends State<StoresScreen> {
                   alignment: Alignment.center,
                   child: const UserLocationMarker(),
                 ),
+                for (final c in groups) buildClusterMarker(cluster: c, onTap: _onClusterTap),
                 ...buildStoreMarkers(
-                  stores: inView,
+                  stores: singles,
                   selectedStoreId: _selectedStore?.id,
                   onStoreTap: (store) => setState(() => _selectedStore = store),
                 ),

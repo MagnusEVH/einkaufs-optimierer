@@ -14,14 +14,26 @@ const storeCategories = [
   'Cluster (<500m)',
 ];
 
-/// Filtert Filialen nach Landkreis und Kategorie ('Alle' = kein Filter).
+/// Gebietswahl für ein ganzes Bundesland: `'$regionPrefix$name'`.
+const regionPrefix = 'Bundesland: ';
+
+String regionArea(String region) => '$regionPrefix$region';
+
+/// Liegt der Laden im gewählten Gebiet? 'Alle', ein Landkreis oder [regionArea].
+bool inArea(Store s, String area) {
+  if (area == 'Alle') return true;
+  if (area.startsWith(regionPrefix)) return s.region == area.substring(regionPrefix.length);
+  return s.district == area;
+}
+
+/// Filtert Filialen nach Gebiet (Landkreis oder Bundesland) und Kategorie ('Alle' = kein Filter).
 List<Store> filterStores(
   List<Store> stores, {
   required String district,
   required String chainFilter,
 }) {
   return stores.where((s) {
-    if (district != 'Alle' && s.district != district) return false;
+    if (!inArea(s, district)) return false;
     switch (chainFilter) {
       case 'Mit Preisen':
         return s.chain.hasPrices;

@@ -104,6 +104,9 @@ class Store {
   final String? district;
   final String? openingHours;
 
+  /// Bundesland der Ladenliste ("Rheinland-Pfalz", "Mecklenburg-Vorpommern").
+  final String? region;
+
   const Store({
     required this.id,
     required this.chain,
@@ -117,6 +120,7 @@ class Store {
     this.city,
     this.district,
     this.openingHours,
+    this.region,
   });
 
   /// Öffnungszeiten im OSM-Format ("Mo-Sa 07:00-22:00; PH off") lesbarer machen.
@@ -147,6 +151,7 @@ class Store {
       city: json['city']?.toString(),
       district: json['district']?.toString(),
       openingHours: json['opening_hours']?.toString(),
+      region: json['region']?.toString(),
     );
   }
 
@@ -164,6 +169,7 @@ class Store {
       'city': city,
       'district': district,
       'opening_hours': openingHours,
+      'region': region,
     };
   }
 }

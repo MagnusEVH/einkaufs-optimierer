@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../../../core/models/store.dart';
+import '../../../core/services/store_directory.dart';
 import '../../../core/theme/app_theme.dart';
 import '../store_filters.dart';
 
@@ -32,7 +33,7 @@ class DistrictFilterBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Zeile 1: Landkreis (35 Kreise und kreisfreie Städte → Auswahlliste)
+          // Zeile 1: Gebiet (Kreise und kreisfreie Städte je Bundesland → Auswahlliste)
           Row(
             children: [
               const Text(
@@ -57,15 +58,20 @@ class DistrictFilterBar extends StatelessWidget {
     );
   }
 
-  int _countIn(String district) =>
-      district == 'Alle' ? allStores.length : allStores.where((s) => s.district == district).length;
+  int _countIn(String area) => allStores.where((s) => inArea(s, area)).length;
+
+  static String _areaLabel(String area) {
+    if (area == 'Alle') return 'Alle Gebiete';
+    if (area.startsWith(regionPrefix)) return 'Ganz ${area.substring(regionPrefix.length)}';
+    return area;
+  }
 
   Widget _districtChip(BuildContext context) {
     final isAll = activeDistrict == 'Alle';
     return ActionChip(
       avatar: Icon(Icons.expand_more_rounded, size: 18, color: isAll ? AppColors.ink : Colors.white),
       label: Text(
-        isAll ? 'Ganz RLP (${allStores.length})' : '$activeDistrict (${_countIn(activeDistrict)})',
+        '${_areaLabel(activeDistrict)} (${_countIn(activeDistrict)})',
         overflow: TextOverflow.ellipsis,
       ),
       labelStyle: TextStyle(
@@ -81,7 +87,15 @@ class DistrictFilterBar extends StatelessWidget {
   }
 
   Future<void> _pickDistrict(BuildContext context) async {
-    final districts = ({for (final s in allStores) if (s.district != null) s.district!}.toList()..sort());
+    final byRegion = StoreDirectory.districtsGrouped(allStores);
+    Widget tile(BuildContext ctx, String area, {bool indent = false}) => ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.only(left: indent ? 28 : 16, right: 16),
+          selected: area == activeDistrict,
+          title: Text(_areaLabel(area)),
+          trailing: Text('${_countIn(area)}', style: const TextStyle(color: AppColors.inkSubtle)),
+          onTap: () => Navigator.pop(ctx, area),
+        );
     final picked = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -91,14 +105,24 @@ class DistrictFilterBar extends StatelessWidget {
           child: ListView(
             shrinkWrap: true,
             children: [
-              for (final d in ['Alle', ...districts])
-                ListTile(
-                  dense: true,
-                  selected: d == activeDistrict,
-                  title: Text(d == 'Alle' ? 'Ganz Rheinland-Pfalz' : d),
-                  trailing: Text('${_countIn(d)}', style: const TextStyle(color: AppColors.inkSubtle)),
-                  onTap: () => Navigator.pop(ctx, d),
+              tile(ctx, 'Alle'),
+              for (final entry in byRegion.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                  child: Text(
+                    entry.key.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: AppColors.inkSubtle,
+                    ),
+                  ),
                 ),
+                // "Ganz <Bundesland>" nur, wenn es mehr als einen Kreis gibt.
+                if (entry.value.length > 1) tile(ctx, regionArea(entry.key), indent: true),
+                for (final d in entry.value) tile(ctx, d, indent: true),
+              ],
             ],
           ),
         ),
