@@ -20,7 +20,7 @@
     signin_submitted: 'Anmeldung abgeschickt', signin_ok: 'Angemeldet', signin_failed: 'Anmeldung gescheitert',
     reset_request_ok: 'Reset-Code verschickt', reset_request_failed: 'Reset-Code gescheitert', reset_ok: 'Passwort neu gesetzt',
     reset_failed: 'Passwort setzen gescheitert', code_resent: 'Code erneut geschickt',
-    item_added: 'Artikel hinzugefügt', first_item_added: 'Erster Artikel', variant_chosen: 'Sorte gewählt', amount_set: 'Menge gesetzt',
+    item_added: 'Artikel hinzugefügt', first_item_added: 'Erster Artikel', variant_chosen: 'Sorte gewählt', list_pasted: 'Liste eingefügt', amount_set: 'Menge gesetzt',
     plan_shown: 'Plan angezeigt', trip_started: 'Einkauf gestartet', first_trip_started: 'Erster Einkauf gestartet',
     trip_finished: 'Einkauf abgeschlossen', first_trip_finished: 'Erster Einkauf abgeschlossen', trip_cancelled: 'Einkauf abgebrochen',
   };

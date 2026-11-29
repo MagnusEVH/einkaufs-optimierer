@@ -12,9 +12,9 @@ Ziel: alle Läden in Rheinland-Pfalz, Liste vom Zettel übernehmen, Einkauf auf 
 
 ## Schritte
 1. [x] Alle Läden in RLP aus OSM – [[2026-11-29 Läden RLP]]
-2. [ ] Liste einfügen (mehrere Zeilen; Zettel per iPhone Live Text kopieren). Keine kostenpflichtige Texterkennung
+2. [x] Liste einfügen ([[2026-11-29 Liste einfügen]]) – (mehrere Zeilen; Zettel per iPhone Live Text kopieren). Keine kostenpflichtige Texterkennung
 3. [ ] Arbeitsroute: Zuhause/Arbeit, Hin- oder Rückweg, 1–3 Stopps, Umweg-Kosten, Öffnungszeiten. Straßenweg über OpenRouteService (kostenloser Plan), Aufruf über eine Supabase-Funktion, damit der Schlüssel nicht im Web-Bundle landet
 4. [ ] Wo gibt es X: „vermutlich“ (Ladentyp, z. B. Asia) und „gemeldet“ („Gibt's hier“, für alle sichtbar, mit Datum)
 
 ## Nächste Schritte
-- Schritt 2 umsetzen
+- Schritt 3 Arbeitsroute
