@@ -14,8 +14,72 @@ import 'catalog_service.dart';
 import 'location_service.dart';
 import 'my_stores_service.dart';
 import 'observed_price_service.dart';
+import 'opening_hours.dart';
 import 'supabase_service.dart';
 import 'wallet_service.dart';
+
+/// Entfernung in Metern zwischen zwei Punkten.
+typedef DistanceFn = double Function(double lat1, double lon1, double lat2, double lon2);
+
+/// Rahmen einer Einkaufsfahrt: von [start] über die Märkte nach [end].
+///
+/// Gezählt wird der **Umweg**: Start → Stopps → Ziel minus direkter Weg
+/// Start → Ziel. Bei Start = Ziel (normaler Einkauf ab Standort) ist der
+/// direkte Weg 0 und es bleibt das bekannte Hin-und-zurück.
+class TripFrame {
+  final UserLocation start;
+  final UserLocation end;
+
+  /// Straßenentfernung (z. B. aus der OpenRouteService-Matrix). Fehlt ein
+  /// Wert oder die ganze Funktion, gilt Luftlinie × [estimateFactor].
+  final double? Function(double lat1, double lon1, double lat2, double lon2)? roadDistance;
+
+  /// Aufschlag auf die Luftlinie, wenn keine Straßenentfernung bekannt ist.
+  final double estimateFactor;
+
+  /// Abfahrt: Märkte, die laut Öffnungszeiten dann zu sind, fallen raus.
+  final DateTime? departure;
+
+  const TripFrame({
+    required this.start,
+    required this.end,
+    this.roadDistance,
+    this.estimateFactor = 1.0,
+    this.departure,
+  });
+
+  /// Einkauf ab Standort und zurück (bisheriges Verhalten, Luftlinie).
+  factory TripFrame.roundTrip(UserLocation at) => TripFrame(start: at, end: at);
+
+  /// Weg zwischen zwei Orten; ohne Straßendaten geschätzt (Luftlinie × 1,3).
+  factory TripFrame.commute(
+    UserLocation from,
+    UserLocation to, {
+    double? Function(double lat1, double lon1, double lat2, double lon2)? roadDistance,
+    DateTime? departure,
+  }) =>
+      TripFrame(start: from, end: to, roadDistance: roadDistance, estimateFactor: 1.3, departure: departure);
+
+  bool get isRoundTrip => start.latitude == end.latitude && start.longitude == end.longitude;
+
+  /// Mindestens ein Abschnitt wurde geschätzt statt über Straßen berechnet.
+  bool get usesEstimate => roadDistance == null;
+
+  double dist(double lat1, double lon1, double lat2, double lon2) {
+    final road = roadDistance?.call(lat1, lon1, lat2, lon2);
+    return road ?? OptimizerService.haversineMeters(lat1, lon1, lat2, lon2) * estimateFactor;
+  }
+
+  double get directMeters => isRoundTrip ? 0 : dist(start.latitude, start.longitude, end.latitude, end.longitude);
+
+  /// Umweg über einen einzelnen Markt (Luftlinie, für die Vorauswahl).
+  double crowDetour(Store s) {
+    double h(double a, double b, double c, double d) => OptimizerService.haversineMeters(a, b, c, d);
+    return h(start.latitude, start.longitude, s.latitude, s.longitude) +
+        h(s.latitude, s.longitude, end.latitude, end.longitude) -
+        (isRoundTrip ? 0 : h(start.latitude, start.longitude, end.latitude, end.longitude));
+  }
+}
 
 /// Lokale Einkaufs-Optimierung.
 ///
@@ -48,6 +112,7 @@ class OptimizerService {
     List<Store>? fixedRoute,
     Set<String>? excludedStoreIds,
     DateTime? now,
+    TripFrame? frame,
   }) async {
     if (items.isEmpty) {
       throw Exception('Einkaufsliste ist leer.');
@@ -58,7 +123,7 @@ class OptimizerService {
     }
 
     // Try Remote Edge Function if Supabase is active (nur ohne eigene Marktwahl)
-    if (fixedRoute == null && SupabaseService.legacyBackend && SupabaseService.client != null) {
+    if (fixedRoute == null && frame == null && SupabaseService.legacyBackend && SupabaseService.client != null) {
       try {
         final payload = {
           'user_location': {
@@ -96,6 +161,7 @@ class OptimizerService {
       fixedRoute: fixedRoute,
       excludedStoreIds: excludedStoreIds ?? MyStoresService.disabledStoreIds,
       now: now ?? DateTime.now(),
+      frame: frame,
     );
   }
 
@@ -135,13 +201,22 @@ class OptimizerService {
     required List<Store> stores,
     Store? anchorStore,
     Set<String> excludedStoreIds = const {},
+    TripFrame? frame,
   }) {
     final allowed = preferences.preferredChains.map((c) => c.toLowerCase()).toSet();
+    final commute = frame != null && !frame.isRoundTrip;
+    final departure = frame?.departure;
     final result = stores.where((s) {
       if (excludedStoreIds.contains(s.id)) return false;
       // Ketten ohne Preise (EDEKA, Asia-Märkte … aus OSM) kann die Planung nicht vergleichen.
       if (!s.chain.hasPrices) return false;
       if (allowed.isNotEmpty && !allowed.contains(s.chain.name)) return false;
+      // Laut Öffnungszeiten zu: raus. Unbekannte Öffnungszeiten bleiben drin.
+      if (departure != null && OpeningHours.isOpenAt(s.openingHours, departure) == false) return false;
+      if (commute) {
+        // Auf dem Weg: Umweg (Luftlinie) höchstens so groß wie der Umkreis.
+        return frame.crowDetour(s) <= preferences.searchRadiusMeters;
+      }
       final d = haversineMeters(userLocation.latitude, userLocation.longitude, s.latitude, s.longitude);
       return d <= preferences.searchRadiusMeters;
     }).toList();
@@ -173,7 +248,9 @@ class OptimizerService {
     List<Store>? fixedRoute,
     Set<String> excludedStoreIds = const {},
     required DateTime now,
+    TripFrame? frame,
   }) {
+    final trip = frame ?? TripFrame.roundTrip(userLocation);
     final open = items.where((it) => !it.isChecked).toList();
     if (open.isEmpty) {
       throw Exception('Alle Artikel sind bereits abgehakt.');
@@ -185,6 +262,7 @@ class OptimizerService {
       stores: stores,
       anchorStore: anchorStore,
       excludedStoreIds: excludedStoreIds,
+      frame: trip,
     );
     // Selbst gewählte Märkte gehören immer dazu, auch außerhalb des Umkreises.
     final fixed = fixedRoute ?? const <Store>[];
@@ -192,6 +270,12 @@ class OptimizerService {
       if (!candidates.any((c) => c.id == s.id)) candidates.add(s);
     }
     if (candidates.isEmpty) {
+      if (!trip.isRoundTrip) {
+        throw Exception(
+          'Kein passender Markt mit höchstens ${(preferences.searchRadiusMeters / 1000).toStringAsFixed(1)} km Umweg '
+          '(oder alle haben zu dieser Zeit geschlossen). Umkreis in den Einstellungen vergrößern.',
+        );
+      }
       throw Exception(
         'Keine passende Filiale im Umkreis von ${(preferences.searchRadiusMeters / 1000).toStringAsFixed(1)} km. '
         'Umkreis oder Ketten in den Einstellungen anpassen.',
@@ -228,55 +312,68 @@ class OptimizerService {
       );
     }).toList();
 
-    // 2. Alle Einzel- und Zwei-Stopp-Pläne bewerten.
+    // 2. Pläne mit 1 bis maxStops Märkten bewerten.
     final plans = <_Plan>[];
     final anchorId = anchorStore?.id;
     for (final s in candidates) {
       if (anchorId != null && s.id != anchorId) continue;
-      plans.add(_evaluate([s], resolved, userLocation, preferences));
+      plans.add(_evaluate([s], resolved, trip, preferences));
     }
     if (plans.isEmpty) {
       throw Exception('Ausgangsfiliale ist nicht verfügbar.');
     }
     final bestSingle = plans.reduce(_better);
 
-    _Plan? bestMulti;
-    if (preferences.maxStops >= 2) {
-      for (int i = 0; i < candidates.length; i++) {
-        for (int j = 0; j < candidates.length; j++) {
-          if (i == j) continue;
-          final s1 = candidates[i];
-          final s2 = candidates[j];
-          // Reihenfolge zählt nur für den Startpunkt; ohne Anker reicht i < j.
-          if (anchorId != null) {
-            if (s1.id != anchorId) continue;
-          } else if (j < i) {
-            continue;
-          }
-          final plan = _evaluate([s1, s2], resolved, userLocation, preferences);
-          if (plan.allocations.values.any((l) => l.isEmpty)) continue;
-          if (bestMulti == null || _better(plan, bestMulti) == plan) bestMulti = plan;
+    // Mehrere Stopps: Bei Start ≠ Ziel zählt die Reihenfolge (erst der Markt
+    // nahe am Start). Für 3 Stopps nur die besten Einzelmärkte, sonst wird es
+    // zu viel Rechnerei.
+    final maxStops = preferences.maxStops.clamp(1, 3);
+    final ordered = !trip.isRoundTrip;
+    final bestByStops = <int, _Plan>{1: bestSingle};
+    for (var k = 2; k <= maxStops && k <= candidates.length; k++) {
+      var pool = candidates;
+      if (k >= 3 && pool.length > maxPoolForThreeStops) {
+        final single = {for (final c in candidates) c.id: _evaluate([c], resolved, trip, preferences)};
+        final ranked = [...candidates]..sort((x, y) => _better(single[x.id]!, single[y.id]!) == single[x.id] ? -1 : 1);
+        pool = ranked.take(maxPoolForThreeStops).toList();
+        if (anchorStore != null && !pool.any((c) => c.id == anchorId)) {
+          pool = [anchorStore, ...pool.take(maxPoolForThreeStops - 1)];
         }
       }
+      _Plan? best;
+      for (final route in _routes(pool, k, ordered: ordered, anchorId: anchorId)) {
+        final plan = _evaluate(route, resolved, trip, preferences);
+        if (plan.allocations.values.any((l) => l.isEmpty)) continue;
+        if (best == null || _better(plan, best) == plan) best = plan;
+      }
+      if (best != null) bestByStops[k] = best;
     }
+    // Ein weiterer Stopp lohnt nur, wenn er mehr Artikel abdeckt oder spürbar spart.
+    _Plan choice = bestSingle;
+    for (var k = 2; k <= maxStops; k++) {
+      final p = bestByStops[k];
+      if (p == null) continue;
+      if (p.coveredCount > choice.coveredCount ||
+          (p.coveredCount == choice.coveredCount && choice.totalCostCents - p.totalCostCents > minMultiStopBenefitCents)) {
+        choice = p;
+      }
+    }
+    final _Plan? bestMulti = identical(choice, bestSingle) ? null : choice;
 
     // 3. Zweiter Stopp nur, wenn er mehr Artikel abdeckt oder spürbar günstiger ist.
     final bool useMulti;
     final _Plan chosen;
     if (fixed.isNotEmpty) {
       // Eigene Wahl: Artikel auf genau diese Märkte verteilen, leere Stopps entfallen.
-      final full = _evaluate(fixed, resolved, userLocation, preferences);
+      final full = _evaluate(fixed, resolved, trip, preferences);
       final used = fixed.where((s) => full.allocations[s.id]!.isNotEmpty).toList();
       chosen = used.isEmpty || used.length == fixed.length
           ? full
-          : _evaluate(used, resolved, userLocation, preferences);
+          : _evaluate(used, resolved, trip, preferences);
       useMulti = chosen.stores.length > 1;
     } else {
-      useMulti = bestMulti != null &&
-          (bestMulti.coveredCount > bestSingle.coveredCount ||
-              (bestMulti.coveredCount == bestSingle.coveredCount &&
-                  bestSingle.totalCostCents - bestMulti.totalCostCents > minMultiStopBenefitCents));
-      chosen = useMulti ? bestMulti : bestSingle;
+      useMulti = bestMulti != null;
+      chosen = bestMulti ?? bestSingle;
     }
     final comparable = chosen.coveredCount == bestSingle.coveredCount;
 
@@ -324,7 +421,38 @@ class OptimizerService {
         'missing_items_count': resolved.length - bestSingle.coveredCount,
       },
       unpricedItems: chosen.missing,
+      isCommute: !trip.isRoundTrip,
+      distanceEstimated: trip.usesEstimate,
     );
+  }
+
+  /// Höchstens so viele Märkte gehen in die Suche nach 3-Stopp-Routen.
+  static const int maxPoolForThreeStops = 14;
+
+  /// Alle Routen mit [k] verschiedenen Märkten aus [pool]. [ordered]: jede
+  /// Reihenfolge (Start ≠ Ziel), sonst eine Reihenfolge je Auswahl. Mit Anker
+  /// steht er vorn.
+  static Iterable<List<Store>> _routes(List<Store> pool, int k, {required bool ordered, String? anchorId}) sync* {
+    final n = pool.length;
+    final idx = List<int>.filled(k, 0);
+    final used = List<bool>.filled(n, false);
+    Iterable<List<Store>> rec(int depth) sync* {
+      if (depth == k) {
+        yield [for (final i in idx) pool[i]];
+        return;
+      }
+      for (var i = 0; i < n; i++) {
+        if (used[i]) continue;
+        if (depth == 0 && anchorId != null && pool[i].id != anchorId) continue;
+        // Ohne Reihenfolge: aufsteigende Indizes (bei Anker erst nach ihm)
+        if (!ordered && depth >= (anchorId != null ? 2 : 1) && i < idx[depth - 1]) continue;
+        used[i] = true;
+        idx[depth] = i;
+        yield* rec(depth + 1);
+        used[i] = false;
+      }
+    }
+    yield* rec(0);
   }
 
   /// Mehr abgedeckte Artikel gewinnen, danach die geringeren Gesamtkosten.
@@ -336,7 +464,7 @@ class OptimizerService {
   static _Plan _evaluate(
     List<Store> route,
     List<_ResolvedItem> items,
-    UserLocation user,
+    TripFrame trip,
     UserPreferences prefs,
   ) {
     final allocations = {for (final s in route) s.id: <AllocatedItem>[]};
@@ -381,15 +509,20 @@ class OptimizerService {
       covered++;
     }
 
-    // Route: Standort → Stopp 1 (→ Stopp 2) → Standort.
-    double distance = haversineMeters(user.latitude, user.longitude, route.first.latitude, route.first.longitude) +
-        haversineMeters(route.last.latitude, route.last.longitude, user.latitude, user.longitude);
+    // Route: Start → Stopp 1 (→ …) → Ziel. Gezählt wird der Umweg gegenüber
+    // dem direkten Weg; bei Start = Ziel ist das Hin und zurück.
+    final st = trip.start, en = trip.end;
+    double distance = trip.dist(st.latitude, st.longitude, route.first.latitude, route.first.longitude) +
+        trip.dist(route.last.latitude, route.last.longitude, en.latitude, en.longitude);
     double paidDistance = distance;
     for (int k = 1; k < route.length; k++) {
-      final leg = haversineMeters(route[k - 1].latitude, route[k - 1].longitude, route[k].latitude, route[k].longitude);
+      final leg = trip.dist(route[k - 1].latitude, route[k - 1].longitude, route[k].latitude, route[k].longitude);
       distance += leg;
       if (leg > walkableMeters) paidDistance += leg;
     }
+    final direct = trip.directMeters;
+    distance = max(0.0, distance - direct);
+    paidDistance = max(0.0, paidDistance - direct);
     final travel = (paidDistance / 1000.0 * prefs.costPerKmCents).round();
 
     return _Plan(
