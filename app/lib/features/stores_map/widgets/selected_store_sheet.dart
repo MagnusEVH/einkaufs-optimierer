@@ -7,6 +7,7 @@ import '../../../core/services/location_service.dart';
 import '../../../core/services/my_stores_service.dart';
 import '../../../core/services/optimizer_service.dart';
 import '../chain_style.dart';
+import 'store_reports_section.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Karte am unteren Rand mit Öffnungszeiten, Wegzeiten und „Von hier ausplanen".
@@ -240,6 +241,10 @@ class SelectedStoreSheet extends StatelessWidget {
                 style: const TextStyle(fontSize: 12, color: AppColors.inkSubtle),
               ),
             ),
+
+          // Wo gibt es X: Meldungen „Gibt's hier“ und Melden
+          StoreReportsSection(store: store),
+          const SizedBox(height: 8),
 
           // Primary Action Button: "Von diesem Laden ausplanen"
           SizedBox(

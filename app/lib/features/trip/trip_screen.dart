@@ -13,6 +13,9 @@ import '../../core/services/my_stores_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../stores_map/chain_style.dart';
 import '../stores_map/my_stores_screen.dart';
+import '../stores_map/widgets/report_sheet.dart';
+import '../../core/services/supabase_service.dart';
+import '../../core/services/where_to_buy.dart';
 import 'trip_controller.dart';
 import 'trip_summary_screen.dart';
 
@@ -49,6 +52,8 @@ class TripScreen extends ConsumerWidget {
                 onSelected: (v) async {
                   if (v == 'order') {
                     showCategoryOrderSheet(context, stop.chain);
+                  } else if (v == 'report') {
+                    await _reportFound(context, stop);
                   } else if (v == 'cancel') {
                     final ok = await showDialog<bool>(
                       context: context,
@@ -68,6 +73,7 @@ class TripScreen extends ConsumerWidget {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'report', child: Text("Gibt's hier melden …")),
                   PopupMenuItem(value: 'order', child: Text('Reihenfolge im Markt anpassen')),
                   PopupMenuItem(value: 'cancel', child: Text('Einkauf abbrechen')),
                 ],
@@ -175,6 +181,95 @@ class TripScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// „Gibt's hier“ für diesen Markt: abgehakte Artikel zur Auswahl (Preise sind
+/// Katalogpreise, darum ohne Preis gemeldet), oder ein anderes Produkt.
+Future<void> _reportFound(BuildContext context, TripStop stop, {ProductReportApi api = const ProductReportApi()}) async {
+  final done = [for (final i in stop.items) if (i.status == TripItemStatus.done) i.name];
+  if (!api.available || done.isEmpty) {
+    await showReportSheet(context, storeId: stop.storeId, storeName: stop.name, api: api);
+    return;
+  }
+  final picked = await showModalBottomSheet<Set<String>>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => _PickFound(names: done, storeName: stop.name),
+  );
+  if (picked == null || !context.mounted) return;
+  if (picked.contains(_PickFound.other)) {
+    await showReportSheet(context, storeId: stop.storeId, storeName: stop.name, api: api);
+    return;
+  }
+  var ok = 0;
+  String? error;
+  for (final n in picked) {
+    try {
+      await api.report(stop.storeId, n);
+      ok++;
+    } on AccountException catch (e) {
+      error = e.message;
+      break;
+    }
+  }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(error ?? (ok == 1 ? 'Danke! 1 Artikel gemeldet.' : 'Danke! $ok Artikel gemeldet.')),
+  ));
+}
+
+class _PickFound extends StatefulWidget {
+  const _PickFound({required this.names, required this.storeName});
+  static const other = '\u0000anderes';
+  final List<String> names;
+  final String storeName;
+
+  @override
+  State<_PickFound> createState() => _PickFoundState();
+}
+
+class _PickFoundState extends State<_PickFound> {
+  final _picked = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.l, AppSpace.l, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text("Gibt's hier", style: AppText.title),
+              Text('${widget.storeName}: Was hast du gefunden? Alle mit Konto sehen es (ohne Namen).', style: AppText.small),
+            ]),
+          ),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              for (final n in widget.names)
+                CheckboxListTile(
+                  value: _picked.contains(n),
+                  title: Text(n),
+                  onChanged: (v) => setState(() => v == true ? _picked.add(n) : _picked.remove(n)),
+                ),
+              ListTile(
+                leading: const Icon(Icons.add_rounded),
+                title: const Text('Etwas anderes melden …'),
+                onTap: () => Navigator.pop(context, {_PickFound.other}),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.l),
+            child: FilledButton(
+              onPressed: _picked.isEmpty ? null : () => Navigator.pop(context, Set<String>.of(_picked)),
+              child: Text(_picked.isEmpty ? 'Artikel auswählen' : '${_picked.length} melden'),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }

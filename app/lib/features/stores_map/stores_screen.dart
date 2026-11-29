@@ -16,6 +16,7 @@ import 'map_tile_style.dart';
 import 'my_stores_screen.dart';
 import 'store_clustering.dart';
 import 'store_filters.dart';
+import 'where_to_buy_screen.dart';
 import 'widgets/district_filter_bar.dart';
 import 'widgets/selected_store_sheet.dart';
 import 'widgets/store_list_view.dart';
@@ -156,6 +157,27 @@ class _StoresScreenState extends State<StoresScreen> {
     ));
   }
 
+  /// „Wo gibt es …?“ öffnen; gewählten Laden auf der Karte zeigen.
+  Future<void> _openWhereToBuy() async {
+    final from = _location ?? LocationService.bingenLocation;
+    final store = await Navigator.push<Store>(
+      context,
+      MaterialPageRoute(builder: (_) => WhereToBuyScreen(from: from)),
+    );
+    if (store == null || !mounted) return;
+    setState(() {
+      _isMapView = true;
+      _selectedStore = store;
+      // Laden muss im Filter sichtbar sein
+      if (!inArea(store, _activeDistrict)) _activeDistrict = 'Alle';
+      _activeChainFilter = 'Alle';
+    });
+    // Karte wird beim Umschalten erst gebaut → nach dem Frame bewegen
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _mapController.move(LatLng(store.latitude, store.longitude), clusterUntilZoom.toDouble());
+    });
+  }
+
   /// Gruppe antippen: so weit hineinzoomen, dass sie auseinanderfällt (wie Google Maps).
   void _onClusterTap(StoreCluster cluster) {
     final b = cluster.bounds;
@@ -239,6 +261,11 @@ class _StoresScreenState extends State<StoresScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Wo gibt es …?',
+            icon: const Icon(Icons.travel_explore_rounded, color: AppColors.inkMuted),
+            onPressed: _openWhereToBuy,
+          ),
           IconButton(
             tooltip: 'Meine Märkte',
             icon: const Icon(Icons.tune_rounded, color: AppColors.inkMuted),

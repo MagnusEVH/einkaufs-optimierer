@@ -608,12 +608,75 @@ await test('Angebotsmelder: eigene gemerkte Produkte, Treffer nur dazu, schreibe
   await db.query(`delete from public.offer_watches where user_id = $1`, [fremder]);
 });
 
+await test('Wo gibt es X: Meldungen für alle sichtbar, Meldende bleiben verborgen', async () => {
+  await as(magnus);
+  await db.query(`select public.report_product('osm-n4242', 'Kimchi', 349)`);
+  await db.query(`select public.report_product('osm-n4242', '  kimchi ', null)`); // gleiche Meldung → nur Datum neu
+  await db.query(`select public.report_product('osm-n7', 'Kimchi')`);
+  await as(mama);
+  await db.query(`select public.report_product('osm-n4242', 'KIMCHI', 299)`);
+
+  // Fremdes Konto sieht die Bündel, nicht wer gemeldet hat
+  await as(fremder);
+  const rows = await q(`select * from public.reports_for_product('kimchi') order by store_id`);
+  assert.deepEqual(rows.map((r) => [r.store_id, Number(r.reports), r.mine]), [['osm-n4242', 2, false], ['osm-n7', 1, false]]);
+  assert.equal(rows[0].last_price_cents, 299, 'letzter Preis');
+  assert.ok(!('user_id' in rows[0]), 'keine user_id im Ergebnis');
+  assert.equal((await q(`select * from public.product_reports`)).length, 0, 'Tabelle: fremde Zeilen unsichtbar');
+  const store = await q(`select * from public.reports_for_store('osm-n4242')`);
+  assert.deepEqual(store.map((r) => [r.product_key, Number(r.reports)]), [['kimchi', 2]]);
+
+  // Eigene Meldung markiert, eigene Zeilen lesbar, doppelte Meldung zählt einmal
+  await as(magnus);
+  assert.equal((await one(`select mine from public.reports_for_product('Kimchi') where store_id = 'osm-n4242'`)).mine, true);
+  assert.equal((await q(`select * from public.product_reports`)).length, 2, 'eigene Zeilen');
+  assert.equal((await one(`select price_cents from public.product_reports where store_id = 'osm-n4242'`)).price_cents, null, 'erneute Meldung ohne Preis ersetzt Preis');
+
+  // Nicht erlaubt
+  await fails(`insert into public.product_reports (store_id, product, product_key) values ('osm-n1', 'X', 'x')`, [], /permission denied/, 'direkt schreiben');
+  await fails(`update public.product_reports set price_cents = 1`, [], /permission denied/, 'direkt ändern');
+  await fails(`delete from public.product_reports`, [], /permission denied/, 'direkt löschen');
+  await fails(`select public.report_product('Osm N1!', 'Kimchi')`, [], /check constraint/, 'Laden-ID');
+  await fails(`select public.report_product('osm-n1', 'K')`, [], /check constraint/, 'zu kurzer Name');
+  await fails(`select public.report_product('osm-n1', 'Kimchi', 0)`, [], /check constraint/, 'Preis 0');
+  await fails(`select public.report_product('osm-n1', 'Kimchi', 100001)`, [], /check constraint/, 'Preis zu hoch');
+
+  // Fremde Meldung lässt sich nicht zurückziehen, eigene schon
+  await as(fremder);
+  await db.query(`select public.delete_report('osm-n4242', 'kimchi')`);
+  assert.equal(Number((await one(`select reports from public.reports_for_product('kimchi') where store_id = 'osm-n4242'`)).reports), 2, 'fremd: nichts gelöscht');
+  await as(mama);
+  await db.query(`select public.delete_report('osm-n4242', 'Kimchi')`);
+  assert.equal(Number((await one(`select reports from public.reports_for_product('kimchi') where store_id = 'osm-n4242'`)).reports), 1, 'eigene gelöscht');
+
+  // Alte Meldungen (> 180 Tage) fallen aus der Suche
+  await asSuper();
+  await db.query(`update public.product_reports set reported_at = now() - interval '181 days' where store_id = 'osm-n7'`);
+  await as(fremder);
+  assert.equal((await q(`select * from public.reports_for_product('kimchi') where store_id = 'osm-n7'`)).length, 0, 'zu alt');
+
+  // Anonym: nichts
+  await asAnon();
+  await fails(`select * from public.reports_for_product('kimchi')`, [], /permission denied/, 'anon lesen');
+  await fails(`select public.report_product('osm-n1', 'Kimchi')`, [], /permission denied/, 'anon melden');
+  await fails(`select * from public.product_reports`, [], /permission denied/, 'anon Tabelle');
+
+  // Höchstens 30 Meldungen in 24 Stunden
+  await as(fremder);
+  for (let i = 0; i < 30; i++) await db.query(`select public.report_product($1, 'Kimchi')`, [`osm-n${1000 + i}`]);
+  await fails(`select public.report_product('osm-n2000', 'Kimchi')`, [], /too many reports/, 'höchstens 30 am Tag');
+  await asSuper();
+  await db.query(`delete from public.product_reports where user_id = $1`, [fremder]);
+  console.log('    Wo gibt es X: Meldungen geprüft');
+});
+
 await test('Owner löscht Konto: Mitglied wird Owner, Haushalt ohne Mitglieder verschwindet', async () => {
   await as(magnus); // Owner von "Haushalt Magnus", Mama ist dort Mitglied
   await db.query(`select public.delete_my_account()`);
   await asSuper();
   assert.equal((await q(`select * from auth.users where id = $1`, [magnus])).length, 0);
   assert.equal((await q(`select * from public.profiles where id = $1`, [magnus])).length, 0);
+  assert.equal((await q(`select * from public.product_reports where user_id = $1`, [magnus])).length, 0, 'Meldungen mit Konto gelöscht');
   assert.equal((await one(`select role from public.household_members where household_id = $1 and user_id = $2`, [magnusHome, mama])).role, 'owner');
   await as(fremder);
   await db.query(`select public.delete_my_account()`);
