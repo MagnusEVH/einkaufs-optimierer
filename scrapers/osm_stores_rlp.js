@@ -40,8 +40,12 @@ out geom;`;
 // --- Kette erkennen -------------------------------------------------------
 
 const ASIA = /asia|asien|china|chines|thai|vietnam|viet\b|korea|japan|indisch|india|sushi/i;
+// Wortanfang beachten: "Naturkreis" enthält "turk", "Kinderbasar" enthält "basar".
 const INTERNATIONAL =
-  /orient|türk|turk|international|afro|afrika|polsk|polski|russ|mix markt|arab|persisch|halal|balkan|bazaar|basar|griech|italien|portug|kaukas|ukrain/i;
+  /\b(orient|türk|turk|international|afro|afrika|polsk|polski|russ|mix markt|arab|persisch|halal|balkan|griech|italien|portug|kaukas|ukrain)|\b(bazaar|basar)\b/i;
+
+// Offensichtlich keine Lebensmittelläden oder längst geschlossene Ketten (Prüfung 2026-11-29).
+const NOT_A_SHOP = /baustelle|^ihre kette$|kinderbasar/i;
 const BIO = /denn'?s|alnatura|\bbasic\b|bio ?company|\bebl\b|bio ?markt|biomarkt|naturkost|reformhaus|vollcorner|bio ?laden|bioladen/i;
 
 /** @returns {string|null} Kettenschlüssel wie in SupermarketChain (Dart) oder null = weglassen */
@@ -51,6 +55,7 @@ function classify(tags) {
   const wd = tags['brand:wikidata'] || '';
   const cuisine = (tags.cuisine || '').toLowerCase();
   if (!label && !cuisine) return null;
+  if (NOT_A_SHOP.test((tags.name || '').trim())) return null;
 
   if (/\blidl\b/i.test(label)) return 'lidl';
   if (/aldi/i.test(label)) {

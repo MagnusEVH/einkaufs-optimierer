@@ -94,8 +94,10 @@ class _StoresScreenState extends State<StoresScreen> {
 
   /// Liste: nächste Läden zuerst.
   List<Store> _byDistance(List<Store> stores, UserLocation loc) {
-    double d(Store s) => OptimizerService.haversineMeters(loc.latitude, loc.longitude, s.latitude, s.longitude);
-    return [...stores]..sort((a, b) => d(a).compareTo(d(b)));
+    final d = {
+      for (final s in stores) s.id: OptimizerService.haversineMeters(loc.latitude, loc.longitude, s.latitude, s.longitude),
+    };
+    return [...stores]..sort((a, b) => d[a.id]!.compareTo(d[b.id]!));
   }
 
   void _onChainFilterSelected(String filter) {
@@ -145,7 +147,7 @@ class _StoresScreenState extends State<StoresScreen> {
       for (final s in StoreDirectory.all)
         if (district == 'Alle' || s.district == district) LatLng(s.latitude, s.longitude),
     ];
-    if (points.length < 2 || !_isMapView) return;
+    if (points.length < 2 || !_isMapView || _visible == null) return; // Karte noch nicht bereit
     _mapController.fitCamera(CameraFit.bounds(
       bounds: LatLngBounds.fromPoints(points),
       padding: const EdgeInsets.all(32),
@@ -328,10 +330,11 @@ class _StoresScreenState extends State<StoresScreen> {
   Widget _buildRealTileMapView(UserLocation userLoc, List<Store> stores) {
     final userPos = LatLng(userLoc.latitude, userLoc.longitude);
     final bounds = _visible;
+    // Bis die Karte ihren Ausschnitt meldet: Punkte zeigen, keine Marker.
     final inView = bounds == null
-        ? const <Store>[]
+        ? <Store>[]
         : stores.where((s) => bounds.contains(LatLng(s.latitude, s.longitude))).toList();
-    final showMarkers = _zoom >= _markerZoom && inView.length <= _maxMarkers;
+    final showMarkers = bounds != null && _zoom >= _markerZoom && inView.length <= _maxMarkers;
     if (!showMarkers) inView.clear();
     if (_selectedStore != null && !inView.any((s) => s.id == _selectedStore!.id)) {
       inView.add(_selectedStore!);

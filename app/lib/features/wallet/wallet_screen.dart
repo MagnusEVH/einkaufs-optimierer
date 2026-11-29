@@ -79,7 +79,7 @@ class _WalletScreenState extends State<WalletScreen> {
               DropdownButtonFormField<SupermarketChain>(
                 value: selectedChain,
                 decoration: const InputDecoration(labelText: 'Supermarkt-Kette', border: OutlineInputBorder()),
-                items: SupermarketChain.values.map((c) => DropdownMenuItem(value: c, child: Text(c.displayName))).toList(),
+                items: SupermarketChain.pricedChains.map((c) => DropdownMenuItem(value: c, child: Text(c.displayName))).toList(),
                 onChanged: (val) {
                   if (val != null) setModalState(() => selectedChain = val);
                 },

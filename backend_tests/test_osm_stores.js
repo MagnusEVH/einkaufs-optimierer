@@ -24,6 +24,13 @@ t('Ketten werden erkannt', () => {
   assert.strictEqual(classify({ shop: 'convenience', name: 'Asia Markt Rahimi' }), 'asia');
   assert.strictEqual(classify({ shop: 'supermarket', name: 'Orient Market' }), 'international');
   assert.strictEqual(classify({ shop: 'supermarket', name: 'Wasgau' }), 'other');
+  // Fehlklassifikationen aus der Prüfung 2026-11-29
+  assert.strictEqual(classify({ shop: 'supermarket', name: 'Naturkreis' }), 'other');
+  assert.strictEqual(classify({ shop: 'general', name: 'Kleiner Kinderbasar' }), null);
+  assert.strictEqual(classify({ shop: 'supermarket', name: 'Baustelle Wohnen in Wittlich', organic: 'only' }), null);
+  assert.strictEqual(classify({ shop: 'supermarket', name: 'Ihre Kette' }), null);
+  assert.strictEqual(classify({ shop: 'deli', name: 'Alakus Ayfer', cuisine: 'turkish' }), 'international');
+  assert.strictEqual(classify({ shop: 'convenience', name: 'Türkischer Supermarkt' }), 'international');
   // Kiosk ohne Asia/International-Bezug und Parfümerie fallen weg
   assert.strictEqual(classify({ shop: 'convenience', name: 'Kiosk am Markt' }), null);
   assert.strictEqual(classify({ shop: 'chemist', name: 'Parfümerie Pieper' }), null);
