@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'paste_list_sheet.dart';
 import '../../core/app_navigation.dart';
 import '../../core/models/item_amount.dart';
 import '../../core/models/list_item.dart';
@@ -113,6 +114,24 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       _basics = [];
     });
     _focusNode.requestFocus();
+  }
+
+  /// Liste vom Zettel oder aus einer Nachricht übernehmen (mehrere Zeilen).
+  Future<void> _pasteList() async {
+    final items = ref.read(shoppingListProvider).items;
+    final lines = await showPasteListSheet(
+      context,
+      existingNames: [for (final it in items) if (!it.isChecked) it.rawText],
+    );
+    if (lines == null || lines.isEmpty || !mounted) return;
+    final ctrl = ref.read(shoppingListProvider.notifier);
+    // Umgekehrt anlegen: neue Artikel stehen oben, die Reihenfolge des Zettels bleibt.
+    for (final line in lines.reversed) {
+      ctrl.addItem(line);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${lines.length} Artikel übernommen')),
+    );
   }
 
   void _submitItem() {
@@ -337,6 +356,11 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         title: const HouseholdTitle(title: 'Einkaufsliste'),
         actions: [
           IconButton(
+            tooltip: 'Liste einfügen (Zettel, Notiz, Nachricht)',
+            icon: const Icon(Icons.playlist_add_rounded),
+            onPressed: _pasteList,
+          ),
+          IconButton(
             tooltip: _tiles ? 'Als Liste anzeigen' : 'Als Kacheln anzeigen',
             icon: Icon(_tiles ? Icons.view_list_outlined : Icons.grid_view_outlined),
             onPressed: _toggleView,
@@ -463,17 +487,23 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   }
 
   Widget _buildEmpty() {
-    return const Padding(
-      padding: EdgeInsets.all(AppSpace.xl),
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.xl),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('🛒', style: TextStyle(fontSize: 56)),
-          SizedBox(height: AppSpace.m),
-          Text('Deine Liste ist leer', style: AppText.title),
-          SizedBox(height: AppSpace.xs),
-          Text('Tippe oben, was du brauchst. Die App sucht danach die günstigste Route.',
+          const Text('🛒', style: TextStyle(fontSize: 56)),
+          const SizedBox(height: AppSpace.m),
+          const Text('Deine Liste ist leer', style: AppText.title),
+          const SizedBox(height: AppSpace.xs),
+          const Text('Tippe oben, was du brauchst. Die App sucht danach die günstigste Route.',
               style: AppText.small, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpace.m),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.playlist_add_rounded),
+            label: const Text('Zettel oder Liste einfügen'),
+            onPressed: _pasteList,
+          ),
         ],
       ),
     );
