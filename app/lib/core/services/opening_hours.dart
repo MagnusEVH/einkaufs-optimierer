@@ -31,7 +31,13 @@ class OpeningHours {
     var matchedToday = false;
     var anyRule = false;
     for (final raw in s.split(';')) {
-      final rule = raw.trim();
+      // "07:00 - 22:00" → "07:00-22:00", "Mo, We" → "Mo,We", "Su,PH off" → "Su off"
+      final rule = raw
+          .trim()
+          .replaceAll(RegExp(r'\s*-\s*'), '-')
+          .replaceAll(RegExp(r'\s*,\s*'), ',')
+          .replaceAll(RegExp(r',PH\b', caseSensitive: false), '')
+          .replaceAll(RegExp(r'\bPH,', caseSensitive: false), '');
       if (rule.isEmpty) continue;
       final lower = rule.toLowerCase();
       // Feiertage lassen wir aus: ohne Kalender unbekannt

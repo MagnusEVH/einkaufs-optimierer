@@ -50,6 +50,28 @@ const okJson = (data) => new Response(JSON.stringify(data), { status: 200, heade
     assert.strictEqual(f.calls.length, 0);
   });
 
+  await t('ohne Konto und ohne Geheimnis: 401 (Einrichtung bleibt verborgen)', async () => {
+    const f = await loadFunction({ orsKey: null, fetchImpl: () => okJson({}) });
+    const r = await f.call({ mode: 'geocode', text: 'Bingen' }, 'bad');
+    assert.strictEqual(r.status, 401);
+  });
+
+  await t('Body null oder kein Objekt: 400 statt Absturz', async () => {
+    const f = await loadFunction({ fetchImpl: () => okJson({}) });
+    assert.strictEqual((await f.call(null)).status, 400);
+    assert.strictEqual((await f.call('text')).status, 400);
+  });
+
+  await t('Zeitüberschreitung bei ORS: 504, Fehlertext ohne Interna', async () => {
+    const f = await loadFunction({
+      fetchImpl: () => { const e = new Error('timeout'); e.name = 'TimeoutError'; throw e; },
+    });
+    const r = await f.call({ mode: 'matrix', points: [[50, 7], [50, 7.1]] });
+    assert.strictEqual(r.status, 504);
+    assert.deepStrictEqual(r.body, { error: 'ors timeout' });
+    assert.ok(f.calls[0].init.signal, 'Anfrage hat ein Zeitlimit');
+  });
+
   await t('ohne Geheimnis: 500, ORS wird nicht gefragt', async () => {
     const f = await loadFunction({ orsKey: null, fetchImpl: () => okJson({}) });
     const r = await f.call({ mode: 'geocode', text: 'Bingen' });

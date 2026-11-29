@@ -55,6 +55,7 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
   TimeOfDay _departure = TimeOfDay.now();
   TripFrame? _frame;
   bool _needsPlaces = false;
+  int _runId = 0; // nur der neueste Lauf darf Ergebnisse setzen
 
   @override
   void initState() {
@@ -66,6 +67,8 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
   String _routeKey(OptimizationResult r) => r.stops.map((s) => s.storeId).join('|');
 
   Future<void> _run() async {
+    final id = ++_runId;
+    bool stale() => id != _runId || !mounted;
     setState(() {
       _loading = true;
       _error = null;
@@ -74,6 +77,7 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
       final items = ref.read(shoppingListProvider).items;
       _location = await LocationService.getCurrentLocation();
       final saved = await SupabaseService.fetchPreferences();
+      if (stale()) return;
       _stops ??= saved.maxStops.clamp(1, 3);
       _prefs = saved.copyWith(maxStops: _stops);
       _results.clear();
@@ -84,22 +88,23 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
         final to = _mode == TripMode.toWork ? MyPlacesService.work : MyPlacesService.home;
         if (from == null || to == null) {
           // Ohne Orte nichts rechnen, das Panel zeigt den Hinweis
-          if (!mounted) return;
+          if (stale()) return;
           setState(() {
             _needsPlaces = true;
             _loading = false;
           });
           return;
         }
-        final now = DateTime.now();
-        _frame = await RouteService.commuteFrame(
+        final frame = await RouteService.commuteFrame(
           from: from.location,
           to: to.location,
           preferences: _prefs!,
           stores: StoreDirectory.all,
           excludedStoreIds: MyStoresService.disabledStoreIds,
-          departure: DateTime(now.year, now.month, now.day, _departure.hour, _departure.minute),
+          departure: nextDeparture(_departure, DateTime.now()),
         );
+        if (stale()) return;
+        _frame = frame;
         Telemetry.track('commute_planned', props: {'to_work': _mode == TripMode.toWork, 'stops': _stops, 'road': !_frame!.usesEstimate});
       }
       final recommended = await OptimizerService.optimizeShoppingList(
@@ -109,6 +114,7 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
         anchorStore: widget.startStore,
         frame: _frame,
       );
+      if (stale()) return;
       _results[_Option.recommended] = recommended;
       if (widget.startStore == null && _prefs!.maxStops > 1) {
         final single = await OptimizerService.optimizeShoppingList(
@@ -117,15 +123,16 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
           preferences: _prefs!.copyWith(maxStops: 1),
           frame: _frame,
         );
+        if (stale()) return;
         if (_routeKey(single) != _routeKey(recommended)) _results[_Option.single] = single;
       }
       if (_customStores.isNotEmpty) await _runCustom();
       if (!_results.containsKey(_selected)) _selected = _Option.recommended;
-      if (!mounted) return;
+      if (stale()) return;
       setState(() => _loading = false);
       AnalyticsService.trackShoppingRouteStarted(stopCount: recommended.stops.length, totalDistanceKm: recommended.summary.routeDistanceKm);
     } catch (e) {
-      if (!mounted) return;
+      if (stale()) return;
       setState(() {
         _error = e.toString().replaceAll('Exception: ', '');
         _loading = false;
@@ -333,6 +340,12 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
       ),
     );
   }
+}
+
+/// Abfahrt heute zur gewählten Uhrzeit; ist sie schon vorbei, morgen (Hinweg am Vorabend planen).
+DateTime nextDeparture(TimeOfDay t, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day, t.hour, t.minute);
+  return today.isBefore(now.subtract(const Duration(minutes: 30))) ? today.add(const Duration(days: 1)) : today;
 }
 
 String _km(num meters) => '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';

@@ -49,6 +49,13 @@ void main() {
     expect(OpeningHours.isOpenAt('PH off', mo(10)), isNull);
   });
 
+  test('Varianten aus OSM: Su,PH off, Leerzeichen um Bindestriche', () {
+    expect(OpeningHours.isOpenAt('Mo-Sa 07:00-21:00; Su,PH off', su(12)), isFalse);
+    expect(OpeningHours.isOpenAt('Mo-Sa 07:00-21:00; Su, PH off', mo(12)), isTrue);
+    expect(OpeningHours.isOpenAt('Mo - Sa 07:00 - 22:00', mo(21)), isTrue);
+    expect(OpeningHours.isOpenAt('Mo-Fr 08:00-12:00, 14:00-18:00', mo(13)), isFalse);
+  });
+
   test('echte Werte aus der Ladenliste', () {
     expect(OpeningHours.isOpenAt('Mo-Sa 08:00-20:00; PH off', mo(19, 30)), isTrue);
     expect(OpeningHours.isOpenAt('Mo-Sa 07:00-21:00', sa(21, 5)), isFalse);

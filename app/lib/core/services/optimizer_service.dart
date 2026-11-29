@@ -65,6 +65,21 @@ class TripFrame {
   /// Mindestens ein Abschnitt wurde geschätzt statt über Straßen berechnet.
   bool get usesEstimate => roadDistance == null;
 
+  /// Wurde für diese Route mindestens eine Strecke geschätzt?
+  bool anyEstimated(List<Store> route) {
+    final road = roadDistance;
+    if (road == null) return true;
+    final pts = [
+      (start.latitude, start.longitude),
+      for (final s in route) (s.latitude, s.longitude),
+      (end.latitude, end.longitude),
+    ];
+    for (var i = 1; i < pts.length; i++) {
+      if (road(pts[i - 1].$1, pts[i - 1].$2, pts[i].$1, pts[i].$2) == null) return true;
+    }
+    return !isRoundTrip && road(start.latitude, start.longitude, end.latitude, end.longitude) == null;
+  }
+
   double dist(double lat1, double lon1, double lat2, double lon2) {
     final road = roadDistance?.call(lat1, lon1, lat2, lon2);
     return road ?? OptimizerService.haversineMeters(lat1, lon1, lat2, lon2) * estimateFactor;
@@ -334,14 +349,20 @@ class OptimizerService {
       var pool = candidates;
       if (k >= 3 && pool.length > maxPoolForThreeStops) {
         final single = {for (final c in candidates) c.id: _evaluate([c], resolved, trip, preferences)};
-        final ranked = [...candidates]..sort((x, y) => _better(single[x.id]!, single[y.id]!) == single[x.id] ? -1 : 1);
+        int rank(Store x, Store y) {
+          final a = single[x.id]!, b = single[y.id]!;
+          if (a.coveredCount != b.coveredCount) return b.coveredCount.compareTo(a.coveredCount);
+          return a.totalCostCents.compareTo(b.totalCostCents);
+        }
+        final ranked = [...candidates]..sort(rank);
         pool = ranked.take(maxPoolForThreeStops).toList();
         if (anchorStore != null && !pool.any((c) => c.id == anchorId)) {
           pool = [anchorStore, ...pool.take(maxPoolForThreeStops - 1)];
         }
       }
       _Plan? best;
-      for (final route in _routes(pool, k, ordered: ordered, anchorId: anchorId)) {
+      // Ab 3 Stopps ist auch bei Hin-und-zurück die Reihenfolge nicht egal (A→B→C ≠ A→C→B).
+      for (final route in _routes(pool, k, ordered: ordered || k >= 3, anchorId: anchorId)) {
         final plan = _evaluate(route, resolved, trip, preferences);
         if (plan.allocations.values.any((l) => l.isEmpty)) continue;
         if (best == null || _better(plan, best) == plan) best = plan;
@@ -422,7 +443,7 @@ class OptimizerService {
       },
       unpricedItems: chosen.missing,
       isCommute: !trip.isRoundTrip,
-      distanceEstimated: trip.usesEstimate,
+      distanceEstimated: trip.anyEstimated(chosen.stores),
     );
   }
 

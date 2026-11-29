@@ -121,6 +121,26 @@ void main() {
     });
   });
 
+  test('3 Stopps hin und zurück: Reihenfolge wird optimiert (Prüfer-Fund)', () async {
+    // Zuhause in der Mitte, Märkte im Dreieck: die Reihenfolge entscheidet über die Strecke
+    const mid = UserLocation(latitude: 50.0, longitude: 7.1);
+    final w = _s('w', SupermarketChain.lidl, 7.05);
+    final n = _s('n', SupermarketChain.dm, 7.1, lat: 50.03);
+    final e = _s('e', SupermarketChain.rewe, 7.15);
+    final r = await OptimizerService.optimizeShoppingList(
+      userLocation: mid,
+      items: [for (final p in [a, b, c]) _item(p)],
+      preferences: const UserPreferences(maxStops: 3, searchRadiusMeters: 9000, categoryStorePreferences: {}),
+      availableStores: [e, w, n],
+      excludedStoreIds: const {},
+      now: evening,
+    );
+    final ids = r.stops.map((s) => s.storeId).toList();
+    expect(ids.length, 3);
+    // Kürzeste Runde: n liegt zwischen w und e, nie w→e→n oder e→w→n
+    expect(ids[1], 'n');
+  });
+
   group('G7 Straßenentfernung oder ehrliche Schätzung', () {
     test('ohne Straßendaten: geschätzt markiert, Luftlinie × 1,3', () async {
       final r = await run([a], maxStops: 1, stores: [lidl], frame: TripFrame.commute(home, work, departure: evening));
@@ -141,6 +161,12 @@ void main() {
       expect(r.distanceEstimated, isFalse);
       expect(r.summary.totalRouteDistanceMeters, 2000);
       expect(r.summary.totalTravelCents, 60, reason: '2 km × 30 ct');
+    });
+
+    test('fehlt eine Straßenstrecke, gilt die Route als geschätzt (Prüfer-Fund)', () async {
+      double? partial(double la1, double lo1, double la2, double lo2) => (lo1 == 7.0 && lo2 == 7.05) ? 4000 : null;
+      final r = await run([a], maxStops: 1, stores: [lidl], frame: TripFrame.commute(home, work, roadDistance: partial, departure: evening));
+      expect(r.distanceEstimated, isTrue);
     });
   });
 }

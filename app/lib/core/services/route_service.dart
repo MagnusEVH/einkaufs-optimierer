@@ -96,7 +96,8 @@ class RouteService {
         if (i == null || j == null) return null;
         final row = matrix[i];
         if (row is! List || j >= row.length) return null;
-        return (row[j] as num?)?.toDouble();
+        final v = row[j];
+        return v is num ? v.toDouble() : null;
       }
 
       return TripFrame.commute(from, to, roadDistance: road, departure: departure);

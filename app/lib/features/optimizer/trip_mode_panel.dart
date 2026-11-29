@@ -12,6 +12,9 @@ import '../../core/theme/app_theme.dart';
 
 enum TripMode { here, toWork, toHome }
 
+/// 24-Stunden-Format ("07:05"), unabhängig von der Spracheinstellung.
+String hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
 class TripModePanel extends StatelessWidget {
   final TripMode mode;
   final int stops;
@@ -74,7 +77,7 @@ class TripModePanel extends StatelessWidget {
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.schedule_rounded, size: 18),
-                  label: Text('Los ${departure.format(context)}'),
+                  label: Text('Los ${hhmm(departure)}'),
                   onPressed: () async {
                     final t = await showTimePicker(context: context, initialTime: departure);
                     if (t != null) onDepartureChanged(t);
@@ -178,8 +181,9 @@ class _MyPlacesSheetState extends State<_MyPlacesSheet> {
   }
 
   Future<void> _useLocation() async {
+    final label = 'Standort vom ${hhmm(TimeOfDay.now())}';
     final l = await LocationService.getCurrentLocation();
-    await _choose(Place(label: 'Standort ${TimeOfDay.now().format(context)}', latitude: l.latitude, longitude: l.longitude));
+    await _choose(Place(label: label, latitude: l.latitude, longitude: l.longitude));
   }
 
   @override
