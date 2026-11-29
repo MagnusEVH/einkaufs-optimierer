@@ -33,7 +33,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Alle Läden in RLP aus OpenStreetMap (1.796, 35 Kreise), neue Ketten inkl. Asia/International, Karte mit Punkten/Markern je Zoom. Alte Handliste (teils falsch) ersetzt.
 - Liste einfügen: Zettel per iPhone Live Text oder Notiz einfügen, jede Zeile ein Artikel mit Menge.
 - Arbeitsroute: Einkauf auf dem Weg zur Arbeit oder nach Hause, 1–3 Stopps, Umweg statt Hin-und-zurück, Straßenwege über OpenRouteService (Funktion `wegplaner`), Öffnungszeiten beachtet.
-- Letzte Session: [[2026-11-29 Arbeitsroute]]
+- Landkreis Vorpommern-Greifswald dazu (151 Läden, ALDI Nord), Bioläden als Kleinladen. Karte fasst Läden beim Herauszoomen zu Kreisen mit Anzahl zusammen (wie Google Maps), nah dran einzeln.
+- Letzte Session: [[2026-11-29 Vorpommern-Greifswald und Zusammenfassen]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

@@ -14,14 +14,39 @@ void main() {
   List<Store> f({String district = 'Alle', String chain = 'Alle'}) =>
       filterStores(all(), district: district, chainFilter: chain);
 
+  const rlp = 'Rheinland-Pfalz', mv = 'Mecklenburg-Vorpommern', vg = 'Vorpommern-Greifswald';
+
   test('Ladenliste RLP ist geladen und plausibel', () {
-    expect(all().length, greaterThan(1500), reason: 'ganz RLP aus OSM');
-    expect(StoreDirectory.districts.length, greaterThanOrEqualTo(30), reason: '24 Kreise + 12 kreisfreie Städte');
+    final r = all().where((s) => s.region == rlp).toList();
+    expect(r.length, greaterThan(1500), reason: 'ganz RLP aus OSM');
+    expect(StoreDirectory.districtsByRegion[rlp]!.length, greaterThanOrEqualTo(30), reason: '24 Kreise + 12 kreisfreie Städte');
     // Alle Koordinaten liegen in RLP (grober Rahmen)
-    for (final s in all()) {
+    for (final s in r) {
       expect(s.latitude, inInclusiveRange(48.9, 51.0), reason: s.id);
       expect(s.longitude, inInclusiveRange(6.0, 8.6), reason: s.id);
     }
+  });
+
+  test('Landkreis Vorpommern-Greifswald ist da, mit Asia-Läden und ALDI Nord', () {
+    expect(StoreDirectory.districtsByRegion[mv], [vg]);
+    final r = f(district: vg);
+    expect(r.length, greaterThan(80));
+    expect(r.every((s) => s.region == mv), isTrue);
+    // Grober Rahmen: Usedom bis Pasewalk/Anklam
+    for (final s in r) {
+      expect(s.latitude, inInclusiveRange(53.3, 54.3), reason: s.id);
+      expect(s.longitude, inInclusiveRange(12.9, 14.5), reason: s.id);
+    }
+    expect(f(district: vg, chain: 'Asia & International').where((s) => s.chain == SupermarketChain.asia), isNotEmpty);
+    expect(r.where((s) => s.chain == SupermarketChain.aldi_nord), isNotEmpty);
+    expect(r.where((s) => s.chain == SupermarketChain.aldi_sued), isEmpty);
+  });
+
+  test('Ganzes Bundesland wählbar: RLP + MV ergeben alle Läden', () {
+    final a = f(district: regionArea(rlp)), b = f(district: regionArea(mv));
+    expect(a.every((s) => s.region == rlp), isTrue);
+    expect(a.length + b.length, all().length);
+    expect(a.where((s) => s.district == vg), isEmpty);
   });
 
   test('Alle/Alle liefert den kompletten Datensatz', () {

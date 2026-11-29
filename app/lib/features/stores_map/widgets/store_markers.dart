@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/models/store.dart';
 import '../chain_style.dart';
+import '../store_clustering.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Blauer Punkt für den Standort des Nutzers.
@@ -44,18 +45,67 @@ class UserLocationMarker extends StatelessWidget {
   }
 }
 
-/// Herausgezoomt: nur farbige Punkte (billig zu zeichnen, auch bei 1.800 Läden).
-List<CircleMarker> buildStoreDots(List<Store> stores) {
-  return [
-    for (final s in stores)
-      CircleMarker(
-        point: LatLng(s.latitude, s.longitude),
-        radius: 3.5,
-        color: chainColorFor(s.chain),
-        borderColor: Colors.white,
-        borderStrokeWidth: 1,
+/// Durchmesser des Gruppenkreises: wächst mit der Anzahl, aber gedämpft (wie Google Maps).
+double clusterDiameter(int count) {
+  if (count < 10) return 34;
+  if (count < 100) return 40;
+  if (count < 1000) return 48;
+  return 56;
+}
+
+/// Gruppe mehrerer Läden: Kreis mit Anzahl. Antippen zoomt hinein.
+Marker buildClusterMarker({
+  required StoreCluster cluster,
+  required ValueChanged<StoreCluster> onTap,
+}) {
+  final d = clusterDiameter(cluster.count);
+  final halo = d + 12;
+  return Marker(
+    key: ValueKey('cluster-${cluster.stores.first.id}-${cluster.count}'),
+    point: cluster.center,
+    width: halo,
+    height: halo,
+    alignment: Alignment.center,
+    child: Semantics(
+      button: true,
+      label: '${cluster.count} Läden, antippen zum Heranzoomen',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTap(cluster),
+        child: Center(
+          child: Container(
+            width: halo,
+            height: halo,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.primary.withValues(alpha: 0.22),
+            ),
+            child: Container(
+              width: d,
+              height: d,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.primary,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1))],
+              ),
+              child: Text(
+                '${cluster.count}',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: cluster.count < 1000 ? 13 : 12,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-  ];
+    ),
+  );
 }
 
 /// Marker für Filialen; [selectedStoreId] wird hervorgehoben.
