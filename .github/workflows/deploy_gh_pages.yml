@@ -25,7 +25,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24' # wie lokal; Node 20 ohne Support seit 04/2026, stripTypeScriptTypes ab 22.13
 
       - name: Backend Tests
         run: |

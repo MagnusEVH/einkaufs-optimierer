@@ -8,6 +8,10 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { stripTypeScriptTypes } = require('node:module');
+if (typeof stripTypeScriptTypes !== 'function') {
+  console.error('test_wegplaner_function braucht Node >= 22.13 (stripTypeScriptTypes), läuft: ' + process.version);
+  process.exit(1);
+}
 
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'supabase', 'functions', 'wegplaner', 'index.ts');
