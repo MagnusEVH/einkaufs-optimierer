@@ -178,7 +178,8 @@ class OfferImportService {
       if (data['v'] != 1) return null;
       final isReceipt = data['kind'] == 'receipt';
       final chainName = data['chain']?.toString();
-      if (chainName == null || !SupermarketChain.values.any((c) => c.name == chainName)) return null;
+      // Nur Ketten mit Katalogpreisen (neue OSM-Ketten wie EDEKA haben noch keine Zuordnung)
+      if (chainName == null || !SupermarketChain.pricedChains.any((c) => c.name == chainName)) return null;
 
       final validFrom = DateTime.parse(data['valid_from'] as String);
       // Gültig bis Tagesende

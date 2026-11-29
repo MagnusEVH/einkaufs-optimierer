@@ -1,0 +1,296 @@
+[
+ {
+  "id": "mb-bingen-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.9491,
+  "lon": 7.902
+ },
+ {
+  "id": "mb-bingen-lidl",
+  "chain": "lidl",
+  "lat": 49.9478,
+  "lon": 7.9028
+ },
+ {
+  "id": "mb-bingen-dm",
+  "chain": "dm",
+  "lat": 49.949,
+  "lon": 7.905
+ },
+ {
+  "id": "mb-bingen-rewe",
+  "chain": "rewe",
+  "lat": 49.9499,
+  "lon": 7.9024
+ },
+ {
+  "id": "mb-bingen-netto",
+  "chain": "netto",
+  "lat": 49.9519,
+  "lon": 7.9005
+ },
+ {
+  "id": "mb-bingen-rewe-city",
+  "chain": "rewe",
+  "lat": 49.9683,
+  "lon": 7.8926
+ },
+ {
+  "id": "mb-gensingen-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.9025,
+  "lon": 7.925
+ },
+ {
+  "id": "mb-gensingen-lidl",
+  "chain": "lidl",
+  "lat": 49.902,
+  "lon": 7.926
+ },
+ {
+  "id": "mb-gensingen-rewe",
+  "chain": "rewe",
+  "lat": 49.9003,
+  "lon": 7.9226
+ },
+ {
+  "id": "mb-ingelheim-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.9788,
+  "lon": 8.0553
+ },
+ {
+  "id": "mb-ingelheim-lidl",
+  "chain": "lidl",
+  "lat": 49.9678,
+  "lon": 8.0285
+ },
+ {
+  "id": "mb-ingelheim-rewe",
+  "chain": "rewe",
+  "lat": 49.9692,
+  "lon": 8.0573
+ },
+ {
+  "id": "mb-ingelheim-dm",
+  "chain": "dm",
+  "lat": 49.9689,
+  "lon": 8.052
+ },
+ {
+  "id": "mb-heidesheim-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.9985,
+  "lon": 8.1272
+ },
+ {
+  "id": "mb-gaualgesheim-netto",
+  "chain": "netto",
+  "lat": 49.954,
+  "lon": 8.018
+ },
+ {
+  "id": "mb-gaualgesheim-rewe",
+  "chain": "rewe",
+  "lat": 49.956,
+  "lon": 8.021
+ },
+ {
+  "id": "mb-niederolm-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.913,
+  "lon": 8.1775
+ },
+ {
+  "id": "mb-niederolm-lidl",
+  "chain": "lidl",
+  "lat": 49.9133,
+  "lon": 8.1782
+ },
+ {
+  "id": "mb-niederolm-rewe",
+  "chain": "rewe",
+  "lat": 49.9235,
+  "lon": 8.212
+ },
+ {
+  "id": "mb-budenheim-rewe",
+  "chain": "rewe",
+  "lat": 50.0223,
+  "lon": 8.1654
+ },
+ {
+  "id": "mb-oppenheim-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.8452,
+  "lon": 8.3615
+ },
+ {
+  "id": "mb-oppenheim-lidl",
+  "chain": "lidl",
+  "lat": 49.8491,
+  "lon": 8.3582
+ },
+ {
+  "id": "mb-oppenheim-dm",
+  "chain": "dm",
+  "lat": 49.851,
+  "lon": 8.3565
+ },
+ {
+  "id": "rh-stromberg-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.9539,
+  "lon": 7.783
+ },
+ {
+  "id": "rh-stromberg-lidl",
+  "chain": "lidl",
+  "lat": 49.9548,
+  "lon": 7.7785
+ },
+ {
+  "id": "rh-stromberg-rewe",
+  "chain": "rewe",
+  "lat": 49.9535,
+  "lon": 7.7812
+ },
+ {
+  "id": "rh-rheinboellen-netto",
+  "chain": "netto",
+  "lat": 50.009,
+  "lon": 7.674
+ },
+ {
+  "id": "rh-simmern-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.9844,
+  "lon": 7.5446
+ },
+ {
+  "id": "rh-simmern-lidl",
+  "chain": "lidl",
+  "lat": 49.9914,
+  "lon": 7.5265
+ },
+ {
+  "id": "rh-simmern-rewe",
+  "chain": "rewe",
+  "lat": 49.983,
+  "lon": 7.525
+ },
+ {
+  "id": "rh-simmern-dm",
+  "chain": "dm",
+  "lat": 49.985,
+  "lon": 7.528
+ },
+ {
+  "id": "rh-simmern-rossmann",
+  "chain": "rossmann",
+  "lat": 49.982,
+  "lon": 7.521
+ },
+ {
+  "id": "rh-kirchberg-aldi",
+  "chain": "aldi_sued",
+  "lat": 49.9502,
+  "lon": 7.4055
+ },
+ {
+  "id": "rh-kirchberg-lidl",
+  "chain": "lidl",
+  "lat": 49.9508,
+  "lon": 7.4066
+ },
+ {
+  "id": "rh-kastellaun-aldi",
+  "chain": "aldi_sued",
+  "lat": 50.0671,
+  "lon": 7.4452
+ },
+ {
+  "id": "rh-kastellaun-lidl",
+  "chain": "lidl",
+  "lat": 50.0635,
+  "lon": 7.4439
+ },
+ {
+  "id": "rh-kastellaun-rewe",
+  "chain": "rewe",
+  "lat": 50.0664,
+  "lon": 7.4431
+ },
+ {
+  "id": "rh-kastellaun-dm",
+  "chain": "dm",
+  "lat": 50.0682,
+  "lon": 7.4446
+ },
+ {
+  "id": "rh-kastellaun-netto",
+  "chain": "netto",
+  "lat": 50.071,
+  "lon": 7.438
+ },
+ {
+  "id": "rh-emmelshausen-aldi",
+  "chain": "aldi_sued",
+  "lat": 50.158,
+  "lon": 7.641
+ },
+ {
+  "id": "rh-emmelshausen-lidl",
+  "chain": "lidl",
+  "lat": 50.154,
+  "lon": 7.643
+ },
+ {
+  "id": "rh-emmelshausen-netto",
+  "chain": "netto",
+  "lat": 50.156,
+  "lon": 7.638
+ },
+ {
+  "id": "rh-boppard-rewe",
+  "chain": "rewe",
+  "lat": 50.231,
+  "lon": 7.576
+ },
+ {
+  "id": "rh-boppard-lidl",
+  "chain": "lidl",
+  "lat": 50.228,
+  "lon": 7.584
+ },
+ {
+  "id": "rh-boppard-aldi",
+  "chain": "aldi_sued",
+  "lat": 50.22,
+  "lon": 7.582
+ },
+ {
+  "id": "rh-boppard-dm",
+  "chain": "dm",
+  "lat": 50.233,
+  "lon": 7.591
+ },
+ {
+  "id": "rh-oberwesel-netto",
+  "chain": "netto",
+  "lat": 50.1082,
+  "lon": 7.7285
+ },
+ {
+  "id": "rh-oberwesel-rewe",
+  "chain": "rewe",
+  "lat": 50.1105,
+  "lon": 7.726
+ },
+ {
+  "id": "rh-stgoar-netto",
+  "chain": "netto",
+  "lat": 50.15,
+  "lon": 7.712
+ }
+]

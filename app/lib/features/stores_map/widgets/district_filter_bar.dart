@@ -3,8 +3,9 @@
 import 'package:flutter/material.dart';
 import '../../../core/models/store.dart';
 import '../../../core/theme/app_theme.dart';
+import '../store_filters.dart';
 
-/// Chip-Leiste mit Landkreis- (Zeile 1) und Kategorie-Filter (Zeile 2).
+/// Leiste mit Landkreis-Auswahl (Zeile 1) und Kategorie-Filter (Zeile 2).
 class DistrictFilterBar extends StatelessWidget {
   const DistrictFilterBar({
     super.key,
@@ -18,7 +19,7 @@ class DistrictFilterBar extends StatelessWidget {
   final String activeDistrict;
   final String activeChainFilter;
 
-  /// Alle Filialen (ungefiltert) – daraus werden die Zahlen in den Chips berechnet.
+  /// Alle Filialen (ungefiltert) – daraus werden die Zahlen berechnet.
   final List<Store> allStores;
   final ValueChanged<String> onDistrictSelected;
   final ValueChanged<String> onChainFilterSelected;
@@ -31,39 +32,24 @@ class DistrictFilterBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Row 1: District Isolation (Mainz-Bingen vs Rhein-Hunsrück)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                const Text(
-                  'Landkreis:',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.inkMuted),
-                ),
-                const SizedBox(width: 8),
-                _districtChip('Alle', '${allStores.length}'),
-                _districtChip('Mainz-Bingen', '${_countIn('Mainz-Bingen')}'),
-                _districtChip(
-                    'Rhein-Hunsrück', '${_countIn('Rhein-Hunsrück')}'),
-              ],
-            ),
+          // Zeile 1: Landkreis (35 Kreise und kreisfreie Städte → Auswahlliste)
+          Row(
+            children: [
+              const Text(
+                'Landkreis:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkMuted),
+              ),
+              const SizedBox(width: 8),
+              Flexible(child: _districtChip(context)),
+            ],
           ),
           const SizedBox(height: 6),
 
-          // Row 2: Category Filter Chips
+          // Zeile 2: Kategorien
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: [
-                _categoryChip('Alle'),
-                _categoryChip('Discounter'),
-                _categoryChip('Supermarkt'),
-                _categoryChip('Drogerie'),
-                _categoryChip('Cluster (<500m)'),
-              ],
+              children: [for (final c in storeCategories) _categoryChip(c)],
             ),
           ),
         ],
@@ -72,30 +58,53 @@ class DistrictFilterBar extends StatelessWidget {
   }
 
   int _countIn(String district) =>
-      allStores.where((s) => s.district == district).length;
+      district == 'Alle' ? allStores.length : allStores.where((s) => s.district == district).length;
 
-  Widget _districtChip(String districtName, String count) {
-    final isSelected = activeDistrict == districtName;
+  Widget _districtChip(BuildContext context) {
+    final isAll = activeDistrict == 'Alle';
+    return ActionChip(
+      avatar: Icon(Icons.expand_more_rounded, size: 18, color: isAll ? AppColors.ink : Colors.white),
+      label: Text(
+        isAll ? 'Ganz RLP (${allStores.length})' : '$activeDistrict (${_countIn(activeDistrict)})',
+        overflow: TextOverflow.ellipsis,
+      ),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: isAll ? AppColors.ink : Colors.white,
+      ),
+      backgroundColor: isAll ? AppColors.surfaceAlt : AppColors.ink,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      side: BorderSide.none,
+      onPressed: () => _pickDistrict(context),
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        selected: isSelected,
-        label: Text('$districtName ($count)'),
-        labelStyle: TextStyle(
-          fontSize: 12,
-          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-          color: isSelected ? Colors.white : AppColors.ink,
+  Future<void> _pickDistrict(BuildContext context) async {
+    final districts = ({for (final s in allStores) if (s.district != null) s.district!}.toList()..sort());
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final d in ['Alle', ...districts])
+                ListTile(
+                  dense: true,
+                  selected: d == activeDistrict,
+                  title: Text(d == 'Alle' ? 'Ganz Rheinland-Pfalz' : d),
+                  trailing: Text('${_countIn(d)}', style: const TextStyle(color: AppColors.inkSubtle)),
+                  onTap: () => Navigator.pop(ctx, d),
+                ),
+            ],
+          ),
         ),
-        selectedColor: AppColors.ink,
-        backgroundColor: AppColors.surfaceAlt,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        side: BorderSide(
-          color: isSelected ? AppColors.ink : Colors.transparent,
-        ),
-        onSelected: (_) => onDistrictSelected(districtName),
       ),
     );
+    if (picked != null) onDistrictSelected(picked);
   }
 
   Widget _categoryChip(String filterName) {

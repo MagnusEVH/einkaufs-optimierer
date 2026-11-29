@@ -29,6 +29,7 @@ import 'features/stores_map/stores_screen.dart';
 import 'features/wallet/import_offers_screen.dart';
 import 'features/wallet/wallet_screen.dart';
 import './core/theme/app_theme.dart';
+import 'core/services/store_directory.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +41,7 @@ void main() async {
     ObservedPriceService.load(), // echte Bonpreise
     OfferImportService.loadMappings(), // gemerkte Zuordnungen
     MyStoresService.load(),
+    StoreDirectory.load(), // alle Läden in RLP (OpenStreetMap)
     LoyaltyService.load(),
     Telemetry.init(), // Nutzungsdaten fürs Entwickler-Dashboard (abschaltbar)
   ]);

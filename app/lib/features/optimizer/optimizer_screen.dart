@@ -20,7 +20,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/item_tile.dart';
 import '../shopping_list/shopping_list_controller.dart';
 import '../stores_map/chain_style.dart';
-import '../stores_map/data/rlp_stores.dart';
+import '../../core/services/store_directory.dart';
 import '../trip/trip_controller.dart';
 import '../trip/trip_screen.dart';
 
@@ -121,7 +121,7 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
     final candidates = OptimizerService.candidateStores(
       userLocation: loc,
       preferences: prefs,
-      stores: rlpStores,
+      stores: StoreDirectory.all,
       excludedStoreIds: MyStoresService.disabledStoreIds,
     )..sort((a, b) => _dist(loc, a).compareTo(_dist(loc, b)));
     final chosen = await showModalBottomSheet<List<Store>>(

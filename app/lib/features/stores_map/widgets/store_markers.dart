@@ -44,7 +44,21 @@ class UserLocationMarker extends StatelessWidget {
   }
 }
 
-/// Marker für alle Filialen; [selectedStoreId] wird hervorgehoben.
+/// Herausgezoomt: nur farbige Punkte (billig zu zeichnen, auch bei 1.800 Läden).
+List<CircleMarker> buildStoreDots(List<Store> stores) {
+  return [
+    for (final s in stores)
+      CircleMarker(
+        point: LatLng(s.latitude, s.longitude),
+        radius: 3.5,
+        color: chainColorFor(s.chain),
+        borderColor: Colors.white,
+        borderStrokeWidth: 1,
+      ),
+  ];
+}
+
+/// Marker für Filialen; [selectedStoreId] wird hervorgehoben.
 List<Marker> buildStoreMarkers({
   required List<Store> stores,
   required String? selectedStoreId,
@@ -107,7 +121,7 @@ List<Marker> buildStoreMarkers({
                   ),
                   const SizedBox(width: 3),
                   Text(
-                    store.city ?? '',
+                    storeMarkerLabel(store),
                     style: TextStyle(
                       fontSize: 8.5,
                       fontWeight: FontWeight.w600,
@@ -139,10 +153,7 @@ List<Marker> buildStoreMarkers({
                       color: Colors.white,
                     ),
                     child: Icon(
-                      store.chain == SupermarketChain.dm ||
-                              store.chain == SupermarketChain.rossmann
-                          ? Icons.sanitizer_outlined
-                          : Icons.shopping_basket_rounded,
+                      chainIconFor(store.chain),
                       size: isSelected ? 9 : 7,
                       color: chainColor,
                     ),
