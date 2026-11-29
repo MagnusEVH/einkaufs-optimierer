@@ -3,9 +3,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/store.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/optimizer_service.dart';
@@ -221,124 +223,54 @@ class _StoresScreenState extends State<StoresScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        titleSpacing: 16,
+        title: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            Row(
-              children: [
-                const Text(
-                  'Karte',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 20,
-                      color: AppColors.ink),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    tileStyleLabel(_tileStyle),
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryDark),
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              '${filtered.length} Läden · Daten: OpenStreetMap',
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.inkSubtle,
-                  fontWeight: FontWeight.w500),
-            ),
+            const Text('Karte', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 20, color: AppColors.ink)),
+            // Anzahl Läden nur im Entwickler-Build
+            if (kDebugMode) ...[
+              const SizedBox(width: 8),
+              Text('${filtered.length}', style: const TextStyle(fontSize: 12, color: AppColors.inkSubtle)),
+            ],
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Wo gibt es …?',
-            icon: const Icon(Icons.travel_explore_rounded, color: AppColors.inkMuted),
-            onPressed: _openWhereToBuy,
-          ),
           IconButton(
             tooltip: 'Meine Märkte',
             icon: const Icon(Icons.tune_rounded, color: AppColors.inkMuted),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyStoresScreen())),
           ),
-          // Kartenstil-Wähler (Voyager, OpenStreetMap, Satellit)
+          // Kartenstil: Standard, OpenStreetMap, Satellit
           PopupMenuButton<TileStyle>(
             icon: const Icon(Icons.layers_outlined, color: AppColors.inkMuted),
-            tooltip: 'Kartenansicht wechseln',
+            tooltip: 'Kartenstil',
             onSelected: (style) => setState(() => _tileStyle = style),
             itemBuilder: (ctx) => [
-              const PopupMenuItem(
-                value: TileStyle.voyager,
-                child: Row(
-                  children: [
-                    Icon(Icons.map_outlined, size: 18, color: AppColors.inkMuted),
-                    SizedBox(width: 10),
-                    Text('CartoDB Voyager (Empfohlen)'),
-                  ],
+              for (final (style, icon) in const [
+                (TileStyle.voyager, Icons.map_outlined),
+                (TileStyle.openStreetMap, Icons.streetview_rounded),
+                (TileStyle.satellite, Icons.satellite_alt_rounded),
+              ])
+                PopupMenuItem(
+                  value: style,
+                  child: Row(children: [
+                    Icon(icon, size: 18, color: AppColors.inkMuted),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(tileStyleLabel(style))),
+                    if (style == _tileStyle) const Icon(Icons.check_rounded, size: 18, color: AppColors.primary),
+                  ]),
                 ),
-              ),
-              const PopupMenuItem(
-                value: TileStyle.openStreetMap,
-                child: Row(
-                  children: [
-                    Icon(Icons.streetview_rounded,
-                        size: 18, color: AppColors.inkMuted),
-                    SizedBox(width: 10),
-                    Text('OpenStreetMap Classic'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: TileStyle.satellite,
-                child: Row(
-                  children: [
-                    Icon(Icons.satellite_alt_rounded,
-                        size: 18, color: AppColors.inkMuted),
-                    SizedBox(width: 10),
-                    Text('Satellit / Luftbild'),
-                  ],
-                ),
-              ),
             ],
           ),
-
-          // Toggle View (Map vs List)
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment<bool>(
-                  value: true,
-                  icon: Icon(Icons.map_rounded, size: 18),
-                  tooltip: 'Kartenansicht',
-                ),
-                ButtonSegment<bool>(
-                  value: false,
-                  icon: Icon(Icons.format_list_bulleted, size: 18),
-                  tooltip: 'Listenansicht',
-                ),
-              ],
-              selected: {_isMapView},
-              onSelectionChanged: (set) {
-                setState(() => _isMapView = set.first);
-              },
-              style: SegmentedButton.styleFrom(
-                selectedBackgroundColor: AppColors.primary,
-                selectedForegroundColor: Colors.white,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
+          // Karte ↔ Liste
+          IconButton(
+            tooltip: _isMapView ? 'Als Liste zeigen' : 'Als Karte zeigen',
+            icon: Icon(_isMapView ? Icons.format_list_bulleted_rounded : Icons.map_outlined, color: AppColors.inkMuted),
+            onPressed: () => setState(() => _isMapView = !_isMapView),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _isLoading
@@ -355,6 +287,7 @@ class _StoresScreenState extends State<StoresScreen> {
                       allStores: StoreDirectory.all,
                       onDistrictSelected: _onDistrictSelected,
                       onChainFilterSelected: _onChainFilterSelected,
+                      onSearch: _openWhereToBuy,
                     ),
 
                     // Main Content: Echte hochauflösende Kachel-Karte
@@ -431,10 +364,18 @@ class _StoresScreenState extends State<StoresScreen> {
               maxZoom: 19,
             ),
 
-            // Lizenzpflichtige Namensnennung (OSM, CARTO, Esri)
-            SimpleAttributionWidget(
-              source: Text(tileAttributionFor(_tileStyle)),
-              alignment: Alignment.bottomLeft,
+            // Lizenzpflichtige Namensnennung (OSM, CARTO, Esri): kleines ⓘ unten links,
+            // beim Öffnen kurz aufgeklappt (so erlaubt es die OSM-Richtlinie für Mobilgeräte).
+            // Vollständig unter Profil → Rechtliches.
+            RichAttributionWidget(
+              alignment: AttributionAlignment.bottomLeft,
+              showFlutterMapAttribution: false,
+              popupInitialDisplayDuration: const Duration(seconds: 4),
+              attributions: [
+                for (final c in tileCreditsFor(_tileStyle))
+                  // Text enthält das © schon selbst
+                  TextSourceAttribution(c.text, prependCopyright: false, onTap: () => launchUrl(Uri.parse(c.url))),
+              ],
             ),
 
             // Standort, Gruppen (Kreis mit Anzahl) und einzelne Läden

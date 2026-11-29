@@ -34,15 +34,16 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Liste einfügen: Zettel per iPhone Live Text oder Notiz einfügen, jede Zeile ein Artikel mit Menge.
 - Arbeitsroute: Einkauf auf dem Weg zur Arbeit oder nach Hause, 1–3 Stopps, Umweg statt Hin-und-zurück, Straßenwege über OpenRouteService (Funktion `wegplaner`), Öffnungszeiten beachtet.
 - Landkreis Vorpommern-Greifswald dazu (151 Läden, ALDI Nord), Bioläden als Kleinladen. Karte fasst Läden beim Herauszoomen zu Kreisen mit Anzahl zusammen (wie Google Maps), nah dran einzeln.
-- Wo gibt es X: Suche in der Karte, „gemeldet“ (Gibt's hier, alle Konten, ohne Namen) vor „vermutlich“ (Spezialartikel → Asia/international/Bio), nach Nähe oder Umweg zur Arbeit. Migration noch einspielen.
-- Letzte Session: [[2026-11-29 Wo gibt es X]]
+- Wo gibt es X: Suche in der Karte, „gemeldet“ (Gibt's hier, alle Konten, ohne Namen) vor „vermutlich“ (Spezialartikel → Asia/international/Bio), nach Nähe oder Umweg zur Arbeit. Live, Praxistest bestanden.
+- Karte auf dem Handy aufgeräumt: Suchfeld „Wo gibt es …?“, eine Chip-Zeile, Namensnennung hinter ⓘ (vollständig unter Profil → Rechtliches), keine Ladenzahl.
+- Letzte Session: [[2026-11-29 Kartenkopf mobil]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
-- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig, Migration Schritt 4 offen)
+- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
 - [[Mobile-Builds]] – niedrig
 
 Alle Baustellen, Entscheidungen und Sessions als Tabelle: [[Übersicht.base|Übersicht]]

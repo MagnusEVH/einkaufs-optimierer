@@ -11,7 +11,7 @@ const storeCategories = [
   'Drogerie',
   'Bio',
   'Asia & International',
-  'Cluster (<500m)',
+  'Mehrere an einem Ort',
 ];
 
 /// Gebietswahl für ein ganzes Bundesland: `'$regionPrefix$name'`.
@@ -47,7 +47,7 @@ List<Store> filterStores(
         return s.chain == SupermarketChain.bio;
       case 'Asia & International':
         return s.chain.isSpecialty;
-      case 'Cluster (<500m)':
+      case 'Mehrere an einem Ort': // verschiedene Ketten in < 500 m (ein Halt)
         return s.clusterNum != null;
     }
     return true;
