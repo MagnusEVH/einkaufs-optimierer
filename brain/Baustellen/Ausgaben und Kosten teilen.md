@@ -23,5 +23,5 @@ Ziel: Kassenbons als Ausgaben speichern und je Monat ansehen; in Gruppen Kosten 
 
 ## Nächste Schritte
 - Praxistest auf dem iPhone mit Konto: echten Bon scannen → Profil → Ausgaben, Beleg ohne „nur auf diesem Gerät“
-- Schritt B: Schlüssel je Gruppe (Owner), Positionen zuordnen, Anteile berechnen (Largest Remainder, Gleichstand aus Einkaufs-ID), Saldo, Ausgleich (), „wer zahlt wem“, Export vor Austritt, Realtime-Abo
+- Schritt B: Schlüssel je Gruppe (Owner), Positionen zuordnen, Anteile berechnen (Largest Remainder, Gleichstand aus Einkaufs-ID), Saldo, Ausgleich (Tabelle `settlements`), „wer zahlt wem“, Export vor Austritt, Realtime-Abo
 - Entschieden (Magnus 02.12.): jedes Mitglied darf Gruppenbelege löschen, endgültig
