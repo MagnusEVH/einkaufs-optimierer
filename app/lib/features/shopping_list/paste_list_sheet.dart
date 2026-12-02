@@ -1,28 +1,48 @@
 // app/lib/features/shopping_list/paste_list_sheet.dart
 //
-// "Liste einfügen": Text vom Zettel (iPhone Live Text), aus Notizen oder einer
-// Nachricht einfügen, Vorschau prüfen, übernehmen. Jede Zeile wird ein Artikel.
+// "Liste einfügen": Text vom Zettel (Foto in der App oder iPhone Live Text),
+// aus Notizen oder einer Nachricht einfügen, Vorschau prüfen, übernehmen.
+// Jede Zeile wird ein Artikel.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/services/item_icons.dart';
 import '../../core/services/list_paste.dart';
 import '../../core/services/telemetry.dart';
+import '../../core/services/zettel_scanner.dart';
 import '../../core/theme/app_theme.dart';
 
+/// Foto wählen und Text erkennen. Null = abgebrochen.
+typedef PhotoTextReader = Future<String?> Function(ImageSource source);
+
+/// Standard: Bildwähler (Kamera oder Fotos) + Texterkennung im Browser.
+Future<String?> readZettelPhoto(ImageSource source) async {
+  final file = await ImagePicker().pickImage(source: source);
+  if (file == null) return null;
+  return ZettelScanner.scan(file.path);
+}
+
 /// Öffnet das Blatt. Liefert die gewählten Zeilen (bereinigter Text) oder null.
-Future<List<String>?> showPasteListSheet(BuildContext context, {required List<String> existingNames}) {
+/// [photoText] ersetzt Bildwahl und Texterkennung (Tests); ohne Angabe gibt es
+/// den Foto-Knopf nur, wo die Texterkennung läuft (Web-App).
+Future<List<String>?> showPasteListSheet(
+  BuildContext context, {
+  required List<String> existingNames,
+  PhotoTextReader? photoText,
+}) {
   return showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => PasteListSheet(existingNames: existingNames),
+    builder: (_) => PasteListSheet(existingNames: existingNames, photoText: photoText),
   );
 }
 
 class PasteListSheet extends StatefulWidget {
   final List<String> existingNames;
-  const PasteListSheet({super.key, required this.existingNames});
+  final PhotoTextReader? photoText;
+  const PasteListSheet({super.key, required this.existingNames, this.photoText});
 
   @override
   State<PasteListSheet> createState() => _PasteListSheetState();
@@ -32,6 +52,10 @@ class _PasteListSheetState extends State<PasteListSheet> {
   final _controller = TextEditingController();
   List<PastedItem> _items = const [];
   final Set<int> _off = {}; // abgewählte Zeilen
+  bool _scanning = false;
+
+  PhotoTextReader? get _photoReader =>
+      widget.photoText ?? (ZettelScanner.isSupported ? readZettelPhoto : null);
 
   @override
   void initState() {
@@ -66,7 +90,43 @@ class _PasteListSheetState extends State<PasteListSheet> {
       );
       return;
     }
+    _append(text);
+  }
+
+  void _append(String text) {
     _controller.text = _controller.text.trim().isEmpty ? text : '${_controller.text}\n$text';
+  }
+
+  Future<void> _scanPhoto(ImageSource source) async {
+    final reader = _photoReader;
+    if (reader == null || _scanning) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _scanning = true);
+    String? text;
+    String? error;
+    try {
+      text = await reader(source);
+    } catch (e) {
+      error = e.toString().replaceAll('Exception: ', '').replaceAll('Error: ', '');
+    }
+    if (!mounted) return;
+    setState(() => _scanning = false);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (text == null) return; // abgebrochen
+    final before = _items.length;
+    if (text.trim().isNotEmpty) _append(text);
+    final found = _items.length - before;
+    Telemetry.track('list_scanned', props: {'items': found < 0 ? 0 : found});
+    if (found <= 0) {
+      messenger.showSnackBar(const SnackBar(
+        duration: Duration(seconds: 6),
+        content: Text('Nichts erkannt. Gerade von oben und hell fotografieren. '
+            'Handschrift liest die App schlecht, dafür Live Text nutzen und einfügen.'),
+      ));
+    }
   }
 
   @override
@@ -87,6 +147,31 @@ class _PasteListSheetState extends State<PasteListSheet> {
                 padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xs),
                 child: Row(children: [
                   const Expanded(child: Text('Liste einfügen', style: AppText.title)),
+                  if (_photoReader != null)
+                    PopupMenuButton<ImageSource>(
+                      key: const Key('zettel-foto'),
+                      enabled: !_scanning,
+                      tooltip: 'Zettel fotografieren',
+                      onSelected: _scanPhoto,
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: ImageSource.camera,
+                          child: ListTile(leading: Icon(Icons.photo_camera_outlined), title: Text('Zettel fotografieren')),
+                        ),
+                        PopupMenuItem(
+                          value: ImageSource.gallery,
+                          child: ListTile(leading: Icon(Icons.photo_library_outlined), title: Text('Foto auswählen')),
+                        ),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpace.s),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.photo_camera_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 6),
+                          Text('Foto', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500)),
+                        ]),
+                      ),
+                    ),
                   TextButton.icon(
                     icon: const Icon(Icons.content_paste_rounded, size: 18),
                     label: const Text('Einfügen'),
@@ -94,14 +179,26 @@ class _PasteListSheetState extends State<PasteListSheet> {
                   ),
                 ]),
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpace.l),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
                 child: Text(
-                  'Zettel: Kamera aufs Papier halten, unten rechts auf das Text-Symbol tippen, '
-                  '„Alle kopieren“ – dann hier einfügen. Jede Zeile wird ein Artikel, Mengen wie „2x“ oder „500 g“ werden erkannt.',
+                  _photoReader != null
+                      ? 'Gedruckter Zettel: „Foto“ tippen. Handschrift: iPhone-Kamera aufs Papier, Text-Symbol unten rechts, '
+                          '„Alle kopieren“ – dann hier einfügen. Jede Zeile wird ein Artikel, Mengen wie „2x“ oder „500 g“ werden erkannt.'
+                      : 'Zettel: Kamera aufs Papier halten, unten rechts auf das Text-Symbol tippen, '
+                          '„Alle kopieren“ – dann hier einfügen. Jede Zeile wird ein Artikel, Mengen wie „2x“ oder „500 g“ werden erkannt.',
                   style: AppText.small,
                 ),
               ),
+              if (_scanning)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    LinearProgressIndicator(),
+                    SizedBox(height: AppSpace.xs),
+                    Text('Zettel wird gelesen … beim ersten Mal lädt die Texterkennung (Internet nötig).', style: AppText.tiny),
+                  ]),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, AppSpace.s),
                 child: TextField(

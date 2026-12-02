@@ -36,7 +36,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Landkreis Vorpommern-Greifswald dazu (151 Läden, ALDI Nord), Bioläden als Kleinladen. Karte fasst Läden beim Herauszoomen zu Kreisen mit Anzahl zusammen (wie Google Maps), nah dran einzeln.
 - Wo gibt es X: Suche in der Karte, „gemeldet“ (Gibt's hier, alle Konten, ohne Namen) vor „vermutlich“ (Spezialartikel → Asia/international/Bio), nach Nähe oder Umweg zur Arbeit. Live, Praxistest bestanden.
 - Karte auf dem Handy aufgeräumt: Suchfeld „Wo gibt es …?“, eine Chip-Zeile, Namensnennung hinter ⓘ (vollständig unter Profil → Rechtliches), keine Ladenzahl.
-- Letzte Session: [[2026-11-29 Kartenkopf mobil]]
+- Zettel-Foto: Knopf „Foto“ in „Liste einfügen“ liest gedruckte Zettel per Texterkennung im Browser (kostenlos, Bild bleibt auf dem Gerät). Handschrift weiter über iPhone Live Text.
+- Letzte Session: [[2026-12-02 Zettel-Foto]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
