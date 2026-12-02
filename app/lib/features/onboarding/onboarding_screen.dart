@@ -57,7 +57,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     // Wappen waagerecht mittig, senkrecht im oberen Drittel der freien Fläche,
     // Höhe 24 % des Bildschirms (140–210 px). Der Ladebildschirm in
-    // web/index.html rechnet genauso, damit beim Übergang nichts springt.
+    // web/index.html hat dieselbe Größe, steht dort aber genau in der Mitte.
     // Sehr kleine Bildschirme: alles scrollt statt überzulaufen.
     return Scaffold(
       backgroundColor: AppColors.background,
