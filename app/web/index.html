@@ -33,12 +33,12 @@
       overflow: hidden;
       -webkit-tap-highlight-color: transparent;
     }
+    /* Ladebildschirm: Wappen exakt in der Mitte des sichtbaren Bereichs.
+       inset: 0 statt 100vh, weil 100vh auf dem iPhone die Adressleiste
+       mitzählt und das Wappen dann zu tief sitzt. */
     #loading-container {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
+      inset: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -47,23 +47,24 @@
       z-index: 9999;
       transition: opacity 0.4s ease-out;
     }
-    /* Gleiche Größe und Lage wie im Startbildschirm der App
-       (onboarding_screen.dart): Höhe 24 % (140–210 px), oben ein Drittel
-       der freien Fläche. So springt beim Übergang nichts. */
+    /* Wappen und Schriftzug: Nur das Wappen bestimmt die Mitte, der
+       Schriftzug hängt darunter (absolut), verschiebt also nichts. */
+    .splash {
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
     .crest {
-      --h: clamp(140px, 24vh, 210px);
-      position: absolute;
-      top: calc((100vh - var(--h)) / 3);
-      left: 50%;
-      translate: -50% 0;
-      height: var(--h);
+      display: block;
+      height: clamp(140px, 24vh, 210px);
+      height: clamp(140px, 24svh, 210px);
       width: auto;
       filter: drop-shadow(0 6px 14px rgba(31, 27, 22, 0.12));
       animation: breathe 2.4s ease-in-out infinite;
     }
     @keyframes breathe {
-      0%, 100% { scale: 1; }
-      50% { scale: 1.025; }
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.025); }
     }
     @media (prefers-reduced-motion: reduce) { .crest { animation: none; } }
     .spinner {
@@ -76,9 +77,10 @@
     }
     .loading-text {
       position: absolute;
-      top: calc((100vh - clamp(140px, 24vh, 210px)) / 3 + clamp(140px, 24vh, 210px) + 32px);
-      left: 0;
-      right: 0;
+      top: calc(100% + 28px);
+      left: 50%;
+      width: 280px;
+      margin-left: -140px;
       text-align: center;
       font-size: 15px;
       font-weight: 500;
@@ -87,7 +89,11 @@
     }
     #stuck {
       display: none;
-      margin-top: 24px;
+      position: absolute;
+      bottom: 48px;
+      left: 0;
+      right: 0;
+      margin: 0 auto;
       max-width: 300px;
       text-align: center;
       font-size: 14px;
@@ -111,8 +117,10 @@
 </head>
 <body>
   <div id="loading-container">
-    <img class="crest" src="icons/wappen-512.png" alt="">
-    <div class="loading-text">Einkaufs-Optimierer</div>
+    <div class="splash">
+      <img class="crest" src="icons/wappen-512.png" alt="">
+      <div class="loading-text">Einkaufs-Optimierer</div>
+    </div>
     <div id="stuck">
       Das dauert ungewöhnlich lange. Oft hängt noch eine alte Version im Zwischenspeicher.
       <br><button type="button" id="stuck-reload">Zwischenspeicher leeren und neu laden</button>
@@ -143,13 +151,19 @@
       Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
     });
 
+    // Startbild mindestens 3 s ab Seitenstart zeigen (Wunsch Magnus 02.12.),
+    // auch wenn die App schneller bereit ist. Die App startet darunter schon.
+    var SPLASH_MIN_MS = 3000;
     window.addEventListener('flutter-first-frame', function () {
       started = true;
-      const el = document.getElementById('loading-container');
-      if (el) {
+      var wait = Math.max(0, SPLASH_MIN_MS - performance.now());
+      setTimeout(function () {
+        var el = document.getElementById('loading-container');
+        if (!el) return;
         el.style.opacity = '0';
-        setTimeout(() => el.remove(), 400);
-      }
+        el.style.pointerEvents = 'none';
+        setTimeout(function () { el.remove(); }, 400);
+      }, wait);
     });
   </script>
 
