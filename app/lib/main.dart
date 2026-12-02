@@ -49,7 +49,8 @@ void main() async {
   ]);
 
   // Angebote vom Übernehmen-Knopf (#import=…), nach dem Katalog für die Zuordnung
-  OfferImportService.pending = OfferImportService.fromUri(Uri.base);
+  // Auch ein gepufferter Bon vom letzten Mal (Abbruch, Neuladen)
+  OfferImportService.pending = await OfferImportService.fromUriOrBuffer(Uri.base);
 
   // "Aktiv heute" fürs Cockpit (nur Datum), wenn angemeldet
   SupabaseService.touchLastSeen();

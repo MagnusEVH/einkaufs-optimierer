@@ -65,6 +65,10 @@ class ImportBatch {
   final bool isReceipt;
   /// Treue-Teil des Bons (bon.html: detected, program, earned_cents …), sonst null.
   final Map<String, dynamic>? loyalty;
+  /// Ab Bon-Übergabe Version 2: Summe auf dem Bon (Endpreis), sonst null.
+  final int? receiptTotalCents;
+  /// Ab Version 2: alle Bonzeilen {title, line_cents, quantity, kind}, sonst null.
+  final List<Map<String, dynamic>>? receiptLines;
 
   const ImportBatch({
     required this.chain,
@@ -76,7 +80,12 @@ class ImportBatch {
     required this.candidates,
     this.isReceipt = false,
     this.loyalty,
+    this.receiptTotalCents,
+    this.receiptLines,
   });
+
+  /// Nur Ketten mit Katalogpreisen lernen Preise; andere (EDEKA …) zählen nur als Ausgabe.
+  bool get learnsPrices => chain.hasPrices;
 
   String get host => isReceipt ? 'Kassenbon' : Uri.tryParse(sourceUrl)?.host.replaceFirst('www.', '') ?? chain.displayName;
 }
@@ -86,6 +95,8 @@ class OfferImportService {
   static ImportBatch? pending;
 
   static const _keyMappings = 'import_mappings_v1';
+  /// Übergebener, noch nicht übernommener Import (überlebt Neuladen und Abbruch).
+  static const _keyBuffered = 'pending_import_v1';
   static const _keyLog = 'import_log_v1';
 
   /// Gemerkte Zuordnungen: normalisierter Text → Katalog-ID.
@@ -135,6 +146,10 @@ class OfferImportService {
 
   /// Bon übernehmen: ausgewählte, zugeordnete Zeilen werden zu echten Preisen.
   static Future<int> saveReceipt(ImportBatch batch) async {
+    if (!batch.learnsPrices) {
+      await _writeLog(batch, 0);
+      return 0;
+    }
     final d = batch.validFrom;
     final label = 'Kassenbon ${batch.chain.displayName} ${_pad(d.day)}.${_pad(d.month)}.';
     final prices = batch.candidates
@@ -165,11 +180,26 @@ class OfferImportService {
   }
 
   /// Liest `#import=…` aus der Adresse. Ungültige Daten werden ignoriert.
+  /// Gültige Daten werden lokal gepuffert, bis sie übernommen oder verworfen sind.
   static ImportBatch? fromUri(Uri uri) {
     final fragment = uri.fragment;
     if (!fragment.startsWith('import=')) return null;
-    return parsePayload(fragment.substring('import='.length));
+    final encoded = fragment.substring('import='.length);
+    final batch = parsePayload(encoded);
+    if (batch != null) PreferencesStorage.saveJson(_keyBuffered, encoded);
+    return batch;
   }
+
+  /// Import aus der Adresse, sonst ein gepufferter vom letzten Mal.
+  static Future<ImportBatch?> fromUriOrBuffer(Uri uri) async {
+    final fromLink = fromUri(uri);
+    if (fromLink != null) return fromLink;
+    final raw = await PreferencesStorage.loadJson(_keyBuffered);
+    return raw is String ? parsePayload(raw) : null;
+  }
+
+  /// Nach Übernehmen oder Verwerfen: Puffer leeren.
+  static Future<void> clearBuffered() => PreferencesStorage.saveJson(_keyBuffered, '');
 
   static ImportBatch? parsePayload(String encoded) {
     try {
@@ -178,8 +208,11 @@ class OfferImportService {
       if (data['v'] != 1) return null;
       final isReceipt = data['kind'] == 'receipt';
       final chainName = data['chain']?.toString();
-      // Nur Ketten mit Katalogpreisen (neue OSM-Ketten wie EDEKA haben noch keine Zuordnung)
-      if (chainName == null || !SupermarketChain.pricedChains.any((c) => c.name == chainName)) return null;
+      // Angebote nur von Ketten mit Katalogpreisen. Bons aller Ketten (fürs
+      // Ausgabenbuch); bei EDEKA & Co. lernt die App aber keine Preise.
+      final allowed = isReceipt ? SupermarketChain.values : SupermarketChain.pricedChains;
+      if (chainName == null || !allowed.any((c) => c.name == chainName)) return null;
+      final receipt = isReceipt && data['receipt'] is Map ? (data['receipt'] as Map).cast<String, dynamic>() : null;
 
       final validFrom = DateTime.parse(data['valid_from'] as String);
       // Gültig bis Tagesende
@@ -216,6 +249,12 @@ class OfferImportService {
         candidates: candidates,
         isReceipt: isReceipt,
         loyalty: isReceipt && data['loyalty'] is Map ? (data['loyalty'] as Map).cast<String, dynamic>() : null,
+        receiptTotalCents: (receipt?['total_cents'] as num?)?.toInt(),
+        receiptLines: (receipt?['lines'] as List?)
+            ?.whereType<Map>()
+            .take(200)
+            .map((m) => m.cast<String, dynamic>())
+            .toList(),
       );
     } catch (e) {
       debugPrint('[OfferImport] Ungültige Importdaten: $e');

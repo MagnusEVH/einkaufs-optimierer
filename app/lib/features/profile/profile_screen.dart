@@ -15,6 +15,7 @@ import '../../core/services/app_links.dart';
 import '../stores_map/my_stores_screen.dart';
 import '../../core/theme/app_theme.dart';
 import 'legal_screen.dart';
+import '../expenses/expenses_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -76,7 +77,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         content: Text(
           signedIn
               ? 'Dein Konto und deine Mitgliedschaften werden sofort gelöscht (Art. 17 DSGVO). '
-                  'Haushalte, in denen sonst niemand ist, gehen mit. '
+                  'Haushalte, in denen sonst niemand ist, gehen mit, ebenso dein persönliches Ausgabenbuch. '
+                  'Einkäufe in Gruppen bleiben dort für die Abrechnung, mit deinem Namen als ehemaliges Mitglied. '
                   'Das lässt sich nicht rückgängig machen. Daten auf diesem Gerät bleiben.'
               : 'Es ist kein Konto angemeldet, auf dem Server liegt also nichts von dir. '
                   'Daten auf diesem Gerät löschst du über die Browser- bzw. App-Einstellungen.',
@@ -491,6 +493,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           const SizedBox(height: 16),
 
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
+            child: ListTile(
+              key: const Key('expenses'),
+              leading: const Icon(Icons.receipt_long_rounded, color: AppColors.inkMuted),
+              title: const Text('Ausgaben'),
+              subtitle: const Text('Kassenbons je Monat, nach Markt und Warengruppe'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
+            ),
+          ),
+          const SizedBox(height: 8),
           Card(
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),

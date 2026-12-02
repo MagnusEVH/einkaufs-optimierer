@@ -685,4 +685,137 @@ await test('Owner löscht Konto: Mitglied wird Owner, Haushalt ohne Mitglieder v
   assert.equal((await q(`select * from public.invitations where household_id = $1`, [fremdHome])).length, 0, 'Einladungen weg');
 });
 
+// --- Ausgabenbuch (Phase 5 A) -----------------------------------------------------
+// Eigene Konten, damit die Tests oben nichts beeinflussen:
+// Anna (Allowlist, eigener Haushalt, legt "WG" an), Ben (nur per Einladung in der WG,
+// kein eigener Haushalt), Carl (Allowlist, Fremder).
+let anna, ben, carl, wg, carlHome, pAnna, pBen, pCarl;
+const uuid = async () => (await one(`select gen_random_uuid() as id`)).id;
+const item = (title, cents, extra = {}) => ({ title, line_cents: cents, quantity: 1, kind: 'artikel', ...extra });
+async function save(user, p) {
+  await as(user);
+  return (await one(`select public.save_purchase($1::jsonb) as r`, [JSON.stringify(p)])).r;
+}
+
+await test('Ausgaben: Teilnehmer folgen den Mitgliedschaften, mit Namen', async () => {
+  await db.query(`insert into private.signup_allowlist (email) values ('anna@example.org'), ('carl@example.org')`);
+  anna = await signUp('anna@example.org', { display_name: 'Anna' });
+  carl = await signUp('carl@example.org', { display_name: 'Carl' });
+  await as(anna);
+  wg = (await one(`select public.create_household('WG') as id`)).id;
+  const code = await newCode(anna, wg);
+  ben = await signUp('ben@example.org', { display_name: 'Ben', invite_code: code });
+  await as(ben);
+  assert.equal((await q(`select * from public.household_members where user_id = $1`, [ben])).length, 1, 'Ben nur in der WG');
+  const ps = await q(`select id, user_id, display_name from public.participants where household_id = $1 order by display_name`, [wg]);
+  assert.deepEqual(ps.map((p) => p.display_name), ['Anna', 'Ben']);
+  pAnna = ps.find((p) => p.user_id === anna).id;
+  pBen = ps.find((p) => p.user_id === ben).id;
+  await as(carl);
+  carlHome = (await one(`select last_household_id from public.profiles where id = $1`, [carl])).last_household_id;
+  pCarl = (await one(`select id from public.participants where user_id = $1`, [carl])).id;
+  assert.equal((await q(`select * from public.participants where household_id = $1`, [wg])).length, 0, 'Fremder sieht keine Teilnehmer');
+});
+
+let benPrivate, wgBuy;
+await test('Ausgaben: persönliches Buch – nur der Besitzer sieht es, auch ohne eigenen Haushalt', async () => {
+  benPrivate = await uuid();
+  const r = await save(ben, {
+    id: benPrivate, bought_on: '2026-12-02', chain: 'rewe', total_cents: 348, source: 'bon',
+    items: [item('MILCH 1L', 119), item('BROT', 229)],
+  });
+  assert.equal(r.owner_user, ben);
+  assert.equal(r.household_id, null);
+  assert.equal(r.created_by, ben, 'Stempel vom Server');
+  await as(ben);
+  assert.equal((await q(`select * from public.purchases where id = $1`, [benPrivate])).length, 1);
+  await as(anna);
+  assert.equal((await q(`select * from public.purchases where id = $1`, [benPrivate])).length, 0, 'Gruppe sieht privates Buch nicht');
+  await as(carl);
+  assert.equal((await q(`select * from public.purchases`)).length, 0, 'Fremder sieht nichts');
+  await asAnon();
+  await fails(`select * from public.purchases`, [], /permission denied/, 'anon');
+});
+
+await test('Ausgaben: Gruppen-Einkauf mit Zahler und Anteilen, jedes Mitglied darf ändern', async () => {
+  wgBuy = await uuid();
+  const r = await save(anna, {
+    id: wgBuy, household_id: wg, paid_by: pAnna, bought_on: '2026-12-01', chain: 'edeka', total_cents: 4820,
+    source: 'bon', weights: { [pAnna]: 1, [pBen]: 1 }, shares: { [pAnna]: 2422, [pBen]: 2398 }, split_version: 1,
+    items: [item('RASIERKLINGEN', 1299, { for: pAnna }), item('EINKAUF REST', 3446), item('PFAND', 75, { kind: 'pfand' })],
+  });
+  assert.equal(r.household_id, wg);
+  assert.equal(r.owner_user, null);
+  await as(ben);
+  assert.equal((await q(`select * from public.purchases where id = $1`, [wgBuy])).length, 1, 'Mitglied sieht ihn');
+  const r2 = await save(ben, { ...r, note: 'Wocheneinkauf', created_by: ben, owner_user: ben });
+  assert.equal(r2.updated_by, ben);
+  assert.equal(r2.created_by, anna, 'created_by nicht änderbar');
+  assert.equal(r2.owner_user, null, 'Buch nicht umhängbar');
+  assert.equal(r2.note, 'Wocheneinkauf');
+});
+
+await test('Ausgaben: Schreiben nur über save_purchase, mit Prüfungen', async () => {
+  await as(anna);
+  await fails(`insert into public.purchases (id, owner_user, bought_on, chain, total_cents, source) values (gen_random_uuid(), $1, '2026-12-01', 'rewe', 1, 'bon')`,
+    [anna], /permission denied/, 'direktes Insert');
+  await fails(`update public.purchases set total_cents = 1 where id = $1`, [wgBuy], /permission denied/, 'direktes Update');
+  await fails(`delete from public.purchases where id = $1`, [wgBuy], /permission denied/, 'direktes Delete');
+  const base = { household_id: wg, paid_by: pAnna, bought_on: '2026-12-01', chain: 'rewe', total_cents: 300, source: 'bon', items: [item('A', 100), item('B', 200)] };
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), total_cents: 301 })], /Summe der Positionen/, 'Positionssumme');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), shares: { [pAnna]: 150, [pBen]: 149 } })], /Summe der Anteile/, 'Anteilssumme');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), paid_by: pCarl })], /nicht zur Gruppe/, 'fremder Zahler');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), items: [item('A', 100, { for: pCarl }), item('B', 200)] })], /nicht zur Gruppe/, 'fremde Position');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), weights: { [pAnna]: 0 } })], /Schlüssel/, 'Gewicht 0');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), household_id: null })], /persönlichen Buch/, 'Zahler im persönlichen Buch');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), items: [{ title: 'X', line_cents: 300, kind: 'hack' }] })], /Ungültige Position/, 'Art');
+  await as(carl);
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid() })], /Kein Mitglied/, 'Fremder in fremde Gruppe');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: wgBuy })], /Kein Zugriff/, 'Fremder ändert fremden Einkauf');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ id: benPrivate, bought_on: '2026-12-02', chain: 'rewe', total_cents: 1, source: 'bon', items: [item('X', 1)] })], /Kein Zugriff/, 'Fremder ändert privates Buch');
+  await asAnon();
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid() })], /permission denied/, 'anon');
+});
+
+await test('Ausgaben: Löschen nur für Berechtigte, gelöschte lassen sich nicht mehr ändern', async () => {
+  await as(carl);
+  await db.query(`select public.delete_purchase($1)`, [wgBuy]);
+  await asSuper();
+  assert.equal((await one(`select deleted_at from public.purchases where id = $1`, [wgBuy])).deleted_at, null, 'Fremder löscht nichts');
+  const tmp = await uuid();
+  await save(ben, { id: tmp, bought_on: '2026-12-02', chain: 'aldi_sued', total_cents: 99, source: 'manuell', items: [item('BROETCHEN', 99)] });
+  await as(ben);
+  await db.query(`select public.delete_purchase($1)`, [tmp]);
+  assert.ok((await one(`select deleted_at from public.purchases where id = $1`, [tmp])).deleted_at, 'gelöscht markiert');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ id: tmp, bought_on: '2026-12-02', chain: 'aldi_sued', total_cents: 99, source: 'manuell', items: [item('X', 99)] })], /gelöscht/, 'gelöschten ändern');
+});
+
+await test('Ausgaben: Ehemalige bleiben in alten Einkäufen, neue Einträge nur mit Aktiven', async () => {
+  await as(ben);
+  await db.query(`select public.leave_household($1)`, [wg]);
+  await as(anna);
+  const p = await one(`select left_at, display_name from public.participants where id = $1`, [pBen]);
+  assert.ok(p.left_at, 'Austritt vermerkt');
+  assert.equal(p.display_name, 'Ben', 'Name bleibt');
+  const old = (await one(`select to_jsonb(p) as r from public.purchases p where id = $1`, [wgBuy])).r;
+  const r = await save(anna, { ...old, note: 'nach Bens Auszug geändert' });
+  assert.equal(r.shares[pBen], 2398, 'alter Einkauf mit Ben bleibt bearbeitbar');
+  await as(anna);
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ id: await uuid(), household_id: wg, paid_by: pBen, bought_on: '2026-12-03', chain: 'rewe', total_cents: 100, source: 'bon', items: [item('A', 100)] })],
+    /nicht mehr in der Gruppe/, 'Ehemaliger als neuer Zahler');
+  await as(ben);
+  assert.equal((await q(`select * from public.purchases where id = $1`, [wgBuy])).length, 0, 'Ehemaliger sieht die Gruppe nicht mehr');
+});
+
+await test('Ausgaben: Konto löschen – persönliches Buch weg, Gruppen-Einkauf bleibt mit Namen', async () => {
+  await as(ben);
+  await db.query(`select public.delete_my_account()`);
+  await asSuper();
+  assert.equal((await q(`select * from public.purchases where id = $1`, [benPrivate])).length, 0, 'persönliches Buch gelöscht');
+  assert.equal((await q(`select * from public.purchases where id = $1`, [wgBuy])).length, 1, 'Gruppen-Einkauf bleibt');
+  const p = await one(`select user_id, display_name from public.participants where id = $1`, [pBen]);
+  assert.equal(p.user_id, null, 'Konto-Bezug weg');
+  assert.equal(p.display_name, 'Ben', 'Name bleibt (Entscheidung E8)');
+});
+
 console.log(`\n✅ rls.test: ${passed} Tests grün`);
