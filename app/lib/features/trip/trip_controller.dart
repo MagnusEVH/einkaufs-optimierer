@@ -5,6 +5,7 @@
 
 import '../../core/services/telemetry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../core/models/optimization_result.dart';
 import '../../core/models/store.dart';
 import '../../core/services/catalog_service.dart';
