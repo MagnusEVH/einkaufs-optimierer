@@ -37,7 +37,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Wo gibt es X: Suche in der Karte, „gemeldet“ (Gibt's hier, alle Konten, ohne Namen) vor „vermutlich“ (Spezialartikel → Asia/international/Bio), nach Nähe oder Umweg zur Arbeit. Live, Praxistest bestanden.
 - Karte auf dem Handy aufgeräumt: Suchfeld „Wo gibt es …?“, eine Chip-Zeile, Namensnennung hinter ⓘ (vollständig unter Profil → Rechtliches), keine Ladenzahl.
 - Zettel-Foto: Knopf „Foto“ in „Liste einfügen“ liest gedruckte Zettel per Texterkennung im Browser (kostenlos, Bild bleibt auf dem Gerät). Handschrift weiter über iPhone Live Text.
-- Letzte Session: [[2026-12-02 Zettel-Foto]]
+- Riverpod 3 (Übergangs-Import `legacy.dart` für StateNotifier).
+- Letzte Session: [[2026-12-02 Riverpod 3]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
