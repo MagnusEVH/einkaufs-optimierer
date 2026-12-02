@@ -1,0 +1,333 @@
+// app/lib/features/expenses/expenses_screen.dart
+//
+// „Ausgaben“: Monat mit Summe und Vergleich zum Vormonat, je Woche, nach Markt
+// und Warengruppe, alle Belege mit Positionen (Plan „Kosten teilen und
+// Ausgaben“, Schritt A). Jede Balkenzeile zeigt Name und Betrag als Text, der
+// Balken ist nur die Größenordnung (eine Reihe, eine Farbe, keine Legende).
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/models/purchase.dart';
+import '../../core/services/app_links.dart';
+import '../../core/services/expense_service.dart';
+import '../../core/services/expense_stats.dart';
+import '../../core/services/item_icons.dart';
+import '../../core/theme/app_theme.dart';
+
+class ExpensesScreen extends ConsumerStatefulWidget {
+  /// Für Tests: Startmonat (sonst der aktuelle).
+  final DateTime? today;
+  const ExpensesScreen({super.key, this.today});
+
+  @override
+  ConsumerState<ExpensesScreen> createState() => _ExpensesScreenState();
+}
+
+class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
+  late Month _month = Month.of(widget.today ?? DateTime.now());
+  bool? _autoSave;
+
+  @override
+  void initState() {
+    super.initState();
+    ExpenseSettings.autoSave().then((v) {
+      if (mounted) setState(() => _autoSave = v);
+    });
+    // Beim Öffnen abgleichen (Warteschlange senden, Stand anderer Geräte holen)
+    Future.microtask(() => ref.read(expensesProvider.notifier).sync());
+  }
+
+  String _diffText(int now, int before, Month prev) {
+    if (before == 0) return 'Im ${prev.name} nichts erfasst';
+    final d = now - before;
+    if (d == 0) return 'Gleich viel wie im ${prev.name}';
+    return '${d > 0 ? '+' : '−'}${euro(d.abs())} gegenüber ${prev.name}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(expensesProvider);
+    final all = state.visible;
+    final inMonth = ExpenseStats.inMonth(all, _month);
+    final total = ExpenseStats.total(inMonth);
+    final before = ExpenseStats.total(ExpenseStats.inMonth(all, _month.previous));
+    final today = Month.of(widget.today ?? DateTime.now());
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Ausgaben'),
+        actions: [
+          PopupMenuButton<String>(
+            key: const Key('expenses-menu'),
+            onSelected: (v) async {
+              if (v == 'auto') {
+                final on = !(_autoSave ?? true);
+                await ExpenseSettings.setAutoSave(on);
+                setState(() => _autoSave = on);
+              }
+            },
+            itemBuilder: (_) => [
+              CheckedPopupMenuItem(value: 'auto', checked: _autoSave ?? true, child: const Text('Bons automatisch als Ausgabe speichern')),
+            ],
+          ),
+        ],
+      ),
+      body: !state.loaded
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xxxl),
+              children: [
+                Row(children: [
+                  IconButton(
+                    key: const Key('month-prev'),
+                    tooltip: 'Vormonat',
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    onPressed: () => setState(() => _month = _month.previous),
+                  ),
+                  Expanded(child: Text(_month.label, textAlign: TextAlign.center, style: AppText.title)),
+                  IconButton(
+                    key: const Key('month-next'),
+                    tooltip: 'Nächster Monat',
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    onPressed: _month == today ? null : () => setState(() => _month = _month.next),
+                  ),
+                ]),
+                const SizedBox(height: AppSpace.s),
+                _Tile(children: [
+                  Text(euro(total), key: const Key('month-total'), style: AppText.figure),
+                  const SizedBox(height: AppSpace.xs),
+                  Text('${inMonth.length} ${inMonth.length == 1 ? 'Einkauf' : 'Einkäufe'} · ${_diffText(total, before, _month.previous)}',
+                      key: const Key('month-compare'), style: AppText.small),
+                ]),
+                if (state.unsaved > 0) ...[
+                  const SizedBox(height: AppSpace.m),
+                  _Notice(text: '${state.unsaved} ${state.unsaved == 1 ? 'Einkauf ist' : 'Einkäufe sind'} nicht gespeichert. Unten antippen und erneut senden.'),
+                ],
+                if (inMonth.isEmpty) ...[
+                  const SizedBox(height: AppSpace.xl),
+                  const Text('In diesem Monat noch keine Ausgaben.', textAlign: TextAlign.center, style: AppText.body),
+                  const SizedBox(height: AppSpace.xs),
+                  const Text('Scanne nach dem Einkauf den Kassenbon, dann landet er hier.', textAlign: TextAlign.center, style: AppText.small),
+                  const SizedBox(height: AppSpace.m),
+                  Center(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.receipt_long_rounded),
+                      label: const Text('Kassenbon scannen'),
+                      onPressed: AppLinks.openReceiptScan,
+                    ),
+                  ),
+                ] else ...[
+                  _Section('Je Woche', ExpenseStats.byWeek(inMonth, _month), keepEmpty: true),
+                  _Section('Nach Markt', ExpenseStats.byChain(inMonth)),
+                  _Section('Nach Warengruppe', ExpenseStats.byCategory(inMonth)),
+                  const SizedBox(height: AppSpace.l),
+                  const Text('Belege', style: AppText.section),
+                  const SizedBox(height: AppSpace.s),
+                  for (final p in inMonth) _ReceiptTile(p),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  final List<Widget> children;
+  const _Tile({required this.children});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(AppSpace.l),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: AppRadius.medium, border: Border.all(color: AppColors.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      );
+}
+
+class _Notice extends StatelessWidget {
+  final String text;
+  const _Notice({required this.text});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(AppSpace.m),
+        decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: AppRadius.medium, border: Border.all(color: AppColors.warningLine)),
+        child: Row(children: [
+          const Icon(Icons.cloud_off_rounded, size: 18, color: AppColors.warning),
+          const SizedBox(width: AppSpace.s),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13, color: AppColors.ink))),
+        ]),
+      );
+}
+
+/// Abschnitt mit Balkenzeilen. Name und Betrag stehen als Text daneben.
+class _Section extends StatelessWidget {
+  final String title;
+  final List<Share> shares;
+  final bool keepEmpty;
+  const _Section(this.title, this.shares, {this.keepEmpty = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = keepEmpty ? shares : shares.where((s) => s.cents != 0).toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final max = rows.map((s) => s.cents.abs()).fold(0, (a, b) => a > b ? a : b);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.l),
+      child: _Tile(children: [
+        Text(title, style: AppText.section),
+        const SizedBox(height: AppSpace.s),
+        for (final s in rows) _BarRow(share: s, max: max),
+      ]),
+    );
+  }
+}
+
+class _BarRow extends StatelessWidget {
+  final Share share;
+  final int max;
+  const _BarRow({required this.share, required this.max});
+
+  @override
+  Widget build(BuildContext context) {
+    final frac = max == 0 ? 0.0 : (share.cents.abs() / max).clamp(0.0, 1.0);
+    return Tooltip(
+      message: '${share.label}: ${euro(share.cents)}',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (share.icon != null) ...[Text(share.icon!, style: const TextStyle(fontSize: 15)), const SizedBox(width: 6)],
+            Expanded(child: Text(share.label, style: AppText.body, overflow: TextOverflow.ellipsis)),
+            Text(euro(share.cents), style: AppText.price),
+          ]),
+          const SizedBox(height: 4),
+          LayoutBuilder(
+            builder: (context, box) => Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                height: 6,
+                width: frac == 0 ? 0 : (box.maxWidth * frac).clamp(4.0, box.maxWidth),
+                // Negativ (z. B. mehr Leergut als Pfand): zurückhaltend, der Betrag steht als Text daneben
+                decoration: BoxDecoration(
+                  color: share.cents < 0 ? AppColors.lineStrong : AppColors.primary,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+String _day(DateTime d) => '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.';
+
+class _ReceiptTile extends ConsumerWidget {
+  final Purchase p;
+  const _ReceiptTile(this.p);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = switch (p.sync) {
+      SyncState.synced => null,
+      SyncState.pending => 'nur auf diesem Gerät',
+      SyncState.rejected => 'nicht gespeichert',
+    };
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: ListTile(
+        key: Key('receipt-${p.id}'),
+        title: Text('${ExpenseStats.chainName(p.chain)} · ${_day(p.boughtOn)}', style: const TextStyle(fontWeight: FontWeight.w500)),
+        subtitle: Text(
+          '${p.lines.where((l) => l.kind == LineKind.artikel).length} Artikel${status == null ? '' : ' · $status'}',
+          style: TextStyle(fontSize: 13, color: p.sync == SyncState.rejected ? AppColors.danger : AppColors.inkMuted),
+        ),
+        trailing: Text(euro(p.totalCents), style: AppText.price),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseDetailScreen(purchaseId: p.id))),
+      ),
+    );
+  }
+}
+
+/// Ein Beleg mit allen Positionen.
+class PurchaseDetailScreen extends ConsumerWidget {
+  final String purchaseId;
+  const PurchaseDetailScreen({super.key, required this.purchaseId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(expensesProvider).visible.where((x) => x.id == purchaseId).firstOrNull;
+    if (p == null) {
+      return Scaffold(appBar: AppBar(), body: const Center(child: Text('Beleg gelöscht.')));
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${ExpenseStats.chainName(p.chain)} · ${_day(p.boughtOn)}'),
+        actions: [
+          IconButton(
+            key: const Key('purchase-delete'),
+            tooltip: 'Beleg löschen',
+            icon: const Icon(Icons.delete_outline_rounded),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: const Text('Beleg löschen?'),
+                  content: Text('${ExpenseStats.chainName(p.chain)} vom ${_day(p.boughtOn)} über ${euro(p.totalCents)}. Die gelernten Bonpreise bleiben.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+                    FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Löschen')),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                await ref.read(expensesProvider.notifier).delete(p.id);
+                if (context.mounted) Navigator.pop(context);
+              }
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xxxl),
+        children: [
+          if (p.sync == SyncState.rejected)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.m),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _Notice(text: 'Nicht gespeichert: ${p.syncError ?? 'vom Server abgelehnt'}'),
+                const SizedBox(height: AppSpace.s),
+                OutlinedButton(
+                  key: const Key('purchase-retry'),
+                  onPressed: () => ref.read(expensesProvider.notifier).retry(p.id),
+                  child: const Text('Erneut senden'),
+                ),
+              ]),
+            ),
+          _Tile(children: [
+            Text(euro(p.totalCents), style: AppText.figure),
+            const SizedBox(height: AppSpace.xs),
+            Text('Endpreis laut Bon${p.sync == SyncState.pending ? ' · nur auf diesem Gerät' : ''}', style: AppText.small),
+          ]),
+          const SizedBox(height: AppSpace.m),
+          for (final l in p.lines)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Text(
+                l.kind == LineKind.artikel ? ItemIcons.byId(l.category ?? 'sonstiges').icon : '·',
+                style: const TextStyle(fontSize: 20),
+              ),
+              title: Text(l.title),
+              subtitle: l.kind == LineKind.artikel && l.quantity == 1
+                  ? null
+                  : Text([if (l.quantity != 1) '${l.quantity} ×', if (l.kind != LineKind.artikel) LineKind.label(l.kind)].join(' · ')),
+              trailing: Text(euro(l.lineCents), style: AppText.price),
+            ),
+        ],
+      ),
+    );
+  }
+}

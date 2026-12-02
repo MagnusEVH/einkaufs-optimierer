@@ -16,14 +16,32 @@
     [/\baldi\b/i, 'aldi_sued'],
     [/netto\s*marken|netto-online|\bnetto\b(?!\s*(brutto|betrag|\d))/i, 'netto'],
     [/\bdm\b|dm-drogerie|drogerie\s*markt/i, 'dm'],
-    [/rossmann/i, 'rossmann']
+    [/rossmann/i, 'rossmann'],
+    // Ohne Preise im Katalog, aber fürs Ausgabenbuch
+    [/\bedeka\b|\bmarktkauf\b/i, 'edeka'],
+    [/kaufland/i, 'kaufland'],
+    [/\bpenny\b/i, 'penny'],
+    [/\bnorma\b/i, 'norma'],
+    [/\bglobus\b/i, 'globus'],
+    [/\bm(ü|u|ue)ller\b/i, 'mueller']
   ];
 
   // Ende der Artikelliste
   var STOP_RE = /^(summe|zu zahlen|total|gesamt(betrag)?|zwischensumme|betrag|endsumme)\b/i;
   // Zeilen ohne Artikel
-  var SKIP_RE = /(pfand|leergut|mwst|ust\b|steuer|netto\s+brutto|brutto|rückgeld|rueckgeld|gegeben|kartenzahlung|ec-?karte|girocard|visa|mastercard|payback|bonus|coupon|punkte|kundenkarte|lidl plus|bar\b|^eur\b|^kasse|^bon\b|^beleg|^datum|^uhrzeit|^filiale|^tel|^ust-?id|^st\.?-?nr)/i;
-  var DISCOUNT_RE = /(rabatt|preisvorteil|nachlass|aktion|sofortrabatt|ersparnis)/i;
+  var SKIP_RE = /(pfand|leergut|mwst|ust\b|steuer|netto\s+brutto|brutto|rückgeld|rueckgeld|gegeben|kartenzahlung|ec-?karte|girocard|visa|mastercard|payback|bonus|coupon|punkte|kundenkarte|lidl plus|^bar\b|geg(\.|eben)?\s*bar\b|^eur\b|^kasse|^bon\b|^beleg|^datum|^uhrzeit|^filiale|^tel|^ust-?id|^st\.?-?nr)/i;
+  // Pfand und Leergut: kein Artikel, zählt aber zum Endpreis (Ausgabenbuch)
+  var PFAND_RE = /pfand/i;
+  // Rabattzeile, auch wenn die Texterkennung das Minus verschluckt hat
+  // ("Preisvorteil 0,50"). Nur wenn außer dem Rabattwort kaum Text da ist,
+  // damit "Aktion Kaffee 500g 4,99" ein Artikel bleibt.
+  var DISCOUNT_WORD_RE = /[a-zäöüß]*(rabatt|preisvorteil|nachlass|aktion|ersparnis|vorteil)[a-zäöüß]*/gi;
+  function isDiscountTitle(title) {
+    DISCOUNT_WORD_RE.lastIndex = 0;
+    if (!DISCOUNT_WORD_RE.test(title)) return false;
+    return letters(title.replace(DISCOUNT_WORD_RE, '')) < 3;
+  }
+  var LEERGUT_RE = /leergut|pfandr(ü|u|ue)ckgabe|pfandbon/i;
 
   // OCR verwechselt in Preisen gern Buchstaben mit Ziffern: "l,99", "O,99"
   function fixDigits(s) {
@@ -139,6 +157,9 @@
     var raw = fixDigits(String(text || '').replace(/\r/g, ''));
     var lines = raw.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     var items = [];
+    // Zeilen mit Betrag, die kein Artikel sind (Pfand, Leergut, Rabatt ohne
+    // Artikel, Unlesbares). Für den Preisvergleich egal, fürs Ausgabenbuch nicht.
+    var extras = [];
     var total = null;
     var pendingQty = null;
 
@@ -188,17 +209,33 @@
       var lineCents = cents(m[1]);
       var title = cleanTitle(l.slice(0, m.index).replace(QTY_RE, ' ').replace(QTY_RE2, ' '));
 
-      if (lineCents < 0 || DISCOUNT_RE.test(title)) {
+      if (LEERGUT_RE.test(title) || (lineCents < 0 && PFAND_RE.test(title))) {
+        extras.push({ title: title, line_cents: -Math.abs(lineCents), kind: 'leergut' });
+        continue;
+      }
+      if (PFAND_RE.test(title)) {
+        extras.push({ title: title, line_cents: lineCents, kind: 'pfand' });
+        continue;
+      }
+      if (lineCents > 0 && isDiscountTitle(title)) lineCents = -lineCents;
+      if (lineCents < 0) {
         // Rabattzeile verrechnet sich mit dem Artikel davor
-        if (prev && lineCents < 0) {
+        if (prev) {
           var perUnit = Math.round(lineCents / (prev.quantity || 1));
           prev.price_cents = Math.max(1, prev.price_cents + perUnit);
           prev.line_cents += lineCents;
           prev.unit_info = (prev.unit_info ? prev.unit_info + ', ' : '') + 'mit Rabatt';
+        } else {
+          extras.push({ title: title || 'Rabatt', line_cents: lineCents, kind: 'rabatt' });
         }
         continue;
       }
-      if (SKIP_RE.test(title) || letters(title) < 3) continue;
+      if (SKIP_RE.test(title) || letters(title) < 3) {
+        // Betrag ohne lesbaren Artikel: fürs Ausgabenbuch sichtbar halten
+        // Nur unlesbare Zeilen mit Betrag, nicht Kopf-/Zahlungszeilen (Tel., Kasse …)
+        if (lineCents > 0 && !SKIP_RE.test(title)) extras.push({ title: title || '?', line_cents: lineCents, kind: 'unbekannt' });
+        continue;
+      }
 
       var item = { title: title, price_cents: lineCents, line_cents: lineCents, unit_info: null, quantity: 1 };
       if (qty && unit) {
@@ -223,6 +260,7 @@
       date: date || (nowIso || new Date().toISOString()).slice(0, 10),
       date_guessed: !date,
       items: items.filter(function (it) { return it.price_cents > 0; }),
+      extras: extras,
       total_cents: total,
       items_sum_cents: sum
     };

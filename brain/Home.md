@@ -39,7 +39,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Zettel-Foto: Knopf „Foto“ in „Liste einfügen“ liest gedruckte Zettel per Texterkennung im Browser (kostenlos, Bild bleibt auf dem Gerät). Handschrift weiter über iPhone Live Text.
 - Riverpod 3 (Übergangs-Import `legacy.dart` für StateNotifier).
 - Startbild: Wappen genau in der Mitte, mindestens 3 s sichtbar.
-- Letzte Session: [[2026-12-02 Startbild]]
+- Ausgabenbuch: Bons als Ausgabe (Endpreis, Positionen), Profil → Ausgaben mit Monat, Markt, Warengruppe (PR #61).
+- Letzte Session: [[2026-12-02 Ausgabenbuch]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
@@ -47,6 +48,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
 - [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
+- [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A fertig, B/C offen)
 - [[Mobile-Builds]] – niedrig
 
 Alle Baustellen, Entscheidungen und Sessions als Tabelle: [[Übersicht.base|Übersicht]]

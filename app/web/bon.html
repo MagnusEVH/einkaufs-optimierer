@@ -65,6 +65,16 @@
           <option value="netto">Netto</option>
           <option value="dm">dm</option>
           <option value="rossmann">Rossmann</option>
+          <option value="edeka">EDEKA</option>
+          <option value="kaufland">Kaufland</option>
+          <option value="penny">Penny</option>
+          <option value="norma">Norma</option>
+          <option value="globus">Globus</option>
+          <option value="mueller">Müller</option>
+          <option value="bio">Bioladen</option>
+          <option value="asia">Asia-Markt</option>
+          <option value="international">Internationaler Markt</option>
+          <option value="other">Anderer Laden</option>
         </select>
       </label>
       &nbsp;
@@ -136,11 +146,13 @@
         var check = '';
         if (parsed.items.length) {
           check = parsed.items.length + ' Artikel. ';
+          var extrasSum = parsed.extras.reduce(function (a, e) { return a + e.line_cents; }, 0);
+          if (parsed.extras.length) check += parsed.extras.length + ' weitere Zeilen (Pfand, Leergut …). ';
           if (parsed.total_cents !== null) {
-            var diff = parsed.total_cents - parsed.items_sum_cents;
+            var diff = parsed.total_cents - parsed.items_sum_cents - extrasSum;
             check += diff === 0 ? '<span class="ok">Summe passt.</span>'
-              : '<span class="warn">Summe auf dem Bon ' + euro(parsed.total_cents) + ', Artikel ergeben ' + euro(parsed.items_sum_cents) +
-                ' (Differenz ' + euro(diff) + ', z. B. Pfand oder ein Lesefehler).</span>';
+              : '<span class="warn">Summe auf dem Bon ' + euro(parsed.total_cents) + ', Zeilen ergeben ' + euro(parsed.items_sum_cents + extrasSum) +
+                ' (Differenz ' + euro(diff) + ', z. B. ein Lesefehler). Als Ausgabe zählt die Summe auf dem Bon.</span>';
           }
           if (parsed.loyalty && parsed.loyalty.detected) check += ' <span class="ok">Bonus/Punkte erkannt: ' + esc(parsed.loyalty.lines.slice(0, 3).join(' · ')) + '</span>';
           else check += ' <span class="muted">Keine Bonus- oder Punktezeile gefunden.</span>';
@@ -285,7 +297,18 @@
           } : { detected: false },
           offers: parsed.items.map(function (it) {
             return { title: it.title, price_cents: it.price_cents, unit_info: it.unit_info };
-          })
+          }),
+          // Ab Version 2 (Ausgabenbuch): der ganze Bon. Ältere Apps lesen nur
+          // die Felder oben und ignorieren diesen Teil.
+          receipt: {
+            v: 2,
+            total_cents: parsed.total_cents,
+            lines: parsed.items.map(function (it) {
+              return { title: it.title, line_cents: it.line_cents, quantity: it.quantity || 1, kind: 'artikel' };
+            }).concat(parsed.extras.map(function (e) {
+              return { title: e.title, line_cents: e.line_cents, quantity: 1, kind: e.kind };
+            }))
+          }
         };
         // Daten gehen nur im Adressteil nach # an die App, nicht an einen Server
         location.href = new URL('./', location.href).href + '#import=' + toBase64Url(JSON.stringify(payload));

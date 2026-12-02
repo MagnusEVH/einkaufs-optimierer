@@ -2,7 +2,7 @@
 //
 // Rechtliches & Lizenzen: Namensnennungen der Datenquellen. Auf der Karte
 // steht nur ein kleines ⓘ (beim Öffnen kurz aufgeklappt); hier alles
-// vollständig. Impressum und Datenschutzerklärung folgen mit Phase 5.
+// vollständig. Dazu der Datenschutzhinweis zum Ausgabenbuch.
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -52,6 +52,21 @@ class LegalScreen extends StatelessWidget {
           const SizedBox(height: AppSpace.s),
           const Text(
             'Meldungen „Gibt\'s hier“ stammen von Nutzerinnen und Nutzern der App und sind ohne Gewähr.',
+            style: AppText.small,
+          ),
+          const SizedBox(height: AppSpace.xl),
+          const Text('Datenschutz: Ausgaben', key: Key('privacy-expenses'), style: AppText.bodyStrong),
+          const SizedBox(height: AppSpace.s),
+          const Text(
+            'Wenn du einen Kassenbon als Ausgabe speicherst, legt die App Datum, Markt, Endpreis und die '
+            'Bon-Positionen (Text, Menge, Betrag, Warengruppe) an. Mit Konto werden sie auf unserem Server '
+            '(Supabase) gespeichert, damit du sie auf allen Geräten siehst; ohne Konto bleiben sie auf diesem Gerät.\n\n'
+            'Das Foto des Bons und der erkannte Bon-Text verlassen das Gerät nie. Die Texterkennung läuft im Browser.\n\n'
+            '„Meine Ausgaben“ siehst nur du. Ausgaben in einer Gruppe sehen alle Mitglieder der Gruppe.\n\n'
+            'Löschen: Einzelne Belege löschst du unter Profil → Ausgaben. Löschst du dein Konto, wird dein '
+            'persönliches Ausgabenbuch gelöscht. Einkäufe in Gruppen bleiben dort für die Abrechnung, mit deinem '
+            'Namen als ehemaliges Mitglied.\n\n'
+            'In der Nutzungsmessung landen keine Beträge und keine Produktnamen, nur Zähler.',
             style: AppText.small,
           ),
         ],

@@ -49,7 +49,8 @@ void main() async {
   ]);
 
   // Angebote vom Übernehmen-Knopf (#import=…), nach dem Katalog für die Zuordnung
-  OfferImportService.pending = OfferImportService.fromUri(Uri.base);
+  // Auch ein gepufferter Bon vom letzten Mal (Abbruch, Neuladen)
+  OfferImportService.pending = await OfferImportService.fromUriOrBuffer(Uri.base);
 
   // "Aktiv heute" fürs Cockpit (nur Datum), wenn angemeldet
   SupabaseService.touchLastSeen();
@@ -72,6 +73,14 @@ void main() async {
   runApp(ProviderScope(
     child: EinkaufsOptimiererApp(showOnboarding: !hasCompletedOnboarding),
   ));
+
+  // Bon/Angebote stehen jetzt im Puffer: sofort aus der Adresse nehmen, auch
+  // wenn zuerst der Startbildschirm kommt. Sonst liest ein Neuladen ihn erneut.
+  if (Uri.base.fragment.startsWith('import=')) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SystemNavigator.routeInformationUpdated(uri: Uri(path: '/'), replace: true);
+    });
+  }
 }
 
 class EinkaufsOptimiererApp extends StatefulWidget {
