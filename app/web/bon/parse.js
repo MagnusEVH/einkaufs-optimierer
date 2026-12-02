@@ -32,6 +32,15 @@
   var SKIP_RE = /(pfand|leergut|mwst|ust\b|steuer|netto\s+brutto|brutto|rückgeld|rueckgeld|gegeben|kartenzahlung|ec-?karte|girocard|visa|mastercard|payback|bonus|coupon|punkte|kundenkarte|lidl plus|^bar\b|geg(\.|eben)?\s*bar\b|^eur\b|^kasse|^bon\b|^beleg|^datum|^uhrzeit|^filiale|^tel|^ust-?id|^st\.?-?nr)/i;
   // Pfand und Leergut: kein Artikel, zählt aber zum Endpreis (Ausgabenbuch)
   var PFAND_RE = /pfand/i;
+  // Rabattzeile, auch wenn die Texterkennung das Minus verschluckt hat
+  // ("Preisvorteil 0,50"). Nur wenn außer dem Rabattwort kaum Text da ist,
+  // damit "Aktion Kaffee 500g 4,99" ein Artikel bleibt.
+  var DISCOUNT_WORD_RE = /[a-zäöüß]*(rabatt|preisvorteil|nachlass|aktion|ersparnis|vorteil)[a-zäöüß]*/gi;
+  function isDiscountTitle(title) {
+    DISCOUNT_WORD_RE.lastIndex = 0;
+    if (!DISCOUNT_WORD_RE.test(title)) return false;
+    return letters(title.replace(DISCOUNT_WORD_RE, '')) < 3;
+  }
   var LEERGUT_RE = /leergut|pfandr(ü|u|ue)ckgabe|pfandbon/i;
 
   // OCR verwechselt in Preisen gern Buchstaben mit Ziffern: "l,99", "O,99"
@@ -208,6 +217,7 @@
         extras.push({ title: title, line_cents: lineCents, kind: 'pfand' });
         continue;
       }
+      if (lineCents > 0 && isDiscountTitle(title)) lineCents = -lineCents;
       if (lineCents < 0) {
         // Rabattzeile verrechnet sich mit dem Artikel davor
         if (prev) {
@@ -222,7 +232,8 @@
       }
       if (SKIP_RE.test(title) || letters(title) < 3) {
         // Betrag ohne lesbaren Artikel: fürs Ausgabenbuch sichtbar halten
-        if (lineCents > 0) extras.push({ title: title || '?', line_cents: lineCents, kind: 'unbekannt' });
+        // Nur unlesbare Zeilen mit Betrag, nicht Kopf-/Zahlungszeilen (Tel., Kasse …)
+        if (lineCents > 0 && !SKIP_RE.test(title)) extras.push({ title: title || '?', line_cents: lineCents, kind: 'unbekannt' });
         continue;
       }
 

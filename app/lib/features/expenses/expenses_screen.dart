@@ -34,6 +34,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     ExpenseSettings.autoSave().then((v) {
       if (mounted) setState(() => _autoSave = v);
     });
+    // Beim Öffnen abgleichen (Warteschlange senden, Stand anderer Geräte holen)
+    Future.microtask(() => ref.read(expensesProvider.notifier).sync());
   }
 
   String _diffText(int now, int before, Month prev) {

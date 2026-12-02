@@ -31,7 +31,9 @@ class PurchaseBuilder {
   // Fester Namensraum: derselbe Bon ergibt dieselbe ID (zweimal übernehmen verdoppelt nichts)
   static const _namespace = '6f1d3c3e-6c1e-4b8e-9a51-0b1f6b2a7c11';
 
-  static Purchase fromReceipt(ImportBatch batch, {DateTime? now}) {
+  /// [owner] = angemeldetes Konto (sonst null): geht in die ID ein, damit zwei
+  /// Konten mit demselben Bon nicht auf dieselbe Zeile treffen.
+  static Purchase fromReceipt(ImportBatch batch, {String? owner, DateTime? now}) {
     final byTitle = {for (final c in batch.candidates) c.title: c};
     final lines = <PurchaseLine>[];
 
@@ -72,7 +74,7 @@ class PurchaseBuilder {
     }
 
     final day = DateTime(batch.validFrom.year, batch.validFrom.month, batch.validFrom.day);
-    final key = '${batch.chain.name}|${day.toIso8601String()}|$total|${lines.map((l) => '${l.title}:${l.lineCents}').join(',')}';
+    final key = '${owner ?? 'lokal'}|${batch.chain.name}|${day.toIso8601String()}|$total|${lines.map((l) => '${l.title}:${l.lineCents}').join(',')}';
     return Purchase(
       id: _uuid.v5(_namespace, key),
       boughtOn: day,
@@ -118,10 +120,18 @@ class SupabaseExpenseRemote implements ExpenseRemote {
     try {
       return await run();
     } on PostgrestException catch (e) {
-      // Antwort vom Server = Ablehnung; Netzfehler fliegen weiter (später erneut)
-      throw ExpenseRejected(e.message);
+      // Nur inhaltliche Ablehnungen (Prüfung in save_purchase, Rechte) bleiben
+      // als „nicht gespeichert“ stehen. Abgelaufene Anmeldung, Serverfehler und
+      // die Drossel gelten als vorübergehend: später automatisch erneut.
+      if (isRejection(e.code)) throw ExpenseRejected(e.message);
+      rethrow;
     }
   }
+
+  /// Postgres-Fehlercodes, bei denen erneutes Senden nichts ändert.
+  @visibleForTesting
+  static bool isRejection(String? code) =>
+      code != null && (code.startsWith('22') || code.startsWith('23') || code == '42501');
 
   @override
   Future<Map<String, dynamic>> save(Map<String, dynamic> purchase) => _guard(() async {
@@ -215,6 +225,9 @@ class ExpensesController extends Notifier<ExpensesState> {
 
   Future<void> _persist() => PreferencesStorage.saveJson(_keyFor(_uid), state.all.map((p) => p.toJson()).toList());
 
+  /// Läuft der Abgleich noch für dasselbe Konto? (Abmelden/Wechsel mittendrin)
+  bool _same(String runUid) => _remote.userId == runUid && _uid == runUid;
+
   Future<void> _load() async {
     _uid = _remote.userId;
     var list = await _read(_keyFor(_uid));
@@ -246,10 +259,12 @@ class ExpensesController extends Notifier<ExpensesState> {
     await ready();
     final p = state.all.where((x) => x.id == id).firstOrNull;
     if (p == null) return;
-    // Nie auf dem Server gewesen: einfach weg. Sonst Löschen mit senden.
-    final neverUploaded = p.sync != SyncState.synced && p.updatedBy == null;
+    // Ohne Konto: einfach weg. Mit Konto immer auch auf dem Server löschen,
+    // denn ein Senden kann gerade unterwegs sein (Löschen ist dort ein No-op,
+    // falls er nie ankam).
+    final localOnly = _remote.userId == null;
     state = ExpensesState(
-      all: neverUploaded
+      all: localOnly
           ? state.all.where((x) => x.id != id).toList()
           : state.all.map((x) => x.id == id ? x.copyWith(deleted: true, sync: SyncState.pending, clearSyncError: true) : x).toList(),
       loaded: true,
@@ -274,7 +289,8 @@ class ExpensesController extends Notifier<ExpensesState> {
 
   /// Warteschlange senden, dann Serverstand holen. Ohne Konto: nichts.
   Future<void> sync() async {
-    if (_remote.userId == null || _remote.userId != _uid) return;
+    final runUid = _remote.userId;
+    if (runUid == null || runUid != _uid) return;
     if (_syncing) {
       _syncAgain = true;
       return;
@@ -283,27 +299,44 @@ class ExpensesController extends Notifier<ExpensesState> {
     try {
       do {
         _syncAgain = false;
-        if (!await _flush()) return; // offline: später erneut
-        await _pull();
+        if (!await _flush(runUid)) return; // offline oder Konto gewechselt
+        if (!await _pull(runUid)) return;
       } while (_syncAgain);
     } finally {
       _syncing = false;
-      await _persist();
+      // Nur in den Speicher des Kontos schreiben, für das der Lauf galt
+      if (_uid == runUid) await _persist();
     }
   }
 
-  Future<bool> _flush() async {
+  /// Ersetzt den lokalen Eintrag nur, wenn er seit dem Senden unverändert ist
+  /// (sonst gewinnt die neuere lokale Änderung, z. B. Löschen).
+  bool _replaceIfUnchanged(Purchase sent, Purchase next) {
+    final now = state.all.where((x) => x.id == sent.id).firstOrNull;
+    if (now == null || now.updatedAt != sent.updatedAt || now.deleted != sent.deleted) {
+      _syncAgain = true;
+      return false;
+    }
+    _replace(next);
+    return true;
+  }
+
+  Future<bool> _flush(String runUid) async {
     for (final p in state.all.where((x) => x.sync == SyncState.pending).toList()) {
+      if (!_same(runUid)) return false;
       try {
         if (p.deleted) {
           await _remote.delete(p.id);
+          if (!_same(runUid)) return false;
           state = ExpensesState(all: state.all.where((x) => x.id != p.id).toList(), loaded: true);
         } else {
           final row = await _remote.save(p.toServer());
-          _replace(Purchase.fromJson(row, sync: SyncState.synced));
+          if (!_same(runUid)) return false;
+          _replaceIfUnchanged(p, Purchase.fromJson(row, sync: SyncState.synced));
         }
       } on ExpenseRejected catch (e) {
-        _replace(p.copyWith(sync: SyncState.rejected, syncError: e.message));
+        if (!_same(runUid)) return false;
+        _replaceIfUnchanged(p, p.copyWith(sync: SyncState.rejected, syncError: e.message));
       } catch (e) {
         debugPrint('[Expenses] Offline, später erneut: $e');
         return false;
@@ -312,14 +345,15 @@ class ExpensesController extends Notifier<ExpensesState> {
     return true;
   }
 
-  Future<void> _pull() async {
+  Future<bool> _pull(String runUid) async {
     List<Map<String, dynamic>> rows;
     try {
       rows = await _remote.fetchPersonal();
     } catch (e) {
       debugPrint('[Expenses] Laden fehlgeschlagen: $e');
-      return;
+      return false;
     }
+    if (!_same(runUid)) return false;
     final server = {for (final r in rows) r['id'].toString(): Purchase.fromJson(r, sync: SyncState.synced)};
     final next = <Purchase>[];
     for (final p in state.all) {
@@ -332,5 +366,6 @@ class ExpensesController extends Notifier<ExpensesState> {
     }
     next.addAll(server.values);
     state = ExpensesState(all: next, loaded: true);
+    return true;
   }
 }

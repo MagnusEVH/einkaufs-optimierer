@@ -252,7 +252,7 @@ class OfferImportService {
         receiptTotalCents: (receipt?['total_cents'] as num?)?.toInt(),
         receiptLines: (receipt?['lines'] as List?)
             ?.whereType<Map>()
-            .take(200)
+            .take(199) // Platz für die Differenzzeile (Server: max. 200)
             .map((m) => m.cast<String, dynamic>())
             .toList(),
       );

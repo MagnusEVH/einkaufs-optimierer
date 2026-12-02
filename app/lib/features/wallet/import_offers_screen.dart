@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/expense_service.dart';
 import '../../core/services/offer_import_service.dart';
+import '../../core/services/supabase_service.dart';
 import '../../core/services/wallet_service.dart';
 import '../../core/widgets/product_picker_sheet.dart';
 import '../../core/theme/app_theme.dart';
@@ -67,7 +68,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
         if (count > 0) '$count Bonpreise',
       ];
       if (_asExpense) {
-        final purchase = PurchaseBuilder.fromReceipt(batch);
+        final purchase = PurchaseBuilder.fromReceipt(batch, owner: SupabaseService.currentUser?.id);
         await ref.read(expensesProvider.notifier).save(purchase);
         parts.add('Ausgabe ${euro(purchase.totalCents)}');
         count = count > 0 ? count : 1;
@@ -91,7 +92,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
     final selected = batch.candidates.where((c) => c.selected).length;
     final matched = batch.candidates.where((c) => c.product != null).length;
     final pricesOnly = batch.isReceipt && !batch.learnsPrices;
-    final expense = batch.isReceipt ? PurchaseBuilder.fromReceipt(batch) : null;
+    final expense = batch.isReceipt ? PurchaseBuilder.fromReceipt(batch, owner: SupabaseService.currentUser?.id) : null;
     final canSave = (selected > 0 && !pricesOnly) || (batch.isReceipt && _asExpense);
 
     return PopScope(
@@ -130,7 +131,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                         '${batch.isReceipt ? 'Zugeordnete Bonpreise ersetzen 60 Tage lang den Beispielpreis dieser Kette. ' : 'Nur zugeordnete Angebote fließen in die Optimierung ein. '
                             'Frühere Übernahmen von ${batch.chain.displayName} für diesen Zeitraum werden ersetzt. '}'
                         'Deine Zuordnungen merkt sich die App für das nächste Mal. '
-                        'Die Daten bleiben auf diesem Gerät.',
+                        '${batch.isReceipt ? 'Die Bonpreise bleiben auf diesem Gerät.' : 'Die Daten bleiben auf diesem Gerät.'}',
                         style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
                       ),
                   ],

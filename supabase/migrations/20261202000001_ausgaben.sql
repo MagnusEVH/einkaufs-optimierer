@@ -163,6 +163,7 @@ declare
 begin
   if v_uid is null then raise exception 'not authenticated' using errcode = '42501'; end if;
   if jsonb_typeof(p) is distinct from 'object' then raise exception 'Ungültiger Einkauf' using errcode = '22023'; end if;
+  if pg_column_size(p) > 65536 then raise exception 'Einkauf zu groß' using errcode = '22023'; end if;
 
   v_id := (p ->> 'id')::uuid;
   if v_id is null then raise exception 'Einkauf ohne ID' using errcode = '22023'; end if;
@@ -207,6 +208,10 @@ begin
 
   for v_item in select * from jsonb_array_elements(p -> 'items') loop
     if jsonb_typeof(v_item) is distinct from 'object'
+       or exists (select 1 from jsonb_object_keys(v_item) k
+                  where k not in ('title', 'line_cents', 'quantity', 'kind', 'product_id', 'category', 'for'))
+       or (v_item ? 'quantity' and (jsonb_typeof(v_item -> 'quantity') is distinct from 'number'
+           or (v_item ->> 'quantity')::numeric not between 0 and 10000))
        or char_length(coalesce(v_item ->> 'title', '')) not between 1 and 120
        or jsonb_typeof(v_item -> 'line_cents') is distinct from 'number'
        or coalesce(v_item ->> 'kind', '') not in ('artikel', 'pfand', 'leergut', 'rabatt', 'differenz', 'unbekannt')
@@ -285,8 +290,12 @@ begin
     note = excluded.note,
     updated_by = v_uid,
     updated_at = now()
+  -- Gleichzeitiges Anlegen mit derselben ID: nur im selben Buch überschreiben
+  where t.household_id is not distinct from excluded.household_id
+    and t.owner_user is not distinct from excluded.owner_user
   returning * into v_row;
 
+  if v_row.id is null then raise exception 'Kein Zugriff auf diesen Einkauf' using errcode = '42501'; end if;
   return to_jsonb(v_row);
 end
 $$;
@@ -301,7 +310,10 @@ declare
 begin
   select * into v from public.participants where id = p_participant and household_id = p_household;
   if not found then raise exception 'Teilnehmer gehört nicht zur Gruppe' using errcode = '22023'; end if;
-  if v.left_at is not null and not (p_participant = any (p_known)) then
+  -- Ehemalig: ausgetreten oder Konto gelöscht (dann ist user_id leer; left_at
+  -- wird beim Löschen nicht sicher gesetzt, weil die Kaskaden in beliebiger
+  -- Reihenfolge laufen)
+  if (v.left_at is not null or v.user_id is null) and not (p_participant = any (p_known)) then
     raise exception 'Teilnehmer ist nicht mehr in der Gruppe' using errcode = '22023';
   end if;
 end
@@ -315,8 +327,10 @@ declare
   v_uid uuid := (select auth.uid());
 begin
   if v_uid is null then raise exception 'not authenticated' using errcode = '42501'; end if;
-  update public.purchases set deleted_at = now(), updated_at = now(), updated_by = v_uid
-    where id = p_id and deleted_at is null
+  -- Endgültig löschen: Beträge und Positionen bleiben nicht liegen. Andere
+  -- Geräte merken es beim nächsten Abgleich (Zeile fehlt auf dem Server).
+  delete from public.purchases
+    where id = p_id
       and (owner_user = v_uid or household_id in (select private.user_household_ids()));
 end
 $$;

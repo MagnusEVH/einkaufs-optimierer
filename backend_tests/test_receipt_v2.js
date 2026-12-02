@@ -41,6 +41,19 @@ SUMME                3,19
 assert.deepStrictEqual(r2.extras.map((e) => e.kind).sort(), ['rabatt', 'unbekannt']);
 assert.strictEqual(sum(r2), 319);
 
+// Rabatt mit verschlucktem Minus wird verrechnet, kein Artikel (Prüfer-Fund 02.12.)
+const r4 = parseReceipt(`
+REWE
+BUTTER              2,29
+PREISVORTEIL        0,50
+KAESE               3,49
+AKTIONSRABATT       0,30
+TEL 0611 12,34
+SUMME               4,98
+`);
+assert.deepStrictEqual(r4.items.map((i) => [i.title, i.line_cents]), [['BUTTER', 179], ['KAESE', 319]]);
+assert.deepStrictEqual(r4.extras, [], 'Telefonzeile ist keine unbekannte Ausgabe');
+
 // Gegenprobe: ein Bon ohne Sonderzeilen hat leere extras
 const r3 = parseReceipt('ALDI SÜD\nBUTTER 2,29\nSUMME 2,29');
 assert.deepStrictEqual(r3.extras, []);

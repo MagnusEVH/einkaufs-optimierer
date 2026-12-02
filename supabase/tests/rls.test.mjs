@@ -777,17 +777,21 @@ await test('Ausgaben: Schreiben nur über save_purchase, mit Prüfungen', async 
   await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid() })], /permission denied/, 'anon');
 });
 
-await test('Ausgaben: Löschen nur für Berechtigte, gelöschte lassen sich nicht mehr ändern', async () => {
+await test('Ausgaben: Löschen nur für Berechtigte', async () => {
   await as(carl);
   await db.query(`select public.delete_purchase($1)`, [wgBuy]);
+  await db.query(`select public.delete_purchase($1)`, [benPrivate]);
   await asSuper();
-  assert.equal((await one(`select deleted_at from public.purchases where id = $1`, [wgBuy])).deleted_at, null, 'Fremder löscht nichts');
+  assert.equal((await q(`select * from public.purchases where id in ($1, $2)`, [wgBuy, benPrivate])).length, 2, 'Fremder löscht nichts');
   const tmp = await uuid();
   await save(ben, { id: tmp, bought_on: '2026-12-02', chain: 'aldi_sued', total_cents: 99, source: 'manuell', items: [item('BROETCHEN', 99)] });
+  await as(anna);
+  await db.query(`select public.delete_purchase($1)`, [tmp]);
+  await asSuper();
+  assert.equal((await q(`select * from public.purchases where id = $1`, [tmp])).length, 1, 'Gruppe löscht kein persönliches Buch');
   await as(ben);
   await db.query(`select public.delete_purchase($1)`, [tmp]);
-  assert.ok((await one(`select deleted_at from public.purchases where id = $1`, [tmp])).deleted_at, 'gelöscht markiert');
-  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ id: tmp, bought_on: '2026-12-02', chain: 'aldi_sued', total_cents: 99, source: 'manuell', items: [item('X', 99)] })], /gelöscht/, 'gelöschten ändern');
+  assert.equal((await q(`select * from public.purchases where id = $1`, [tmp])).length, 0, 'Besitzer löscht');
 });
 
 await test('Ausgaben: Ehemalige bleiben in alten Einkäufen, neue Einträge nur mit Aktiven', async () => {
@@ -816,6 +820,43 @@ await test('Ausgaben: Konto löschen – persönliches Buch weg, Gruppen-Einkauf
   const p = await one(`select user_id, display_name from public.participants where id = $1`, [pBen]);
   assert.equal(p.user_id, null, 'Konto-Bezug weg');
   assert.equal(p.display_name, 'Ben', 'Name bleibt (Entscheidung E8)');
+});
+
+await test('Ausgaben: aktives Mitglied löscht Konto – danach kein neuer Eintrag mit ihm, alte bleiben', async () => {
+  await db.query(`insert into private.signup_allowlist (email) values ('dora@example.org')`);
+  const code = await newCode(anna, wg);
+  const dora = await signUp('dora@example.org', { display_name: 'Dora', invite_code: code });
+  await as(anna);
+  const pDora = (await one(`select id from public.participants where user_id = $1`, [dora])).id;
+  const old = await save(anna, { id: await uuid(), household_id: wg, paid_by: pDora, bought_on: '2026-12-02', chain: 'rewe', total_cents: 100, source: 'bon', items: [item('A', 100)] });
+  await as(dora);
+  await db.query(`select public.delete_my_account()`);
+  await as(anna);
+  assert.equal((await one(`select display_name from public.participants where id = $1`, [pDora])).display_name, 'Dora', 'Name bleibt');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ id: await uuid(), household_id: wg, paid_by: pDora, bought_on: '2026-12-03', chain: 'rewe', total_cents: 100, source: 'bon', items: [item('A', 100)] })],
+    /nicht mehr in der Gruppe/, 'gelöschtes Konto als neuer Zahler');
+  const r = await save(anna, { ...old, note: 'bleibt bearbeitbar' });
+  assert.equal(r.paid_by, pDora, 'alter Einkauf mit Dora bleibt bearbeitbar');
+});
+
+await test('Ausgaben: Löschen ist endgültig, derselbe Bon lässt sich danach neu speichern', async () => {
+  const id = await uuid();
+  const p = { id, bought_on: '2026-12-02', chain: 'rewe', total_cents: 99, source: 'bon', items: [item('X', 99)] };
+  await save(anna, p);
+  await as(anna);
+  await db.query(`select public.delete_purchase($1)`, [id]);
+  await asSuper();
+  assert.equal((await q(`select * from public.purchases where id = $1`, [id])).length, 0, 'Zeile weg, keine Beträge bleiben liegen');
+  const again = await save(anna, p);
+  assert.equal(again.id, id);
+});
+
+await test('Ausgaben: Positionen nur mit bekannten Feldern und begrenzter Größe', async () => {
+  await as(anna);
+  const base = { bought_on: '2026-12-02', chain: 'rewe', total_cents: 100, source: 'bon' };
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), items: [{ ...item('A', 100), extra: 'x'.repeat(1000) }] })], /Ungültige Position/, 'Zusatzfeld');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), items: [{ ...item('A', 100), quantity: { a: 1 } }] })], /Ungültige Position/, 'Menge als Objekt');
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), note: 'x', blob: 'y'.repeat(70000), items: [item('A', 100)] })], /zu groß/, 'Größe');
 });
 
 console.log(`\n✅ rls.test: ${passed} Tests grün`);

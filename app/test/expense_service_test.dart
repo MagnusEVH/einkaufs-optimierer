@@ -16,6 +16,9 @@ class FakeRemote implements ExpenseRemote {
   final rows = <String, Map<String, dynamic>>{};
   final changesCtrl = StreamController<void>.broadcast();
   int saves = 0;
+  /// Wird während eines Sendens aufgerufen (Rennen nachstellen).
+  void Function()? onSave;
+  final savedBy = <String, String?>{};
 
   @override
   String? get userId => uid;
@@ -31,6 +34,13 @@ class FakeRemote implements ExpenseRemote {
     _net();
     if (rejectWith != null) throw ExpenseRejected(rejectWith!);
     saves++;
+    savedBy[p['id'] as String] = uid;
+    final hook = onSave;
+    onSave = null;
+    if (hook != null) {
+      hook();
+      await Future<void>.delayed(Duration.zero);
+    }
     final row = {...p, 'owner_user': uid, 'created_by': uid, 'updated_by': uid, 'updated_at': DateTime(2026, 12, 2).toIso8601String()};
     rows[p['id'] as String] = row;
     return row;
@@ -162,6 +172,41 @@ void main() {
     await local.save(_p('b1', 50));
     await local.delete('b1');
     expect(c.read(expensesProvider).all, isEmpty);
+  });
+
+  test('Kontowechsel mitten im Senden: Einkäufe von A landen nicht bei B', () async {
+    remote.uid = 'A';
+    remote.offline = true;
+    final ctrl = await start();
+    await ctrl.save(_p('a1', 100));
+    await ctrl.save(_p('a2', 200));
+    remote.offline = false;
+    // Beim ersten Senden wechselt das Konto
+    remote.onSave = () => remote.uid = 'B';
+    await ctrl.sync();
+    expect(remote.savedBy.values.toList(), ['A'], reason: 'nur der erste ging noch als A raus, danach nichts mit B');
+    expect(await PreferencesStorage.loadJson('purchases_v1_B'), isNull, reason: 'nichts in Bs Speicher');
+  });
+
+  test('Löschen während des Sendens: der Beleg kommt nicht zurück', () async {
+    remote.uid = 'u1';
+    final ctrl = await start();
+    remote.onSave = () => ctrl.delete('a1'); // Nutzer löscht, während Senden läuft
+    await ctrl.save(_p('a1', 100));
+    remote.onSave = null;
+    await ctrl.sync();
+    expect(c.read(expensesProvider).visible, isEmpty);
+    expect(remote.rows, isEmpty, reason: 'auch auf dem Server gelöscht');
+  });
+
+  test('Nur inhaltliche Fehler gelten als Ablehnung, der Rest wird später erneut versucht', () {
+    expect(SupabaseExpenseRemote.isRejection('22023'), isTrue);
+    expect(SupabaseExpenseRemote.isRejection('42501'), isTrue);
+    expect(SupabaseExpenseRemote.isRejection('23505'), isTrue);
+    expect(SupabaseExpenseRemote.isRejection('54000'), isFalse, reason: 'Drossel');
+    expect(SupabaseExpenseRemote.isRejection('PGRST301'), isFalse, reason: 'Anmeldung abgelaufen');
+    expect(SupabaseExpenseRemote.isRejection('500'), isFalse);
+    expect(SupabaseExpenseRemote.isRejection(null), isFalse);
   });
 
   test('Derselbe Einkauf zweimal gespeichert ergibt einen Eintrag', () async {

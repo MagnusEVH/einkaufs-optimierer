@@ -130,6 +130,9 @@ void main() {
       expect(a.id, b.id);
       expect(a.id, isNot(c.id));
       expect(RegExp(r'^[0-9a-f-]{36}$').hasMatch(a.id), isTrue, reason: 'UUID für den Server');
+      final batch = OfferImportService.fromUri(_uri(_bon(receipt: _v2())))!;
+      expect(PurchaseBuilder.fromReceipt(batch, owner: 'konto-a').id, isNot(PurchaseBuilder.fromReceipt(batch, owner: 'konto-b').id),
+          reason: 'zwei Konten, derselbe Bon: verschiedene Zeilen auf dem Server');
     });
 
     test('Serverform: nur erlaubte Felder, Positionen mit Art', () {
