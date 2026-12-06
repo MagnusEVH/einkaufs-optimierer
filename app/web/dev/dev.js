@@ -6,7 +6,7 @@
 (function () {
   // ── Namen für Menschen ─────────────────────────────────────────────────
   const SCREENS = {
-    start: 'Start', liste: 'Liste', karte: 'Karte', apps: 'Meine Apps', angebote: 'Angebote', profil: 'Profil',
+    start: 'Start', liste: 'Liste', karte: 'Karte', apps: 'Meine Apps', angebote: 'Angebote', ausgaben: 'Ausgaben', profil: 'Profil',
     plan: 'Plan', einkauf: 'Einkauf', einkauf_abschluss: 'Abschluss', haushalt: 'Haushalt',
     konto_anmelden: 'Anmelden', konto_registrieren: 'Registrieren', konto_code: 'Code eingeben',
     konto_vergessen: 'Passwort vergessen', konto_neues_passwort: 'Neues Passwort',

@@ -20,8 +20,8 @@ import 'core/services/telemetry.dart';
 import 'features/account/account_screen.dart';
 import 'features/account/auth_flow.dart';
 import 'features/account/username_prompt.dart';
+import 'features/expenses/expenses_screen.dart';
 import 'features/my_apps/balance_scan_flow.dart';
-import 'features/my_apps/my_apps_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/shopping_list/shopping_list_screen.dart';
@@ -235,7 +235,7 @@ class MainNavigationShell extends StatefulWidget {
 class _MainNavigationShellState extends State<MainNavigationShell> {
   int get _currentIndex => AppTab.current.value;
 
-  static const _tabScreens = ['liste', 'karte', 'apps', 'angebote', 'profil'];
+  static const _tabScreens = ['liste', 'karte', 'angebote', 'ausgaben', 'profil'];
 
   void _onTabChanged() {
     final i = _currentIndex;
@@ -287,7 +287,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           MaterialPageRoute(builder: (_) => ImportOffersScreen(batch: batch)),
         );
         if (imported != null && imported > 0 && mounted) {
-          AppTab.current.value = batch.isReceipt ? AppTab.apps : AppTab.offers;
+          AppTab.current.value = batch.isReceipt ? AppTab.expenses : AppTab.offers;
         }
       });
     }
@@ -296,8 +296,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   final List<Widget> _screens = const [
     ShoppingListScreen(),
     StoresScreen(),
-    MyAppsScreen(),
     WalletScreen(),
+    ExpensesScreen(),
     ProfileScreen(),
   ];
 
@@ -337,14 +337,14 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
             label: 'Karte',
           ),
           NavigationDestination(
-            icon: Icon(Icons.apps_outlined),
-            selectedIcon: Icon(Icons.apps, color: AppColors.primary),
-            label: 'Meine Apps',
-          ),
-          NavigationDestination(
             icon: Icon(Icons.local_offer_outlined),
             selectedIcon: Icon(Icons.local_offer, color: AppColors.primary),
             label: 'Angebote',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long, color: AppColors.primary),
+            label: 'Ausgaben',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outlined),

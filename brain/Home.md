@@ -39,8 +39,9 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Zettel-Foto: Knopf „Foto“ in „Liste einfügen“ liest gedruckte Zettel per Texterkennung im Browser (kostenlos, Bild bleibt auf dem Gerät). Handschrift weiter über iPhone Live Text.
 - Riverpod 3 (Übergangs-Import `legacy.dart` für StateNotifier).
 - Startbild: Wappen genau in der Mitte, mindestens 3 s sichtbar.
-- Ausgabenbuch: Bons als Ausgabe (Endpreis, Positionen), Profil → Ausgaben mit Monat, Markt, Warengruppe (PR #61, live).
-- Letzte Session: [[2026-12-02 Ausgabenbuch]]
+- Ausgabenbuch: Bons als Ausgabe (Endpreis, Positionen), Monat, Markt, Warengruppe (PR #61, live).
+- Tabs neu: Liste · Karte · Angebote · Ausgaben · Profil. Meine Apps als Karten-Leiste „Deine Karten“ oben im Angebote-Tab, Ausgaben als eigener Tab (PR #63).
+- Letzte Session: [[2026-12-06 Tabs umgebaut]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

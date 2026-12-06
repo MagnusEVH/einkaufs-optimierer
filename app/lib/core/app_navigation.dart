@@ -8,8 +8,8 @@ class AppTab {
   AppTab._();
   static const list = 0;
   static const map = 1;
-  static const apps = 2;
-  static const offers = 3;
+  static const offers = 2;
+  static const expenses = 3;
   static const profile = 4;
 
   static final ValueNotifier<int> current = ValueNotifier<int>(list);

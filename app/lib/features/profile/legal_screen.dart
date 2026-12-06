@@ -63,7 +63,7 @@ class LegalScreen extends StatelessWidget {
             '(Supabase) gespeichert, damit du sie auf allen Geräten siehst; ohne Konto bleiben sie auf diesem Gerät.\n\n'
             'Das Foto des Bons und der erkannte Bon-Text verlassen das Gerät nie. Die Texterkennung läuft im Browser.\n\n'
             '„Meine Ausgaben“ siehst nur du. Ausgaben in einer Gruppe sehen alle Mitglieder der Gruppe.\n\n'
-            'Löschen: Einzelne Belege löschst du unter Profil → Ausgaben. Löschst du dein Konto, wird dein '
+            'Löschen: Einzelne Belege löschst du im Tab Ausgaben. Löschst du dein Konto, wird dein '
             'persönliches Ausgabenbuch gelöscht. Einkäufe in Gruppen bleiben dort für die Abrechnung, mit deinem '
             'Namen als ehemaliges Mitglied.\n\n'
             'In der Nutzungsmessung landen keine Beträge und keine Produktnamen, nur Zähler.',

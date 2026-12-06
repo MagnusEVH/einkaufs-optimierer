@@ -94,12 +94,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   ),
                 ]),
                 const SizedBox(height: AppSpace.s),
-                _Tile(children: [
-                  Text(euro(total), key: const Key('month-total'), style: AppText.figure),
-                  const SizedBox(height: AppSpace.xs),
-                  Text('${inMonth.length} ${inMonth.length == 1 ? 'Einkauf' : 'Einkäufe'} · ${_diffText(total, before, _month.previous)}',
-                      key: const Key('month-compare'), style: AppText.small),
-                ]),
+                _Hero(
+                  total: total,
+                  diff: before == 0 ? null : total - before,
+                  compare: Text(
+                    '${inMonth.length} ${inMonth.length == 1 ? 'Einkauf' : 'Einkäufe'} · ${_diffText(total, before, _month.previous)}',
+                    key: const Key('month-compare'),
+                    style: AppText.small.copyWith(color: AppColors.primaryDark),
+                  ),
+                ),
                 if (state.unsaved > 0) ...[
                   const SizedBox(height: AppSpace.m),
                   _Notice(text: '${state.unsaved} ${state.unsaved == 1 ? 'Einkauf ist' : 'Einkäufe sind'} nicht gespeichert. Unten antippen und erneut senden.'),
@@ -128,6 +131,57 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 ],
               ],
             ),
+    );
+  }
+}
+
+/// Monatssumme groß auf ruhiger grüner Fläche, Trend zum Vormonat als Chip.
+class _Hero extends StatelessWidget {
+  final int total;
+  final int? diff;
+  final Widget compare;
+  const _Hero({required this.total, required this.diff, required this.compare});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = diff;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.xxl),
+      decoration: BoxDecoration(
+        color: AppColors.primaryFaint,
+        borderRadius: AppRadius.large,
+        border: Border.all(color: AppColors.primarySoft),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('Ausgegeben', style: AppText.small.copyWith(color: AppColors.primaryDark)),
+          const Spacer(),
+          if (d != null && d != 0)
+            Container(
+              key: const Key('month-trend'),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s, vertical: 2),
+              decoration: BoxDecoration(
+                color: d > 0 ? AppColors.warningSoft : AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(d > 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                    size: 14, color: d > 0 ? AppColors.warning : AppColors.primary),
+                const SizedBox(width: 4),
+                Text('${d > 0 ? '+' : '−'}${euro(d.abs())}',
+                    style: AppText.tiny.copyWith(
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: AppText.tab,
+                      color: d > 0 ? AppColors.warning : AppColors.primaryDark,
+                    )),
+              ]),
+            ),
+        ]),
+        const SizedBox(height: AppSpace.xs),
+        Text(euro(total), key: const Key('month-total'), style: AppText.figure.copyWith(fontSize: 34, color: AppColors.ink)),
+        const SizedBox(height: AppSpace.xs),
+        compare,
+      ]),
     );
   }
 }
