@@ -19,7 +19,8 @@ tags: [session]
 - Im Browser nachgeprüft: #import= verschwindet schon während des Startbildschirms, Bon kommt nach Neuladen aus dem Puffer, nach Speichern nicht mehr
 
 ## Offen
-- Migration nach dem Merge im SQL-Editor einspielen
+- [x] Migration live (02.12. abends, SQL-Editor, Rechte nachgeprüft: RLS an, 5/5 Teilnehmer übernommen, Tabellen nur lesen, Funktionen nur für Konten, Realtime)
+- Praxistest mit echtem Bon und Konto
 - Schritt B (Teilen), C (Komfort); Realtime-Abo kommt mit B
 
 ## Gelernt

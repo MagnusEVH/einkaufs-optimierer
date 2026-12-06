@@ -11,7 +11,7 @@ tags: [baustelle]
 Ziel: Kassenbons als Ausgaben speichern und je Monat ansehen; in Gruppen Kosten aufteilen (50/50 oder Gewichte, einzelne Positionen nur für eine Person), Salden und Ausgleich.
 
 ## Schritte
-1. [x] A Ausgabenbuch – [[2026-12-02 Ausgabenbuch]] (PR #61); eigener Tab Ausgaben – [[2026-12-06 Tabs umgebaut]]
+1. [x] A Ausgabenbuch – [[2026-12-02 Ausgabenbuch]] (PR #61, live seit 02.12., Migration eingespielt); eigener Tab Ausgaben – [[2026-12-06 Tabs umgebaut]] (PR #63)
 2. [ ] B Teilen: Schlüssel je Gruppe, Positionen zuordnen, Saldo, Ausgleich, „wer zahlt wem“, Export vor Austritt, Realtime
 3. [ ] C Komfort: Ausgabe ohne Bon, Einkauf ↔ Bon, „nur für mich“ in der Liste, Rückgaben, Budget
 
@@ -19,7 +19,9 @@ Ziel: Kassenbons als Ausgaben speichern und je Monat ansehen; in Gruppen Kosten 
 - Schlüssel gleich, einstellbar als Gewichte · alle Mitglieder dürfen ändern · Restcent nach fester Regel
 - Ehemalige bleiben mit Namen („Lisa (ehemaliges Mitglied)“) · persönliches Buch getrennt
 - Nur der Endpreis zählt (eingelöstes Guthaben senkt ihn für alle) · kein Bon-Foto, kein Rohtext
+- Jedes Mitglied darf Gruppenbelege löschen (endgültig)
 
 ## Nächste Schritte
-- Migration `20261202000001_ausgaben.sql` einspielen, dann Schritt B
-- Vor B klären (Prüfer-Hinweis 02.12.): Gruppenbelege löschen heute endgültig und jedes Mitglied darf es – das verschiebt alte Salden. Vorschlag: in Gruppen nur Ersteller oder Owner löschen lassen, oder weich löschen mit Verlauf
+- Praxistest auf dem iPhone mit Konto: echten Bon scannen → Profil → Ausgaben, Beleg ohne „nur auf diesem Gerät“
+- Schritt B: Schlüssel je Gruppe (Owner), Positionen zuordnen, Anteile berechnen (Largest Remainder, Gleichstand aus Einkaufs-ID), Saldo, Ausgleich (Tabelle `settlements`), „wer zahlt wem“, Export vor Austritt, Realtime-Abo
+- Entschieden (Magnus 02.12.): jedes Mitglied darf Gruppenbelege löschen, endgültig
