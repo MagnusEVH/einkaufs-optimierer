@@ -10,12 +10,11 @@ import '../../core/services/household_service.dart';
 import '../household/household_screen.dart' show showInviteCode;
 import '../../core/services/app_version.dart';
 import '../../core/services/telemetry.dart';
-import '../../core/app_navigation.dart';
 import '../../core/services/app_links.dart';
 import '../stores_map/my_stores_screen.dart';
 import '../../core/theme/app_theme.dart';
 import 'legal_screen.dart';
-import '../expenses/expenses_screen.dart';
+import '../my_apps/my_apps_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -196,7 +195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: Icons.qr_code_2_rounded,
                   label: 'Meine Apps',
                   color: AppColors.inkMuted,
-                  onTap: () => AppTab.current.value = AppTab.apps,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAppsScreen())),
                 ),
               ),
             ],
@@ -493,19 +492,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           const SizedBox(height: 16),
 
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),
-            child: ListTile(
-              key: const Key('expenses'),
-              leading: const Icon(Icons.receipt_long_rounded, color: AppColors.inkMuted),
-              title: const Text('Ausgaben'),
-              subtitle: const Text('Kassenbons je Monat, nach Markt und Warengruppe'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
-            ),
-          ),
-          const SizedBox(height: 8),
           Card(
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: AppRadius.medium),

@@ -153,7 +153,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                   title: const Text('Als Ausgabe speichern'),
                   subtitle: Text(
                     'Endpreis ${euro(expense.totalCents)} · ${expense.lines.length} Zeilen. '
-                    'Erscheint unter Profil → Ausgaben.',
+                    'Erscheint im Tab Ausgaben.',
                   ),
                 ),
               ),

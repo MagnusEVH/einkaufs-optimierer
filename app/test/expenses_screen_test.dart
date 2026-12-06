@@ -95,6 +95,7 @@ void main() {
     expect(find.text('Dezember 2026'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('month-total'))).data, '2,23 €');
     expect(tester.widget<Text>(find.byKey(const Key('month-compare'))).data, '1 Einkauf · +0,73 € gegenüber November');
+    expect(find.byKey(const Key('month-trend')), findsOneWidget);
     expect(find.text('Nach Markt'), findsOneWidget);
     expect(find.text('Molkerei & Eier'), findsOneWidget);
     expect(find.text(ExpenseStats.otherLabel), findsOneWidget);

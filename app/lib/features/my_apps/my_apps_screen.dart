@@ -35,7 +35,7 @@ class MyAppsScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.m),
             for (final p in LoyaltyService.programs) ...[
-              _ProgramCard(program: p),
+              ProgramCard(program: p),
               const SizedBox(height: AppSpace.m),
             ],
             const _ScreenshotHelp(),
@@ -47,21 +47,163 @@ class MyAppsScreen extends StatelessWidget {
 }
 
 String _date(DateTime d) => '${d.day}.${d.month}.${d.year}';
+String _shortDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.';
 
-class _ProgramCard extends StatelessWidget {
+Color _programColor(LoyaltyProgram p) => p.chains.isEmpty ? const Color(0xFF0046AA) : chainColorFor(p.chains.first);
+
+String _balanceText(LoyaltyBalance b) {
+  if (b.valueCents != null) return euro(b.valueCents!);
+  final pts = b.points ?? 0;
+  final grouped = pts.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+  return '$grouped Pkt.';
+}
+
+/// „Deine Karten“: waagerecht wischbare Leiste der Händler-Apps oben im
+/// Angebote-Tab. Antippen öffnet die volle Karte (App öffnen, Scannen).
+class LoyaltyStrip extends StatelessWidget {
+  const LoyaltyStrip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: LoyaltyService.revision,
+      builder: (context, _, __) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Expanded(child: Text('Deine Karten', style: AppText.section)),
+            TextButton(
+              key: const Key('loyalty-all'),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAppsScreen())),
+              child: const Text('Alle ›'),
+            ),
+          ]),
+          const SizedBox(height: AppSpace.xs),
+          SizedBox(
+            height: 128,
+            child: ListView.separated(
+              key: const Key('loyalty-strip'),
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: LoyaltyService.programs.length,
+              separatorBuilder: (_, __) => const SizedBox(width: AppSpace.s),
+              itemBuilder: (context, i) => _MiniCard(program: LoyaltyService.programs[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniCard extends StatelessWidget {
   final LoyaltyProgram program;
-  const _ProgramCard({required this.program});
+  const _MiniCard({required this.program});
 
-  Color get _color => program.chains.isEmpty ? const Color(0xFF0046AA) : chainColorFor(program.chains.first);
+  @override
+  Widget build(BuildContext context) {
+    final color = _programColor(program);
+    final balance = LoyaltyService.balance(program.id);
+    final checkout = LoyaltyService.lastCheckout(program.id);
+    final forgot = checkout != null && !checkout.scanned;
+
+    final Widget value;
+    final String sub;
+    if (program.balanceKind == null) {
+      value = Text(program.benefit, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.small.copyWith(color: AppColors.ink));
+      sub = 'App öffnen';
+    } else if (balance == null) {
+      value = Text('–', style: AppText.figure.copyWith(fontSize: 22, color: AppColors.inkSubtle));
+      sub = 'Noch nicht gescannt';
+    } else {
+      value = FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(_balanceText(balance), style: AppText.figure.copyWith(fontSize: 22)),
+      );
+      sub = 'Stand ${_shortDate(balance.at)}';
+    }
+
+    return SizedBox(
+      width: 150,
+      child: Material(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.large, side: const BorderSide(color: AppColors.line)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('loyalty-${program.id}'),
+          onTap: () => showProgramSheet(context, program),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(height: 4, color: color),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.m, AppSpace.s, AppSpace.m, AppSpace.m),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    CircleAvatar(
+                      radius: 11,
+                      backgroundColor: color,
+                      child: Text(program.name.substring(0, 1),
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
+                    ),
+                    const SizedBox(width: AppSpace.s),
+                    Expanded(child: Text(program.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong.copyWith(fontSize: 14))),
+                    if (forgot)
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(color: AppColors.warning, shape: BoxShape.circle),
+                      ),
+                  ]),
+                  const Spacer(),
+                  value,
+                  const SizedBox(height: 2),
+                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.tiny.copyWith(color: AppColors.inkSubtle)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Volle Programmkarte als Blatt von unten (aus der Karten-Leiste).
+Future<void> showProgramSheet(BuildContext context, LoyaltyProgram program) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.l, 0, AppSpace.l, AppSpace.l),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ValueListenableBuilder<int>(
+            valueListenable: LoyaltyService.revision,
+            builder: (_, __, ___) => ProgramCard(program: program),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+class ProgramCard extends StatelessWidget {
+  final LoyaltyProgram program;
+  const ProgramCard({super.key, required this.program});
+
+  Color get _color => _programColor(program);
 
   @override
   Widget build(BuildContext context) {
     final balance = LoyaltyService.balance(program.id);
     final checkout = LoyaltyService.lastCheckout(program.id);
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.l),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             CircleAvatar(
               radius: 20,

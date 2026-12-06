@@ -1,9 +1,10 @@
 // app/lib/features/wallet/wallet_screen.dart
 //
-// Refactored: Now a pure "Angebote" (Deals) feed.
-// Loyalty accounts / Kundenkarten have moved to MyAppsScreen.
+// Angebote & Vorteile: oben „Deine Karten“ (Händler-Apps aus my_apps als
+// Karten-Leiste), darunter Angebotsmelder, Wochenrunde, Coupons und Angebote.
 
 import 'package:flutter/material.dart';
+import '../my_apps/my_apps_screen.dart';
 import '../../core/models/loyalty_wallet.dart';
 import '../../core/models/store.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -171,7 +172,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Angebote & Coupons'),
+        title: const Text('Angebote & Vorteile'),
         actions: [
           IconButton(
             icon: const Icon(Icons.add_card_outlined),
@@ -183,6 +184,9 @@ class _WalletScreenState extends State<WalletScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Deine Karten: Händler-Apps für die Kasse, Guthaben auf einen Blick
+          const LoyaltyStrip(),
+          const SizedBox(height: AppSpace.xl),
           // Angebotsmelder: gemerkte Produkte und Angebote in der Nähe
           const OfferAlertSection(),
           const SizedBox(height: AppSpace.l),
@@ -245,7 +249,7 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Manuell hinzugefügt oder über „Meine Apps" importiert.',
+            'Manuell hinzugefügt oder über „Deine Karten" importiert.',
             style: TextStyle(fontSize: 12, color: AppColors.inkSubtle),
           ),
           const SizedBox(height: 10),
