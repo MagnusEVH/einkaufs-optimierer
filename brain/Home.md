@@ -46,13 +46,13 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Übernehmen-Knopf liest den 30-Tage-Tiefstpreis mit, Warnung bei Scheinangeboten (PR #68, live)
 - Preisverlauf für den Angebotsmelder (2 Jahre): Tabelle, Funktion und App live seit 12.12. (PR #69): [[Preisverlauf]]
 - Angebote-Tab: Scheinangebote ans Ende, Rabatt ehrlich gegen den 30-Tage-Tiefstpreis (Branch `claude/loop-scheinangebote`)
-- Letzte Session: [[2026-12-12 Scheinangebote abwerten]]
+- Letzte Session: [[2026-12-12 Marken aus Angeboten]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
-- [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 live mit PR #67, Plan Schritt 5 wartet auf Freigabe)
+- [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 live, Schritt 5 A in PR #71, C blockiert durch robots.txt)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
 - [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
 - [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)

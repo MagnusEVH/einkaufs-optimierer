@@ -59,7 +59,7 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 - [ ] Schritt 5: Marken/Sorten zusätzlich aus Angebotsdaten (`offer_hits`), sonst bleibt die Auswahl so klein wie der Katalog (250 Produkte)
 - [ ] Praxistest auf dem iPhone
 
-## Plan Schritt 5: mehr Marken und Sorten (Loop, 12.12., wartet auf Freigabe)
+## Plan Schritt 5: mehr Marken und Sorten (Loop, 12.12., freigegeben: A dann C)
 **Ziel:** „Anpassen“ zeigt nicht nur die 250 Katalogprodukte, sondern auch Marken und Sorten, die es wirklich gibt (z. B. Schokolade → Ritter Sport, Lindt …). Wer so eine Marke wählt, bekommt sie in die Liste; gerechnet wird mit dem günstigsten passenden Preis, den die App kennt.
 
 **Quellen, geprüft im Code**
@@ -87,3 +87,7 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 **Fragen an Magnus**
 1. Reihenfolge A → C ok?
 2. Open Food Facts als Markenliste (ODbL, Namensnennung in der App) ok?
+
+## Stand Schritt 5 (12.12.)
+- Teil A umgesetzt: [offer_products.dart](../../app/lib/core/services/offer_products.dart) macht aus gültigen übernommenen Angeboten ohne Katalog-Zuordnung Produkte `offer:<id>` der passenden Warengruppe (`ItemGroups.groupNameForText`). Sie erweitern Marken/Sorten in „Anpassen“, tragen „Im Angebot bei …“, werden nie als `product_id` gespeichert. Läuft das Angebot ab, bleibt die Wahl im Namen, gerechnet wird mit dem günstigsten der Warengruppe
+- Teil C blockiert: robots.txt von Open Food Facts sperrt `/api`, `/cgi`, `/facets` für alle Bots. Wege: (1) Magnus erlaubt die offizielle API trotzdem (gedacht für Apps, mit eigenem User-Agent), (2) offizieller Datenexport (mehrere GB), (3) Datensatz auf Hugging Face, nur Spalten Marke/Kategorie/Land lesen (braucht DuckDB, Installation)
