@@ -226,6 +226,25 @@ class ItemGroups {
     return null;
   }
 
+  /// Grundartikel für einen freien Titel (z. B. aus einem Prospekt): erst die
+  /// Regeln wie bei Katalogprodukten, sonst ein Grundartikel, dessen Name als
+  /// Wort im Titel steht. null, wenn nichts passt.
+  static String? groupNameForText(String title) {
+    final text = title.toLowerCase();
+    for (final r in _rules) {
+      if (r.include.hasMatch(text)) return byName(r.name)?.name;
+    }
+    final words = text.split(RegExp(r'[^a-zäöüß]+')).where((w) => w.isNotEmpty).toSet();
+    ItemGroup? best;
+    for (final g in all) {
+      final n = g.name.toLowerCase();
+      if (n.contains(' ') ? text.contains(n) : words.contains(n)) {
+        if (best == null || g.name.length > best.name.length) best = g;
+      }
+    }
+    return best?.name;
+  }
+
   static ItemGroup? byName(String name) {
     final n = name.trim().toLowerCase();
     for (final g in all) {

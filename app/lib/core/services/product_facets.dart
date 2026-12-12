@@ -11,6 +11,7 @@
 
 import '../models/product.dart';
 import 'item_groups.dart';
+import 'offer_products.dart';
 
 enum Facet { brand, kind, size }
 
@@ -74,8 +75,11 @@ class Refinement {
     return '$n $unit';
   }
 
+  /// Katalog plus gültige übernommene Angebote der Gruppe (mehr Marken).
+  List<Product> get pool => [...group.products, ...OfferProducts.forGroup(group)];
+
   /// Produkte, die zur bisherigen Wahl passen.
-  List<Product> get products => group.products
+  List<Product> get products => pool
       .where((p) => picks.entries.every((e) => e.value == anyValue || valueOf(group, p, e.key) == e.value))
       .toList();
 
@@ -115,6 +119,14 @@ class Refinement {
 
   static int? _cheapest(Product p) =>
       p.prices.values.isEmpty ? null : p.prices.values.reduce((a, b) => a < b ? a : b);
+
+  /// Ketten, bei denen es einen Wert nur als übernommenes Angebot gibt
+  /// (nicht im Preiskatalog). Leer, wenn der Katalog den Wert kennt.
+  List<String> offerOnlyChains(Facet f, String value) {
+    final matching = products.where((p) => valueOf(group, p, f) == value).toList();
+    if (matching.isEmpty || matching.any((p) => !OfferProducts.isOffer(p))) return const [];
+    return {for (final p in matching) ...p.prices.keys}.toList();
+  }
 
   /// Nächste offene Stufe mit mehr als einem Wert, null = fertig.
   Facet? get next {

@@ -58,3 +58,36 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 - [x] Schritt 1–4 (PR #67)
 - [ ] Schritt 5: Marken/Sorten zusätzlich aus Angebotsdaten (`offer_hits`), sonst bleibt die Auswahl so klein wie der Katalog (250 Produkte)
 - [ ] Praxistest auf dem iPhone
+
+## Plan Schritt 5: mehr Marken und Sorten (Loop, 12.12., freigegeben: A dann C)
+**Ziel:** „Anpassen“ zeigt nicht nur die 250 Katalogprodukte, sondern auch Marken und Sorten, die es wirklich gibt (z. B. Schokolade → Ritter Sport, Lindt …). Wer so eine Marke wählt, bekommt sie in die Liste; gerechnet wird mit dem günstigsten passenden Preis, den die App kennt.
+
+**Quellen, geprüft im Code**
+| Quelle | Was sie liefert | Haken |
+| :-- | :-- | :-- |
+| A: übernommene Wochenangebote (Übernehmen-Knopf, lokal) | Titel wie „Ritter Sport Schokolade 100g“ mit Preis und Kette | nur was gerade im Prospekt ist, nur wer den Knopf nutzt |
+| B: Suche im Angebotsmelder (marktguru, Funktion `angebotsmelder`) | Marke + Produkt + Preis für einen Begriff, gruppiert | braucht Konto, 30 Suchen pro Stunde, inoffizielle Quelle |
+| C: Open Food Facts (offene Daten, ODbL) | Marken je Warengruppe in Deutschland, sehr breit | ohne Preise, Lizenz verlangt Namensnennung; einmal per Skript als Datei in `app/assets/` |
+
+**Empfehlung:** erst A (lokal, offline, keine neue Quelle), dann C als feste Liste für Marken ohne Angebot. B nur als Knopf „Mehr Marken suchen“ für Angemeldete, wenn A und C nicht reichen.
+
+**Betroffene Dateien (Teil A)**
+- [product_facets.dart](../../app/lib/core/services/product_facets.dart): Werte einer Stufe = Katalog + passende Angebote (Titel enthält den Gruppennamen oder ein Synonym). Angebote ohne Katalog-ID erscheinen als Wert mit Preis „im Angebot“
+- [catalog_service.dart](../../app/lib/core/services/catalog_service.dart): `matchRawText` löst „Schokolade · Ritter Sport“ auf das Angebot auf, sonst auf das günstigste der Gruppe mit Hinweis „Marke nicht im Preiskatalog“
+- [refine_picker.dart](../../app/lib/features/shopping_list/refine_picker.dart): Kennzeichnung „im Angebot bei REWE“ an solchen Werten
+- Tests: `product_facets_test.dart` (Angebot erweitert die Marken, Wahl bleibt nach Ablauf des Angebots in der Liste stehen)
+
+**Speichern:** weiter ohne Migration (Wahl steht im Namen).
+
+**Offen / Risiken**
+- Titel aus Prospekten sind uneinheitlich („RITTER SPORT Bunte Vielfalt 100g“): Marke erkennen über eine kleine Markenliste (aus C) oder das erste Wort; Fehlzuordnungen möglich
+- Läuft das Angebot ab, steht die Marke weiter in der Liste, der Preis fällt auf den Gruppenpreis zurück
+- C: Größe der Datei (nur Marken je Katalog-Gruppe, Ziel unter 100 KB) und Namensnennung unter Profil → Rechtliches
+
+**Fragen an Magnus**
+1. Reihenfolge A → C ok?
+2. Open Food Facts als Markenliste (ODbL, Namensnennung in der App) ok?
+
+## Stand Schritt 5 (12.12.)
+- Teil A umgesetzt: [offer_products.dart](../../app/lib/core/services/offer_products.dart) macht aus gültigen übernommenen Angeboten ohne Katalog-Zuordnung Produkte `offer:<id>` der passenden Warengruppe (`ItemGroups.groupNameForText`). Sie erweitern Marken/Sorten in „Anpassen“, tragen „Im Angebot bei …“, werden nie als `product_id` gespeichert. Läuft das Angebot ab, bleibt die Wahl im Namen, gerechnet wird mit dem günstigsten der Warengruppe
+- Teil C blockiert: robots.txt von Open Food Facts sperrt `/api`, `/cgi`, `/facets` für alle Bots. Wege: (1) Magnus erlaubt die offizielle API trotzdem (gedacht für Apps, mit eigenem User-Agent), (2) offizieller Datenexport (mehrere GB), (3) Datensatz auf Hugging Face, nur Spalten Marke/Kategorie/Land lesen (braucht DuckDB, Installation)
