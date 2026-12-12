@@ -1,6 +1,6 @@
 ---
 type: baustelle
-status: in Arbeit
+status: erledigt
 prioritaet: mittel
 modell: stark
 aktualisiert: 2026-12-12
@@ -49,4 +49,4 @@ Der Angebotsmelder soll nicht nur „jetzt im Angebot“ zeigen, sondern auch, o
 - Funktion `angebotsmelder`: `store()` schreibt jeden Treffer zusätzlich in den Verlauf (`ignoreDuplicates`), täglicher Lauf löscht Einträge älter als 730 Tage (Test `backend_tests/test_angebotsmelder_function.js`)
 - App: `PriceTrend` in `offer_watch_service.dart`, Anzeige im Angebotsmelder: „Tiefstpreis bisher: X € bei Kette (Datum)“ oder „So günstig wie seit N Wochen nicht“ (erst ab 4 Wochen Verlauf). Fehlt die Tabelle auf dem Server, bleibt alles wie vorher
 - Alter Ladecode für `live_scraped_offers_rlp.json` bleibt: Angebote-Tab und Tests nutzen ihn noch
-- Offen (Magnus): Migration live einspielen und Funktion neu bereitstellen, erst dann füllt sich der Verlauf
+- Live seit 12.12.: Migration eingespielt, Funktion neu bereitgestellt. Verlauf füllt sich ab dem nächsten täglichen Lauf

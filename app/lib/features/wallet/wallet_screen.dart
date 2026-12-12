@@ -42,7 +42,8 @@ class _WalletScreenState extends State<WalletScreen> {
     await WalletService.loadScrapedOffers();
     final offers = WalletService.weeklyOffers;
     final now = DateTime.now();
-    final valid = offers.where((o) => o.isValidAt(now)).toList();
+    // Scheinangebote (schon in den letzten 30 Tagen so günstig) ans Ende
+    final valid = WeeklyOffer.realDealsFirst(offers.where((o) => o.isValidAt(now)));
     if (mounted) {
       setState(() {
         _coupons = WalletService.coupons;
@@ -330,17 +331,7 @@ class _WalletScreenState extends State<WalletScreen> {
               ),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.l, vertical: AppSpace.s),
-                leading: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceAlt,
-                    borderRadius: AppRadius.small,
-                  ),
-                  child: Text(
-                    '−${off.discountPercent} %',
-                    style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w500, fontSize: 12, fontFeatures: AppText.tab),
-                  ),
-                ),
+                leading: OfferBadge(off),
                 title: Text(off.productName, style: AppText.bodyStrong),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,6 +408,37 @@ class _WalletScreenState extends State<WalletScreen> {
             );
           }),
         ],
+      ),
+    );
+  }
+}
+
+/// Rabatt-Plakette eines Wochenangebots: Rabatt ehrlich gegen den
+/// 30-Tage-Tiefstpreis gerechnet; ein Scheinangebot bekommt keine Prozente.
+class OfferBadge extends StatelessWidget {
+  final WeeklyOffer offer;
+  const OfferBadge(this.offer, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final fake = offer.notReallyCheaper;
+    return Container(
+      key: Key('offer_badge_${offer.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: fake ? AppColors.warningSoft : AppColors.surfaceAlt,
+        borderRadius: AppRadius.small,
+      ),
+      child: Text(
+        fake ? 'kein\nTiefpreis' : '−${offer.honestDiscountPercent} %',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: fake ? AppColors.warning : AppColors.ink,
+          fontWeight: FontWeight.w500,
+          fontSize: fake ? 10 : 12,
+          height: fake ? 1.1 : null,
+          fontFeatures: AppText.tab,
+        ),
       ),
     );
   }

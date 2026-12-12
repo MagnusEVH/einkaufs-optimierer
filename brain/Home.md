@@ -44,14 +44,15 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Testlauf Angebotsquellen (12.12.): REWE, ALDI SÜD, Netto, Rossmann blocken Server-Abrufe (403/Schutzseite), Lidl-API nur Onlineshop ohne Lebensmittel, dm per robots.txt gesperrt. reverse-api-engineer bringt keinen Vorteil: [[2026-12-12 Angebotsquellen Testlauf]]
 - Produktauswahl mit „Anpassen“: Antippen legt nur das Ding an („Skyr“), „Anpassen“ führt Stufe für Stufe über Marke → Sorte → Größe (PR #67, live)
 - Übernehmen-Knopf liest den 30-Tage-Tiefstpreis mit, Warnung bei Scheinangeboten (PR #68, live)
-- Letzte Session: [[2026-12-12 Tiefstpreis 30 Tage]]
+- Preisverlauf für den Angebotsmelder (2 Jahre): Tabelle, Funktion und App live seit 12.12. (PR #69): [[Preisverlauf]]
+- Angebote-Tab: Scheinangebote ans Ende, Rabatt ehrlich gegen den 30-Tage-Tiefstpreis (Branch `claude/loop-scheinangebote`)
+- Letzte Session: [[2026-12-12 Scheinangebote abwerten]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 live mit PR #67, Werte aus Angebotsdaten offen)
-- [[Preisverlauf]] – mittel, in Arbeit (umgesetzt in PR #69, Migration live offen)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
 - [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
 - [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)
