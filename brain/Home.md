@@ -42,8 +42,9 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Ausgabenbuch: Bons als Ausgabe (Endpreis, Positionen), Monat, Markt, Warengruppe (PR #61, live).
 - Tabs neu: Liste · Karte · Angebote · Ausgaben · Profil. Meine Apps als Karten-Leiste „Deine Karten“ oben im Angebote-Tab, Ausgaben als eigener Tab (PR #63).
 - Testlauf Angebotsquellen (12.12.): REWE, ALDI SÜD, Netto, Rossmann blocken Server-Abrufe (403/Schutzseite), Lidl-API nur Onlineshop ohne Lebensmittel, dm per robots.txt gesperrt. reverse-api-engineer bringt keinen Vorteil: [[2026-12-12 Angebotsquellen Testlauf]]
-- Produktauswahl mit „Anpassen“: Antippen legt nur das Ding an („Skyr“), „Anpassen“ führt Stufe für Stufe über Marke → Sorte → Größe (PR #67)
-- Letzte Session: [[2026-12-12 Angebotsquellen Testlauf]]
+- Produktauswahl mit „Anpassen“: Antippen legt nur das Ding an („Skyr“), „Anpassen“ führt Stufe für Stufe über Marke → Sorte → Größe (PR #67, live)
+- Übernehmen-Knopf liest den 30-Tage-Tiefstpreis mit, Warnung bei Scheinangeboten (PR #68, live)
+- Letzte Session: [[2026-12-12 Tiefstpreis 30 Tage]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

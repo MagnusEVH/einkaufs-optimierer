@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 
+import 'package:einkaufs_optimierer/core/models/loyalty_wallet.dart';
 import 'package:einkaufs_optimierer/core/models/store.dart';
 import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
 import 'package:einkaufs_optimierer/core/services/observed_price_service.dart';
@@ -126,6 +127,28 @@ void main() {
     ])))!;
     expect(batch.candidates.first.warning(SupermarketChain.rewe), isNotNull);
     expect(batch.candidates.last.warning(SupermarketChain.rewe), isNull);
+  });
+
+  test('30-Tage-Tiefstpreis: eigenes Feld, Warnung bei Scheinangebot, bleibt beim Speichern', () {
+    final batch = OfferImportService.fromUri(_uri(_payload(offers: [
+      // vor Kurzem schon 1,79 € → 1,99 € ist kein echter Tiefpreis
+      {'title': 'Kerrygold Irische Butter 250g', 'price_cents': 199, 'original_price_cents': 265, 'lowest_30_cents': 179},
+      // 1,77 € unter dem Tiefstpreis 1,79 € → echt
+      {'title': 'Kerrygold Irische Butter 250g', 'price_cents': 177, 'lowest_30_cents': 179},
+    ])))!;
+    final fake = batch.candidates.first;
+    final real = batch.candidates.last;
+    expect(fake.lowest30Cents, 179);
+    expect(fake.notReallyCheaper, isTrue);
+    expect(fake.warning(SupermarketChain.rewe), contains('kein echter Tiefpreis'));
+    expect(real.notReallyCheaper, isFalse);
+    expect(real.warning(SupermarketChain.rewe), isNull);
+
+    final offers = OfferImportService.toOffers(batch);
+    expect(offers.first.lowest30Cents, 179);
+    expect(offers.first.notReallyCheaper, isTrue);
+    final again = WeeklyOffer.fromJson(offers.first.toJson());
+    expect(again.lowest30Cents, 179);
   });
 
   test('gemerkte Zuordnung greift beim nächsten Import', () async {
