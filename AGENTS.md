@@ -115,6 +115,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 * `app/web/bestaetigt/` – Ziel des Bestätigungslinks aus der Registrierungs-Mail („Erfolgreich, Tab schließen“), bestätigt per `POST /auth/v1/verify`. Mail-Vorlage: `brain/Wissen/Mail-Versand einrichten.md`. Die App merkt die Bestätigung selbst (`AuthFlow.checkConfirmed`).
 * Benutzername = `profiles.display_name`, Pflicht beim Registrieren; alte Konten fragt `app/lib/features/account/username_prompt.dart`.
 * `app/web/dev/` – **Entwickler-Dashboard** (`/einkaufs-optimierer/dev/`, nur Admins): Kacheln, Tagesverlauf, Trichter, Sankey der Nutzerpfade, Ereignisse. Ohne Bibliotheken; `config.js` füllt die CI. Ereignisse sendet `app/lib/core/services/telemetry.dart` (`Telemetry.track/screen/first`).
+* Startanimation (einmal am Tag): `app/web/intro3d.js` ist gebaut, nicht von Hand ändern. Quelle `app/tool/intro3d/intro3d.js`, bauen mit `cd app/tool/intro3d && npm ci && npm run build`. Testen mit `?intro=1`.
 * Logo: `app/assets/branding/` (Wappen freigestellt in 1x/2x/3x, `schild.svg` als Vektor-Icon). Neu erzeugen: `flutter test tool/branding/crest_cutout_test.dart --dart-define=SRC=<foto>`; Icons aus `schild.svg` per Chrome headless.
 * `web_dashboard/index.html` – altes statisches Dashboard mit Fantasiezahlen (V36); `generator_seed_250.js` – erzeugt `app/assets/products_seed_250.json`.
 * `.github/workflows/deploy_gh_pages.yml` – Flutter-Web-Build & Deploy auf GitHub Pages (Push auf `main`/`master`).
