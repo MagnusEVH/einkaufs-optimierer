@@ -56,7 +56,7 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 ## Nächste Schritte
 - [x] Freigabe des Plans durch Magnus (12.12.)
 - [x] Schritt 1–4 (PR #67)
-- [x] Schritt 5: Teil A (übernommene Angebote) und Teil C (Open Food Facts), PR #71
+- [x] Schritt 5: Teil A (übernommene Angebote, PR #71), Teil C (Open Food Facts, PR #72)
 - [ ] Praxistest auf dem iPhone
 
 ## Plan Schritt 5: mehr Marken und Sorten (Loop, 12.12., freigegeben: A dann C)

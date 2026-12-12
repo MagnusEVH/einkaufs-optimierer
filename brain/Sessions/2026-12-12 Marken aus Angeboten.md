@@ -24,4 +24,4 @@ status: erledigt
 - In `product_facets_test.dart` ist `group` eine Hilfsfunktion; Testgruppen dort mit `ft.group`
 
 ## PR/Branch
-- PR #71, Branch `claude/loop-anpassen-angebotsdaten`
+- Teil A: PR #71 (gemergt), Teil C: PR #72, Branch `claude/loop-off-marken`
