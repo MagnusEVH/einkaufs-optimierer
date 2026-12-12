@@ -41,7 +41,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Startbild: Wappen genau in der Mitte, mindestens 3 s sichtbar. Einmal am Tag 3D-Startanimation (Three.js, ``app/tool/intro3d/``): Wagen mit % sammelt auf grüner Route Angebote bei Märkten ein, Wappen schwingt am Ende ein, Zoom-Fade in die App (PR #65 live, Feinschliff auf `claude/startanimation-feinschliff`).
 - Ausgabenbuch: Bons als Ausgabe (Endpreis, Positionen), Monat, Markt, Warengruppe (PR #61, live).
 - Tabs neu: Liste · Karte · Angebote · Ausgaben · Profil. Meine Apps als Karten-Leiste „Deine Karten“ oben im Angebote-Tab, Ausgaben als eigener Tab (PR #63).
-- Letzte Session: [[2026-12-12 Startanimation]]
+- Übernehmen-Knopf liest den 30-Tage-Tiefstpreis mit, Warnung bei Scheinangeboten (Branch `claude/loop-tiefstpreis-30-tage`)
+- Letzte Session: [[2026-12-12 Tiefstpreis 30 Tage]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

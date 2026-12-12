@@ -63,6 +63,11 @@ assert.strictEqual(by['Kinder Country'].source_id, '111');
 assert.strictEqual(by['Dr. Oetker Ristorante Pizza Salame'].price_cents, 177, 'nicht 1,79 aus dem 30-Tage-Hinweis');
 assert.strictEqual(by['Dr. Oetker Ristorante Pizza Salame'].original_price_cents, null);
 
+// 30-Tage-Tiefstpreis als eigenes Feld (Pizza: 1,77 € statt Tiefstpreis 1,79 € = echter Tiefpreis)
+assert.strictEqual(by['Kinder Country'].lowest_30_cents, 329);
+assert.strictEqual(by['Dr. Oetker Ristorante Pizza Salame'].lowest_30_cents, 179);
+assert.strictEqual(by['Cola-Mix Kasten'].lowest_30_cents ?? null, null);
+
 assert.strictEqual(by['Cola-Mix Kasten'].price_cents, 1199);
 assert.strictEqual(by['Cola-Mix Kasten'].original_price_cents, 1699);
 assert.ok(/\+2,00 € REWE Bonus/.test(by['Cola-Mix Kasten'].unit_info), 'Bonus als Hinweis');

@@ -107,6 +107,7 @@
     var discount = null;
     var title = null;
     var grammage = null;
+    var lowest30 = null;
 
     lines.forEach(function (l) {
       var ps = prices(l);
@@ -114,7 +115,9 @@
       if (d) discount = parseInt(d[1], 10);
       if (ps.length > 0) {
         if (LEGAL_RE.test(l)) {
-          // "Niedrigster Preis der letzten 30 Tage: 3,29 €" ist kein Angebotspreis
+          // "Niedrigster Preis der letzten 30 Tage: 3,29 €" ist kein Angebotspreis,
+          // aber eigenes Feld: zeigt, ob das Angebot wirklich günstiger ist
+          lowest30 = ps[ps.length - 1];
           if (original === null) original = ps[ps.length - 1];
         } else if (UNIT_RE.test(l)) {
           unitInfo = unitInfo || l;
@@ -161,7 +164,8 @@
       price_cents: price,
       original_price_cents: original,
       discount_percent: discount,
-      unit_info: unitInfo || grammage
+      unit_info: unitInfo || grammage,
+      lowest_30_cents: lowest30
     };
   }
 
@@ -214,6 +218,9 @@
       if (bonus) info.push(bonus);
       var price = cur[0];
       var original = orig.length > 0 && orig[0] > price ? orig[0] : null;
+      // Pflichtangabe "Niedrigster Preis der letzten 30 Tage: 1,79 €"
+      var legal = (tile.textContent || '').match(/letzten\s+30\s+Tage[^0-9]{0,20}\d+[.,]\d{2}\s*€?/i);
+      var low = legal ? prices(legal[0]) : [];
       out.push({
         el: tile,
         offer: {
@@ -222,7 +229,8 @@
           original_price_cents: original,
           discount_percent: original ? Math.round((1 - price / original) * 100) : null,
           unit_info: info.length > 0 ? info.join(', ') : null,
-          source_id: link.getAttribute('data-offer-nan') || null
+          source_id: link.getAttribute('data-offer-nan') || null,
+          lowest_30_cents: low.length > 0 ? low[low.length - 1] : null
         }
       });
     }

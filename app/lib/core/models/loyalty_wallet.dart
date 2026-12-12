@@ -195,6 +195,9 @@ class WeeklyOffer {
   /// Herkunft, z. B. "übernommen von rewe.de am 24.11." (null = Beispieldaten).
   final String? source;
 
+  /// Niedrigster Preis der letzten 30 Tage laut Händler (null = unbekannt).
+  final int? lowest30Cents;
+
   const WeeklyOffer({
     required this.id,
     required this.chain,
@@ -210,7 +213,11 @@ class WeeklyOffer {
     this.unitInfo,
     this.productId,
     this.source,
+    this.lowest30Cents,
   });
+
+  /// Kein echter Tiefpreis: in den letzten 30 Tagen schon so günstig.
+  bool get notReallyCheaper => lowest30Cents != null && discountPriceCents >= lowest30Cents!;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -227,6 +234,7 @@ class WeeklyOffer {
         'unit_info': unitInfo,
         'product_id': productId,
         'source': source,
+        'lowest_30_cents': lowest30Cents,
       };
 
   double get discountPriceEuros => discountPriceCents / 100.0;
@@ -289,6 +297,7 @@ class WeeklyOffer {
       unitInfo: json['unit_info']?.toString(),
       productId: (json['product_id'] ?? json['matched_product_id'])?.toString(),
       source: json['source']?.toString(),
+      lowest30Cents: (json['lowest_30_cents'] as num?)?.toInt(),
     );
   }
 }
