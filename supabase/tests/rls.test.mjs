@@ -608,6 +608,32 @@ await test('Angebotsmelder: eigene gemerkte Produkte, Treffer nur dazu, schreibe
   await db.query(`delete from public.offer_watches where user_id = $1`, [fremder]);
 });
 
+await test('Preisverlauf: lesen nur zu Gemerktem, schreiben nur die Funktion', async () => {
+  await as(mama);
+  await db.query(`insert into public.offer_watches (brand, product, zip) values ('Monster Energy', 'Energy Drink', '55411')`);
+  await fails(`insert into public.offer_price_history (offer_id, zip, brand, product, chain) values (1, '55411', 'Monster Energy', 'Energy Drink', 'rewe')`, [], /permission denied/, 'Konto schreibt Verlauf');
+
+  await asSuper();
+  await db.exec(`set role service_role;`);
+  await db.query(`insert into public.offer_price_history (offer_id, zip, brand, product, chain, price_cents, valid_from) values
+    (11, '55411', 'Monster Energy', 'Energy Drink', 'rewe', 99, current_date - 60),
+    (12, '55411', 'Monster Energy', 'Energy Drink', 'penny', 111, current_date),
+    (13, '55411', 'Ferrero', 'Mon Chéri', 'edeka', 329, current_date),
+    (14, '10115', 'Monster Energy', 'Energy Drink', 'penny', 89, current_date)`);
+  // nur anhängen: gleiche Angebots-ID + PLZ ein zweites Mal geht nicht
+  await fails(`insert into public.offer_price_history (offer_id, zip, brand, product, chain) values (11, '55411', 'X', 'Y', 'rewe')`, [], /duplicate key/, 'doppelt');
+
+  await as(mama);
+  assert.deepEqual((await q(`select offer_id from public.offer_price_history order by 1`)).map((r) => Number(r.offer_id)), [11, 12], 'nur gemerkt + eigene PLZ');
+  await fails(`delete from public.offer_price_history`, [], /permission denied/, 'Konto löscht Verlauf');
+  await as(fremder);
+  assert.equal((await q(`select * from public.offer_price_history`)).length, 0, 'fremdes Konto sieht nichts');
+  await asAnon();
+  await fails(`select * from public.offer_price_history`, [], /permission denied/, 'anon');
+  await asSuper();
+  await db.query(`delete from public.offer_watches where user_id = $1`, [mama]);
+});
+
 await test('Wo gibt es X: Meldungen für alle sichtbar, Meldende bleiben verborgen', async () => {
   await as(magnus);
   await db.query(`select public.report_product('osm-n4242', 'Kimchi', 349)`);

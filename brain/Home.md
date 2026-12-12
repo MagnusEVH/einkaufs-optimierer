@@ -51,7 +51,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 live mit PR #67, Werte aus Angebotsdaten offen)
-- [[Preisverlauf]] – mittel, in Arbeit (Plan freigegeben 12.12., 2 Jahre Aufbewahrung)
+- [[Preisverlauf]] – mittel, in Arbeit (umgesetzt in PR #69, Migration live offen)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
 - [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
 - [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)

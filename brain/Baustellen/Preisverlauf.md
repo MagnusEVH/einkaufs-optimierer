@@ -1,6 +1,6 @@
 ---
 type: baustelle
-status: offen
+status: in Arbeit
 prioritaet: mittel
 modell: stark
 aktualisiert: 2026-12-12
@@ -43,3 +43,10 @@ Der Angebotsmelder soll nicht nur „jetzt im Angebot“ zeigen, sondern auch, o
 ## Nächste Schritte
 - [ ] Freigabe des Plans durch Magnus
 - [ ] Schritt 1–4 als ein PR (Loop), Migration erst nach Freigabe live
+
+## Stand 12.12. (umgesetzt, Freigabe Magnus: 2 Jahre Aufbewahrung)
+- Migration `20261212000001_preisverlauf.sql`: Tabelle `offer_price_history`, nur anhängen, RLS wie `offer_hits` (RLS-Test grün)
+- Funktion `angebotsmelder`: `store()` schreibt jeden Treffer zusätzlich in den Verlauf (`ignoreDuplicates`), täglicher Lauf löscht Einträge älter als 730 Tage (Test `backend_tests/test_angebotsmelder_function.js`)
+- App: `PriceTrend` in `offer_watch_service.dart`, Anzeige im Angebotsmelder: „Tiefstpreis bisher: X € bei Kette (Datum)“ oder „So günstig wie seit N Wochen nicht“ (erst ab 4 Wochen Verlauf). Fehlt die Tabelle auf dem Server, bleibt alles wie vorher
+- Alter Ladecode für `live_scraped_offers_rlp.json` bleibt: Angebote-Tab und Tests nutzen ihn noch
+- Offen (Magnus): Migration live einspielen und Funktion neu bereitstellen, erst dann füllt sich der Verlauf

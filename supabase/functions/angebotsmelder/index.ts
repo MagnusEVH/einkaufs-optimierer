@@ -28,6 +28,7 @@ const API = 'https://api.marktguru.de/api/v1/offers/search';
 const SEARCHES_PER_HOUR = 30;
 const DAILY_GAP_HOURS = 20;
 const MAX_TARGETS = 200; // Sicherung: höchstens so viele Abfragen pro Tag
+const HISTORY_DAYS = 730; // Preisverlauf: 2 Jahre
 
 type Offer = {
   id: number;
@@ -127,6 +128,11 @@ async function store(db: SupabaseClient, rows: ReturnType<typeof toHits>) {
   if (!rows.length) return;
   const { error } = await db.from('offer_hits').upsert(rows, { onConflict: 'offer_id,zip', ignoreDuplicates: false });
   if (error) throw new Error(`Speichern: ${error.message}`);
+  // Preisverlauf: jedes Angebot einmal festhalten, nie überschreiben
+  const history = rows.map(({ description: _d, ...r }) => r);
+  const { error: hErr } = await db.from('offer_price_history')
+    .upsert(history, { onConflict: 'offer_id,zip', ignoreDuplicates: true });
+  if (hErr) throw new Error(`Verlauf: ${hErr.message}`);
 }
 
 // ── Arten ────────────────────────────────────────────────────────────────────
@@ -202,6 +208,10 @@ async function daily(db: SupabaseClient) {
   // Alte Treffer aufräumen (eine Woche nach Ablauf)
   const old = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
   await db.from('offer_hits').delete().lt('valid_to', old);
+  // Preisverlauf 2 Jahre aufbewahren (Freigabe Magnus 12.12.)
+  const twoYears = new Date(Date.now() - HISTORY_DAYS * 86400_000).toISOString().slice(0, 10);
+  await db.from('offer_price_history').delete().lt('valid_to', twoYears);
+  await db.from('offer_price_history').delete().is('valid_to', null).lt('first_seen', twoYears);
   await db.from('offer_melder_runs').update({ requests, hits, note: problems.join('; ').slice(0, 300) || null })
     .eq('id', run?.id ?? -1);
   return json({ targets: targets.size, requests, hits, problems });
