@@ -281,6 +281,11 @@ class CatalogService {
       final inChoice = refined.products;
       if (inChoice.isNotEmpty) return _applyPreferences(inChoice, brandPreference, bioPreference);
     }
+    // Wahl nicht (mehr) auflösbar, z. B. Marke aus einem abgelaufenen Angebot:
+    // günstigstes der Warengruppe statt gar keiner Zuordnung
+    if (refined != null && rawText.contains(facetSeparator) && !refined.isRefined && refined.group.products.isNotEmpty) {
+      return _applyPreferences(refined.group.products, brandPreference, bioPreference);
+    }
     final match = matchCandidates(rawText);
     if (match.level == MatchLevel.none || match.level == MatchLevel.compound) return null;
     final candidates = match.candidates;

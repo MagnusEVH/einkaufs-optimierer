@@ -1,14 +1,19 @@
 // Produktauswahl mit "Anpassen": Grundartikel antippen genügt ("Skyr"),
 // "Anpassen" führt Stufe für Stufe zu Marke, Sorte, Größe.
 
+import 'package:einkaufs_optimierer/core/models/loyalty_wallet.dart';
+import 'package:einkaufs_optimierer/core/models/store.dart';
 import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
 import 'package:einkaufs_optimierer/core/services/item_groups.dart';
+import 'package:einkaufs_optimierer/core/services/offer_products.dart';
+import 'package:einkaufs_optimierer/core/services/optimizer_service.dart';
 import 'package:einkaufs_optimierer/core/services/product_facets.dart';
 import 'package:einkaufs_optimierer/features/shopping_list/shopping_list_controller.dart';
 import 'package:einkaufs_optimierer/features/shopping_list/shopping_list_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' as ft show group;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -99,5 +104,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('refine_brand_Eigenmarke')), findsOneWidget);
     expect(container.read(shoppingListProvider).items.first.rawText, 'Schokolade');
+  });
+
+  ft.group('Schritt 5 A: Marken aus übernommenen Angeboten', () {
+    final today = DateTime.now();
+    WeeklyOffer offer(String id, String title, int cents, {String? productId, int days = 3}) => WeeklyOffer(
+          id: id,
+          chain: SupermarketChain.rewe,
+          productName: title,
+          title: title,
+          discountPriceCents: cents,
+          regularPriceCents: cents + 50,
+          discountPercent: 20,
+          productId: productId,
+          validFrom: today.subtract(const Duration(days: 1)),
+          validTo: today.add(Duration(days: days)),
+        );
+    tearDown(() => OfferProducts.testOffers = null);
+
+    test('Angebot ohne Katalog-Zuordnung erweitert die Marken, mit Preis und Hinweis', () {
+      OfferProducts.testOffers = [
+        offer('imp-1', 'LINDT Excellence Schokolade 70% 100g', 199),
+        offer('imp-2', 'Milka Alpenmilch Schokolade 100g', 99, productId: 'already-in-catalog'),
+        offer('imp-3', 'Gouda jung 400g', 299),
+        offer('imp-4', 'Alte Schokolade 100g', 10, days: -2),
+      ];
+      final r = Refinement(group('Schokolade'));
+      expect(r.values(Facet.brand), containsAll(['Lindt', 'Milka', 'Eigenmarke']));
+      expect(r.values(Facet.brand), isNot(contains('Alte')), reason: 'abgelaufen');
+      expect(r.fromPrice(Facet.brand, 'Lindt'), 199);
+      expect(r.offerOnlyChains(Facet.brand, 'Lindt'), ['rewe']);
+      expect(r.offerOnlyChains(Facet.brand, 'Milka'), isEmpty, reason: 'Milka steht im Katalog');
+
+      final lindt = r.pick(Facet.brand, 'Lindt');
+      expect(lindt.unique?.id, 'offer:imp-1');
+      expect(OptimizerService.unitPrice(lindt.unique, SupermarketChain.rewe, today), 199, reason: 'Optimierer rechnet mit dem Angebot');
+      expect(OptimizerService.unitPrice(lindt.unique, SupermarketChain.lidl, today), isNull);
+      expect(lindt.label, startsWith('Schokolade · Lindt'));
+      expect(Refinement.parse(lindt.label)?.unique?.id, 'offer:imp-1', reason: 'Name auf der Liste findet das Angebot wieder');
+    });
+
+    test('Angebot abgelaufen: Wahl bleibt im Namen, Preis fällt auf die Warengruppe zurück', () {
+      OfferProducts.testOffers = [offer('imp-1', 'LINDT Excellence Schokolade 70% 100g', 199)];
+      final label = Refinement(group('Schokolade')).pick(Facet.brand, 'Lindt').label;
+      OfferProducts.testOffers = const [];
+      final p = CatalogService.matchRawText(label);
+      expect(p, isNotNull);
+      expect(group('Schokolade').products.map((x) => x.id), contains(p!.id));
+    });
+
+    test('Marke im Titel: bekannte Marke, sonst erstes Wort', () {
+      expect(OfferProducts.brandOf('RITTER SPORT Bunte Vielfalt 100g', ['Ritter Sport']), 'Ritter Sport');
+      expect(OfferProducts.brandOf('LINDT Excellence 100g', const []), 'Lindt');
+      expect(ItemGroups.groupNameForText('Ritter Sport Nuss 100g'), 'Schokolade');
+      expect(ItemGroups.groupNameForText('Geschenkpapier'), isNull);
+    });
   });
 }

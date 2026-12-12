@@ -6,6 +6,7 @@
 // Werten, die zur Wahl passen. Ist nichts mehr offen, steht da, was gilt.
 
 import 'package:flutter/material.dart';
+import '../../core/models/store.dart';
 import '../../core/services/product_facets.dart';
 import '../../core/theme/app_theme.dart';
 import 'variant_picker.dart';
@@ -25,6 +26,15 @@ class _RefinePickerState extends State<RefinePicker> {
   // "Egal" steht nicht im Namen auf der Liste, deshalb merkt sich das Blatt
   // die Wahl selbst, solange es offen ist.
   late Refinement _r = widget.initial;
+
+  /// Wert nur aus einem übernommenen Angebot: "Im Angebot bei REWE".
+  static String? _offerNote(List<String> chains) {
+    if (chains.isEmpty) return null;
+    final names = [
+      for (final c in chains) SupermarketChain.values.where((x) => x.name == c).firstOrNull?.displayName ?? c,
+    ];
+    return 'Im Angebot bei ${names.join(', ')}';
+  }
 
   void _set(Refinement r) {
     setState(() => _r = r);
@@ -83,7 +93,7 @@ class _RefinePickerState extends State<RefinePicker> {
           ChoiceRow(
             key: Key('refine_${next.name}_$v'),
             title: v,
-            subtitle: null,
+            subtitle: _offerNote(_r.offerOnlyChains(next, v)),
             price: switch (_r.fromPrice(next, v)) {
               null => null,
               final c => _r.pick(next, v).unique != null ? formatCents(c) : 'ab ${formatCents(c)}',

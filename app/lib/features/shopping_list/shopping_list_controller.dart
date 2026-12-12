@@ -18,6 +18,7 @@ import '../../core/services/analytics_service.dart';
 import '../../core/services/catalog_service.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/list_sync.dart';
+import '../../core/services/offer_products.dart';
 import '../../core/services/preferences_storage.dart';
 import '../../core/services/product_facets.dart';
 import '../../core/services/supabase_service.dart';
@@ -321,7 +322,10 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
   /// zeigt die Wahl ("Schokolade · Milka Alpenmilch"); ist sie eindeutig,
   /// wird das Produkt fest gewählt, sonst sucht die App darin das günstigste.
   void refine(String id, Refinement choice) {
-    final unique = choice.unique;
+    // Angebots-Produkte ("offer:…") gibt es nur, solange das Angebot gilt:
+    // nicht als Produkt merken, die Wahl steht im Namen
+    final found = choice.unique;
+    final unique = found != null && !OfferProducts.isOffer(found) ? found : null;
     if (unique != null) CatalogService.recordUsage(unique.id);
     Telemetry.track('item_refined', props: {'depth': choice.picks.length, 'unique': unique != null});
     final label = choice.label;
