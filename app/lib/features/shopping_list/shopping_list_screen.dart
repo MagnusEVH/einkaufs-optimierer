@@ -22,6 +22,7 @@ import '../trip/trip_controller.dart';
 import '../trip/trip_screen.dart';
 import '../../core/services/item_groups.dart';
 import 'amount_editor.dart';
+import 'refine_picker.dart';
 import 'variant_picker.dart';
 import 'shopping_list_controller.dart';
 import '../household/household_screen.dart';
@@ -30,6 +31,7 @@ import '../../core/services/list_sync.dart';
 import '../../core/services/grundartikel.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/offer_watch_service.dart';
+import '../../core/services/product_facets.dart';
 import '../../core/services/telemetry.dart';
 import '../offer_alert/offer_alert_section.dart';
 
@@ -40,7 +42,8 @@ bool itemNeedsCheck(ShoppingListItem item) {
       (item.pinned ||
           matched.name == item.rawText ||
           genericName(matched) == item.rawText ||
-          ItemGroups.groupOf(matched)?.name == item.rawText);
+          ItemGroups.groupOf(matched)?.name == item.rawText ||
+          (Refinement.parse(item.rawText)?.isRefined ?? false));
   if (item.isChecked || explicit) return false;
   // Nur echte Widersprüche: Text gehört klar zu einer anderen Warengruppe als
   // das zugeordnete Produkt (z. B. "saft" → Thunfisch). Alltagsartikel ohne
@@ -146,9 +149,10 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     _focusNode.requestFocus(); // Schnell mehrere Artikel nacheinander eingeben
   }
 
-  /// Grundartikel angetippt: auf die Liste, dann gleich Sorte und Menge
-  /// wählen (wenn es mehrere Sorten gibt).
-  void _addGroup(ItemGroup group) {
+  /// Grundartikel angetippt: auf die Liste, fertig ("Skyr"). Mit [refine]
+  /// (Knopf "Anpassen") öffnet sich danach das Blatt mit Marke, Sorte, Größe;
+  /// nach dem Schließen geht es im Eingabefeld weiter.
+  void _addGroup(ItemGroup group, {bool refine = false}) {
     final text = _inputController.text.trim();
     final id = ref.read(shoppingListProvider.notifier).addItem(
           text,
@@ -160,9 +164,12 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       _suggestions = [];
       _basics = [];
     });
-    if (id != null && group.hasVariants) {
+    if (id != null && refine && group.hasVariants) {
+      Telemetry.track('refine_from_suggestion');
       _focusNode.unfocus();
-      _openItemById(id);
+      _openItemById(id).then((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
     } else {
       _focusNode.requestFocus();
     }
@@ -177,14 +184,14 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
   /// Grundartikel eines Listeneintrags ("Eier"), für die Sorten-Auswahl.
   ItemGroup? _groupOf(ShoppingListItem it) {
-    final byName = ItemGroups.byName(it.rawText);
+    final byName = Refinement.parse(it.rawText)?.group;
     if (byName != null) return byName;
     final m = it.matchedProduct;
     return m == null ? null : ItemGroups.groupOf(m);
   }
 
-  void _openItemById(String id) {
-    showModalBottomSheet(
+  Future<void> _openItemById(String id) {
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => Consumer(builder: (ctx, ref, _) {
@@ -241,10 +248,11 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 ],
                 if (group != null && group.hasVariants) ...[
                   const SizedBox(height: AppSpace.xl),
-                  VariantPicker(
-                    group: group,
-                    selected: current.pinned ? current.matchedProduct : null,
-                    onChanged: (p) => ctrl.chooseVariant(current.id, p),
+                  RefinePicker(
+                    key: ValueKey('refine_${group.name}'),
+                    initial: Refinement.ofItem(current.rawText, pinned: current.pinned ? current.matchedProduct : null) ??
+                        Refinement(group),
+                    onChanged: (r) => ctrl.refine(current.id, r),
                   ),
                 ],
                 const SizedBox(height: AppSpace.l),
@@ -471,7 +479,11 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   children: [
                     for (var i = 0; i < _suggestions.length; i++) ...[
                       if (i > 0) const Divider(indent: AppSpace.m + 36 + AppSpace.m),
-                      _SuggestionRow(group: _suggestions[i], onTap: () => _addGroup(_suggestions[i])),
+                      _SuggestionRow(
+                        group: _suggestions[i],
+                        onTap: () => _addGroup(_suggestions[i]),
+                        onRefine: () => _addGroup(_suggestions[i], refine: true),
+                      ),
                     ],
                     for (var i = 0; i < _basics.length; i++) ...[
                       if (i > 0 || _suggestions.isNotEmpty) const Divider(indent: AppSpace.m + 36 + AppSpace.m),
@@ -536,7 +548,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                       child: ItemTile(
                         key: ValueKey(row[k].id),
                         icon: itemIcon(row[k]),
-                        name: row[k].rawText,
+                        name: listName(row[k].rawText),
                         amount: row[k].amount.label,
                         needsCheck: itemNeedsCheck(row[k]),
                         done: row[k].isChecked,
@@ -577,7 +589,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 shape: RoundedRectangleBorder(borderRadius: AppRadius.medium, side: const BorderSide(color: AppColors.line)),
                 leading: ItemIconBox(itemIcon(it), size: 40, dimmed: it.isChecked),
                 title: Text(
-                  it.rawText,
+                  listName(it.rawText),
                   style: TextStyle(
                     fontWeight: FontWeight.w500,
                     decoration: it.isChecked ? TextDecoration.lineThrough : null,
@@ -781,11 +793,13 @@ class _SyncBar extends ConsumerWidget {
 }
 
 /// Vorschlag unter dem Eingabefeld: Icon, Grundartikel, darunter
-/// "3 Sorten · ab 1,99 €", rechts der Hinzufügen-Knopf.
+/// "3 Sorten · ab 1,99 €", rechts der Hinzufügen-Knopf. Antippen legt den
+/// Grundartikel auf die Liste; "Anpassen" darunter führt zu Marke und Sorte.
 class _SuggestionRow extends StatelessWidget {
   final ItemGroup group;
   final VoidCallback onTap;
-  const _SuggestionRow({required this.group, required this.onTap});
+  final VoidCallback onRefine;
+  const _SuggestionRow({required this.group, required this.onTap, required this.onRefine});
 
   @override
   Widget build(BuildContext context) {
@@ -818,6 +832,19 @@ class _SuggestionRow extends StatelessWidget {
                     style: AppText.tiny.copyWith(fontFeatures: AppText.tab),
                   ),
                 ],
+                if (g.hasVariants)
+                  TextButton.icon(
+                    key: Key('refine_${g.name}'),
+                    onPressed: onRefine,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.tune_rounded, size: 16),
+                    label: const Text('Anpassen'),
+                  ),
               ]),
             ),
             const SizedBox(width: AppSpace.s),

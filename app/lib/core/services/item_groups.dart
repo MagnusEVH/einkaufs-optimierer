@@ -40,6 +40,10 @@ class ItemGroup {
 
   Map<String, String>? _labels;
 
+  /// Kurzname ohne Ersatz durch den vollen Namen bei Gleichstand (für die
+  /// Stufen in product_facets.dart).
+  String shortLabel(Product p) => _shortLabel(p);
+
   Map<String, String> _buildLabels() {
     final short = {for (final p in products) p.id: _shortLabel(p)};
     final counts = <String, int>{};

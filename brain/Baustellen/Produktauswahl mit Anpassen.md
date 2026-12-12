@@ -1,6 +1,6 @@
 ---
 type: baustelle
-status: offen
+status: in Arbeit
 prioritaet: hoch
 modell: stark
 aktualisiert: 2026-12-12
@@ -22,7 +22,7 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 - [variant_picker.dart](../../app/lib/features/shopping_list/variant_picker.dart) kennt nur eine Stufe „Sorte“ (Egal oder bestimmte Sorte, mit Preis „ab“) über `ItemGroup`.
 - Grundartikel: [grundartikel.dart](../../app/lib/core/services/grundartikel.dart), Suche mit Sorte und Menge (PR #39).
 
-## Umsetzungsplan (Loop, 12.12., wartet auf Freigabe)
+## Umsetzungsplan (Loop, 12.12., freigegeben und umgesetzt)
 **Ziel:** Ein Tipp auf „Skyr“ legt Skyr auf die Liste, fertig. Unter dem neuen Eintrag erscheint „Anpassen“. Dort wählt man Stufe für Stufe (Marke → Sorte → Größe), jede Stufe zeigt nur, was zur vorigen Wahl passt; auf jeder Stufe „Egal“.
 
 **Heute:** Tipp auf eine Gruppe mit mehreren Sorten öffnet sofort das Artikel-Blatt mit einer flachen Sortenliste ([variant_picker.dart](../../app/lib/features/shopping_list/variant_picker.dart)). Marke und Größe sind darin vermischt.
@@ -48,7 +48,13 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 - Bleibt nach der Wahl mehr als ein Produkt übrig (nur Marke gewählt), rechnet der Optimierer mit dem günstigsten davon
 - Verhaltensänderung: Eier & Co. öffnen das Blatt nicht mehr von selbst. Gewünscht laut Magnus, aber bisherige Tests dazu anpassen
 
+## Stand 12.12.
+- Schritt 1–3 umgesetzt (PR #67): `product_facets.dart` (Stufen, Name ↔ Wahl, Teilwahl löst im Katalog nur innerhalb der Wahl auf), `refine_picker.dart` (Pfad + Stufen, „Egal“, Abschluss mit Preis), „Anpassen“ unter jedem Vorschlag mit Sorten, Antippen legt nur noch das Ding an. Kachel zeigt die Wahl kurz („Milka Alpenmilch“)
+- Schritt 4: Angebotsmelder nimmt schon die gewählte Marke (über das gewählte Produkt), keine Extra-Änderung
+- Geprüft: 300 Flutter-Tests (neu `product_facets_test.dart` inkl. Widget-Test Skyr / Schokolade → Milka), Backend-Tests, im Browser (Hochformat)
+
 ## Nächste Schritte
-- [ ] Freigabe des Plans durch Magnus
-- [ ] Schritt 1–4 als ein PR (Loop)
-- [ ] Schritt 5 nach [[Angebotsmelder]]-Ausbau
+- [x] Freigabe des Plans durch Magnus (12.12.)
+- [x] Schritt 1–4 (PR #67)
+- [ ] Schritt 5: Marken/Sorten zusätzlich aus Angebotsdaten (`offer_hits`), sonst bleibt die Auswahl so klein wie der Katalog (250 Produkte)
+- [ ] Praxistest auf dem iPhone
