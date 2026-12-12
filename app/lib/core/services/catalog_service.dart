@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/product.dart';
+import 'brand_directory.dart';
 import 'preferences_storage.dart';
 import 'product_facets.dart';
 
@@ -89,6 +90,8 @@ class CatalogService {
           .map((item) => Product.fromJson(item as Map<String, dynamic>))
           .toList();
       _isLoaded = true;
+      // Marken je Warengruppe für "Anpassen" (Open Food Facts)
+      await BrandDirectory.load();
     } catch (e) {
       // Fallback: minimal in-memory list if asset bundle is not yet loaded in test environment
       _cachedProducts = _buildFallbackStaples();
@@ -281,9 +284,10 @@ class CatalogService {
       final inChoice = refined.products;
       if (inChoice.isNotEmpty) return _applyPreferences(inChoice, brandPreference, bioPreference);
     }
-    // Wahl nicht (mehr) auflösbar, z. B. Marke aus einem abgelaufenen Angebot:
+    // Wahl nicht (mehr) auflösbar, z. B. Marke aus einem abgelaufenen Angebot
+    // oder nur aus der Markenliste (Open Food Facts):
     // günstigstes der Warengruppe statt gar keiner Zuordnung
-    if (refined != null && rawText.contains(facetSeparator) && !refined.isRefined && refined.group.products.isNotEmpty) {
+    if (refined != null && rawText.contains(facetSeparator) && (!refined.isRefined || refined.products.isEmpty) && refined.group.products.isNotEmpty) {
       return _applyPreferences(refined.group.products, brandPreference, bioPreference);
     }
     final match = matchCandidates(rawText);

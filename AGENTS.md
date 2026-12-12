@@ -55,7 +55,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 
 | Feature / Ordner | Zuständige Dateien | Zweck & Inhalt |
 | :--- | :--- | :--- |
-| **Shopping List** | `app/lib/features/shopping_list/shopping_list_screen.dart`<br>`app/lib/features/shopping_list/shopping_list_controller.dart`<br>`app/lib/core/services/product_facets.dart` + `shopping_list/refine_picker.dart` („Anpassen“: Marke → Sorte → Größe, Wahl steht im Namen „Schokolade · Milka Alpenmilch“) | Einkaufsliste, Schnellauswahl aus Katalog, Mengenanpassung |
+| **Shopping List** | `app/lib/features/shopping_list/shopping_list_screen.dart`<br>`app/lib/features/shopping_list/shopping_list_controller.dart`<br>`app/lib/core/services/product_facets.dart` + `shopping_list/refine_picker.dart` („Anpassen“: Marke → Sorte → Größe, Wahl steht im Namen „Schokolade · Milka Alpenmilch“); mehr Marken aus `offer_products.dart` (übernommene Angebote) und `brand_directory.dart` (Open Food Facts) | Einkaufsliste, Schnellauswahl aus Katalog, Mengenanpassung |
 | **Optimizer Engine UI** | `app/lib/features/optimizer/optimizer_screen.dart`<br>`app/lib/features/optimizer/trip_mode_panel.dart` (Von hier / Zur Arbeit / Nach Hause, Stopps 1–3, Meine Orte) | Ergebnisansicht für Single-Store vs. Split-Store (Multi-Shop-Optimierung) |
 | **Stores & Karte** | `app/lib/features/stores_map/stores_screen.dart` (State, AppBar, Karte)<br>`core/services/store_directory.dart` lädt `app/assets/stores_osm.json` (alle Läden RLP + Landkreis Vorpommern-Greifswald aus OSM, erzeugt von `scrapers/osm_stores.js`)<br>`stores_map/store_clustering.dart` (Zusammenfassen je Zoomstufe wie Google Maps)<br>`stores_map/where_to_buy_screen.dart` (Suche „Wo gibt es …?“), `widgets/report_sheet.dart` + `widgets/store_reports_section.dart` („Gibt's hier“ melden/anzeigen)<br>`stores_map/store_filters.dart`, `chain_style.dart`, `map_tile_style.dart`<br>`stores_map/widgets/` (Filterleiste, Marker, Detail-Sheet, Liste) | Filialanzeige, Gebiet (Bundesland/Landkreis), Kategorie-Filter, Zusammenfassen beim Zoomen |
 | **Angebotsmelder** | `app/lib/features/offer_alert/offer_alert_section.dart`<br>`app/lib/core/services/offer_watch_service.dart` | Gemerkte Produkte oben im Angebote-Tab, Suche/Merken, Glocke im Listeneintrag |
@@ -102,6 +102,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | `scrapers/base_scraper.js` | Basisklasse (`safeFetch`, Promo-Gültigkeitsdaten) |
 | `scrapers/run_rlp_scraping.js` | Master-Runner (Bingen 55411 / Oberwesel 55430), schreibt `app/assets/live_scraped_offers_rlp.json` |
 | `scrapers/price_quality_monitor.js` | Preisqualitäts-Check |
+| `scrapers/off_brands.js` | Markenliste je Warengruppe aus Open Food Facts (ODbL) → `app/assets/brands_off.json` für „Anpassen“. Vorher `cd app && flutter test tool/off_brands/dump_groups_test.dart`. Ausnahme von der robots.txt-Regel, freigegeben von Magnus am 12.12.: nur von Hand, selten, gedrosselt; `--nachholen` holt fehlgeschlagene Gruppen nach |
 | `scrapers/osm_stores.js` | Alle Läden aus OpenStreetMap (Overpass) → `app/assets/stores_osm.json`. Regionen in `REGIONS` (ganz RLP, Landkreis Vorpommern-Greifswald); neue Region = ein Eintrag. Weicht bei Überlast auf Overpass-Spiegel aus. Etwa monatlich laufen lassen. Alte IDs: `scrapers/data/legacy_store_ids.json` |
 
 ### 4. Tests (`backend_tests/`)

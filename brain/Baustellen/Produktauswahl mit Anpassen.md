@@ -56,7 +56,7 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 ## Nächste Schritte
 - [x] Freigabe des Plans durch Magnus (12.12.)
 - [x] Schritt 1–4 (PR #67)
-- [ ] Schritt 5: Marken/Sorten zusätzlich aus Angebotsdaten (`offer_hits`), sonst bleibt die Auswahl so klein wie der Katalog (250 Produkte)
+- [x] Schritt 5: Teil A (übernommene Angebote, PR #71), Teil C (Open Food Facts, PR #72)
 - [ ] Praxistest auf dem iPhone
 
 ## Plan Schritt 5: mehr Marken und Sorten (Loop, 12.12., freigegeben: A dann C)
@@ -90,4 +90,4 @@ Wunsch Magnus (12.12.): Jedes Produkt lässt sich erst einfach wählen und dann 
 
 ## Stand Schritt 5 (12.12.)
 - Teil A umgesetzt: [offer_products.dart](../../app/lib/core/services/offer_products.dart) macht aus gültigen übernommenen Angeboten ohne Katalog-Zuordnung Produkte `offer:<id>` der passenden Warengruppe (`ItemGroups.groupNameForText`). Sie erweitern Marken/Sorten in „Anpassen“, tragen „Im Angebot bei …“, werden nie als `product_id` gespeichert. Läuft das Angebot ab, bleibt die Wahl im Namen, gerechnet wird mit dem günstigsten der Warengruppe
-- Teil C blockiert: robots.txt von Open Food Facts sperrt `/api`, `/cgi`, `/facets` für alle Bots. Wege: (1) Magnus erlaubt die offizielle API trotzdem (gedacht für Apps, mit eigenem User-Agent), (2) offizieller Datenexport (mehrere GB), (3) Datensatz auf Hugging Face, nur Spalten Marke/Kategorie/Land lesen (braucht DuckDB, Installation)
+- Teil C umgesetzt: robots.txt von Open Food Facts sperrt die API für Bots; Magnus hat am 12.12. ausnahmsweise die offizielle Such-Schnittstelle erlaubt. [off_brands.js](../../scrapers/off_brands.js) (von Hand, gedrosselt) schreibt bis 12 Marken je Warengruppe nach `app/assets/brands_off.json`; Marke zählt nur in der typischen Kategorie der Treffer (sonst landet Skippy bei Butter), Händlernamen raus. [brand_directory.dart](../../app/lib/core/services/brand_directory.dart) hängt sie in „Anpassen“ hinter die Marken mit Preis („Noch ohne Preis“); Wahl endet dort, gerechnet wird mit dem günstigsten der Warengruppe. Namensnennung unter Profil → Rechtliches

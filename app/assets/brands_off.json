@@ -1,0 +1,902 @@
+{
+ "_source": "Open Food Facts (https://world.openfoodfacts.org), Open Database License (ODbL)",
+ "_created": "2026-12-12",
+ "groups": {
+  "Bananen": [
+   "Fyffes",
+   "Chiquita",
+   "K-Bio Organic"
+  ],
+  "Äpfel": [
+   "Pink Lady",
+   "Bio Organic",
+   "Natur Lieblinge",
+   "Gut&günstig",
+   "Obst vom Bodensee",
+   "Demeter",
+   "EZG Borthener Obst"
+  ],
+  "Möhren": [
+   "Beste Ernte",
+   "Ja!",
+   "King's Crown",
+   "K-Classic",
+   "Gut&günstig",
+   "Brocker Möhren",
+   "BioBio",
+   "Gartenkrone"
+  ],
+  "Zucchini": [
+   "BioBio",
+   "Gut Bio"
+  ],
+  "Brokkoli": [
+   "Iglo",
+   "Ja!",
+   "Freshona",
+   "Markttag",
+   "Beste Ernte",
+   "Gut&günstig"
+  ],
+  "Blumenkohl": [
+   "K-Classic",
+   "Freshona",
+   "Ja!",
+   "Followfood",
+   "Gut&günstig",
+   "Fischer",
+   "Beste Ernte"
+  ],
+  "Champignons": [
+   "Freshona",
+   "Gut&günstig",
+   "Bonduelle",
+   "Deluxe",
+   "King's Crown",
+   "Markttag",
+   "Beste Ernte"
+  ],
+  "Zitronen": [
+   "SanLucar"
+  ],
+  "Skyr": [
+   "Milbona",
+   "Arla",
+   "Milsani",
+   "Danone",
+   "Ja!",
+   "Exquisa",
+   "Andechser Natur",
+   "K-Classic",
+   "Migros",
+   "Coop",
+   "Ísey",
+   "Gut&günstig"
+  ],
+  "Milch": [
+   "Milsani"
+  ],
+  "Quark": [
+   "Milbona",
+   "Milram",
+   "Milsani",
+   "Exquisa",
+   "Danone",
+   "Gut&günstig",
+   "Berchtesgadener Land",
+   "K-Classic",
+   "Ja!",
+   "Pilos",
+   "Migros",
+   "Alnatura"
+  ],
+  "Joghurt": [
+   "Milbona",
+   "Milsani",
+   "Andechser Natur",
+   "Ehrmann",
+   "Elinas",
+   "Bauer",
+   "Weihenstephan",
+   "Danone",
+   "Landliebe"
+  ],
+  "Schmand": [
+   "K-Classic",
+   "Milbona",
+   "Gutes Land",
+   "Ja!",
+   "Milprima",
+   "Schwälbchen",
+   "Dennree",
+   "Gut&günstig",
+   "Milfina"
+  ],
+  "Sahne": [
+   "Gut&günstig",
+   "Dr. Oetker",
+   "Ja!",
+   "Landliebe",
+   "Zott",
+   "K-Classic"
+  ],
+  "Crème Fraîche": [
+   "Milsani",
+   "Ja!",
+   "Milbona",
+   "Dr. Oetker",
+   "Spar"
+  ],
+  "Käse": [
+   "Milbona",
+   "Exquisa",
+   "Milsani",
+   "Philadelphia",
+   "Arla",
+   "Géramont",
+   "Bergader",
+   "Bresso",
+   "Almette",
+   "Leerdammer",
+   "Salakis",
+   "Dovgan Family"
+  ],
+  "Mozzarella": [
+   "Milbona",
+   "Galbani",
+   "Cucina",
+   "Ja!",
+   "Deluxe",
+   "Alnatura",
+   "Zott"
+  ],
+  "Feta": [
+   "Milbona",
+   "Patros",
+   "Olympus",
+   "Salakis",
+   "Eridanous",
+   "Marka Hellas",
+   "Coop",
+   "Andechser Natur",
+   "BioBio",
+   "Lyttos"
+  ],
+  "Frischkäse": [
+   "Milbona",
+   "Exquisa",
+   "Almette",
+   "Milsani",
+   "Bresso",
+   "Gut&günstig",
+   "Ja!",
+   "Arla",
+   "Gervais",
+   "Dovgan Family",
+   "Philadelphia",
+   "Alnatura"
+  ],
+  "Eier": [
+   "Gut&günstig",
+   "Goldland",
+   "Landfreude",
+   "Ja!",
+   "BioBio",
+   "Migros",
+   "Naturaplan",
+   "S-Budget"
+  ],
+  "Pflanzendrink": [
+   "dmBio"
+  ],
+  "Toastbrot": [
+   "Golden Toast",
+   "Herzberger",
+   "Sottolestelle",
+   "Beumer & Lutum",
+   "Werz"
+  ],
+  "Baguette": [
+   "Chef Select",
+   "Gut&günstig",
+   "Ibis",
+   "Grafschafter",
+   "Meggle",
+   "Schnitzer",
+   "Lieblings",
+   "Ja!"
+  ],
+  "Brötchen": [
+   "Harry",
+   "Coppenrath & Wiese",
+   "Goldähren",
+   "K-Classic",
+   "Sinnack",
+   "Ja!",
+   "Gut&günstig",
+   "Grafschafter",
+   "dmBio",
+   "Golden Toast",
+   "Brotland",
+   "Kornmühle"
+  ],
+  "Knäckebrot": [
+   "Wasa",
+   "Alnatura",
+   "Grafschafter",
+   "Bürger",
+   "dmBio",
+   "Kornmühle",
+   "Bäckerkrönung",
+   "BioBio",
+   "Dr. Karg's",
+   "K-Bio Organic",
+   "S-Budget",
+   "Naturata"
+  ],
+  "Wraps": [
+   "Grafschafter",
+   "Old El Paso",
+   "Fuego",
+   "Poco Loco",
+   "Gut&günstig",
+   "American",
+   "Buena Comida",
+   "K-Classic",
+   "Kornmühle",
+   "Mestemacher",
+   "Trader Joe's"
+  ],
+  "Pizzaboden": [
+   "Premieur"
+  ],
+  "Hackfleisch": [
+   "Metzgerfrisch",
+   "Landjunker",
+   "Gut Ponholz",
+   "Meine Metzgerei",
+   "Butcher's Burger",
+   "Beck",
+   "Wilhelm Brandenburg",
+   "Ja!"
+  ],
+  "Hähnchen": [
+   "Frosta",
+   "Chef Select",
+   "Jütro",
+   "Original Wagner"
+  ],
+  "Putenschnitzel": [
+   "Wilhelm Brandenburg",
+   "Metzgerfrisch",
+   "Landjunker",
+   "Meine Metzgerei"
+  ],
+  "Bratwurst": [
+   "Metzgerfrisch",
+   "Grillmeister",
+   "Peas of Heaven",
+   "Meica",
+   "HoWe",
+   "Wolf"
+  ],
+  "Würstchen": [
+   "Dulano",
+   "Wiltmann",
+   "Meica",
+   "Ja!",
+   "Gut&günstig",
+   "Gut drei Eichen",
+   "Aoste",
+   "Hofmaier",
+   "Gutfried",
+   "Billie Green",
+   "Snack It",
+   "Güldenhof"
+  ],
+  "Aufschnitt": [
+   "Vemondo",
+   "Rügenwalder Mühle",
+   "Just veg!",
+   "Food for Future"
+  ],
+  "Lachs": [
+   "Sea Gold",
+   "Almare",
+   "Nautica",
+   "Gut&günstig",
+   "Almare Seafood",
+   "Krone",
+   "Ocean Sea",
+   "K-Classic",
+   "ArcticFish",
+   "Golden Seafood",
+   "Fischerstolz",
+   "Followfood"
+  ],
+  "Fischstäbchen": [
+   "Iglo",
+   "K-Classic",
+   "Golden Seafood",
+   "Sea Gold",
+   "Ja!",
+   "Frosta",
+   "Ocean Sea",
+   "Gut&günstig"
+  ],
+  "Nudeln": [
+   "Barilla",
+   "Combino",
+   "Nissin",
+   "Kania",
+   "Alnatura",
+   "Knorr",
+   "Cup Noodles",
+   "Maggi",
+   "dmBio",
+   "Reeva",
+   "Just Taste",
+   "Delverde"
+  ],
+  "Reis": [
+   "Ben's Original",
+   "Golden Sun",
+   "Alnatura",
+   "K-Classic",
+   "dmBio",
+   "Oryza",
+   "Reis-Fit",
+   "Bon-ri"
+  ],
+  "Dosentomaten": [
+   "Ja!",
+   "K-Classic",
+   "Alnatura",
+   "Cirio",
+   "Hengstenberg",
+   "Mondo Italiano",
+   "Dennree",
+   "Oro di Parma",
+   "BioBio",
+   "Baresa",
+   "Mutti",
+   "Cucina Nobile"
+  ],
+  "Tomatenmark dreifach konzentriert": [
+   "San Fabio",
+   "Cucina"
+  ],
+  "Pesto": [
+   "Barilla",
+   "Deluxe",
+   "Alnatura",
+   "Ppura",
+   "Baresa",
+   "Vemondo",
+   "Mutti",
+   "Italians Do It Better",
+   "Italiamo",
+   "Rummo",
+   "Kania",
+   "Bio Organica Italia"
+  ],
+  "Kidneybohnen": [
+   "Ja!",
+   "K-Classic",
+   "Beste Ernte",
+   "Rapunzel",
+   "dmBio",
+   "Krini",
+   "Jeden Tag",
+   "TiP",
+   "Davert",
+   "Nature's Gold"
+  ],
+  "Kichererbsen": [
+   "Alnatura",
+   "dmBio",
+   "Golden Sun",
+   "Suntat",
+   "Sol&Mar",
+   "Cirio",
+   "Hülsenreich",
+   "Ja!"
+  ],
+  "Essig": [
+   "Hengstenberg",
+   "Kühne",
+   "Mazzetti",
+   "Mautner Markhof",
+   "Ponti",
+   "Melfor",
+   "Ja!",
+   "Vinega"
+  ],
+  "Paprikapulver": [
+   "Fuchs",
+   "Kania",
+   "Le Gusto",
+   "Carat",
+   "Bremer Gewürzhandel",
+   "Hartkorn",
+   "Gut&günstig",
+   "Ostmann",
+   "Mara",
+   "Sultan",
+   "Migros Bio"
+  ],
+  "Gemüsebrühe": [
+   "Knorr",
+   "Alnatura",
+   "Maggi",
+   "dmBio",
+   "Kania",
+   "SweMa",
+   "Erntesegen",
+   "Gut&günstig",
+   "Rapunzel",
+   "Cenovis",
+   "Le Gusto",
+   "Naturata"
+  ],
+  "Senf": [
+   "Kania",
+   "Nestlé",
+   "Maille",
+   "Kühne",
+   "Develey",
+   "Thomy",
+   "Delikato",
+   "Alnatura",
+   "Löwensenf",
+   "Bautz'ner",
+   "Ja!",
+   "Händlmaier"
+  ],
+  "Ketchup": [
+   "Heinz",
+   "Kania",
+   "Hela",
+   "Felix",
+   "Werder",
+   "Delikato",
+   "Hellmann's",
+   "Ja!"
+  ],
+  "Mayonnaise": [
+   "Heinz",
+   "Nestlé",
+   "Hellmann's",
+   "Kania",
+   "Thomy",
+   "Winiary",
+   "Kewpie",
+   "Regalo",
+   "Develey",
+   "K-Classic",
+   "Alnatura"
+  ],
+  "Nuss-Nougat-Creme": [
+   "Rapunzel",
+   "Nussetti",
+   "Choco Nussa",
+   "K-Bio Organic",
+   "Alnatura",
+   "K-Classic",
+   "Zentis",
+   "Ferrero"
+  ],
+  "Erdnussbutter": [
+   "Alnatura",
+   "KoRo",
+   "Gut&günstig",
+   "Rapunzel",
+   "dmBio",
+   "Zentis",
+   "Trader Joe's",
+   "Maribel",
+   "TerraSana",
+   "Spar",
+   "Ültje",
+   "Dennree"
+  ],
+  "Cornflakes": [
+   "Kellogg's",
+   "Gut&günstig",
+   "Alnatura",
+   "dmBio",
+   "K-Bio Organic",
+   "Golden Bridge",
+   "Ja!",
+   "Kornmühle",
+   "Knusperone"
+  ],
+  "Müsli": [
+   "Kölln",
+   "Crownfield",
+   "dmBio",
+   "Alnatura",
+   "Dr. Oetker",
+   "Golden Bridge",
+   "Dr. Oetker Vitalis",
+   "Nestlé"
+  ],
+  "Gummibärchen": [
+   "Haribo",
+   "Storck",
+   "Katjes",
+   "Trolli",
+   "Gut Bio"
+  ],
+  "Kartoffelchips": [
+   "Lorenz",
+   "Funny-frisch",
+   "Lay's",
+   "Clarky's",
+   "Snack Day",
+   "K-Classic",
+   "Alnatura",
+   "PepsiCo",
+   "Chio",
+   "Bravo",
+   "Zweifel",
+   "Kelly's"
+  ],
+  "Salzstangen": [
+   "Ja!",
+   "Lorenz",
+   "Sun Snacks",
+   "Snack Day",
+   "Funny-frisch",
+   "K-Classic",
+   "Huober",
+   "Mayka"
+  ],
+  "Nüsse": [
+   "Alesto",
+   "Seeberger",
+   "Ültje",
+   "Farmer Naturals",
+   "KoRo",
+   "K-Classic",
+   "Gut&günstig",
+   "Ja!",
+   "Happy Harvest",
+   "dmBio"
+  ],
+  "Schokoriegel": [
+   "Ferrero",
+   "Kinder",
+   "Choceur",
+   "Nestlé",
+   "Milka",
+   "Duplo",
+   "Balisto",
+   "Mars",
+   "Hanuta",
+   "Corny",
+   "Knoppers",
+   "Sondey"
+  ],
+  "Mineralwasser": [
+   "Saskia",
+   "Quellbrunn",
+   "Gerolsteiner",
+   "Gut&günstig",
+   "Volvic",
+   "Naturalis",
+   "Adelholzener",
+   "Evian",
+   "Ja!",
+   "Black Forest"
+  ],
+  "Saft": [
+   "dmBio",
+   "Valensina",
+   "Alnatura",
+   "Granini",
+   "Nur Nur Natur",
+   "Albi"
+  ],
+  "Apfelschorle": [
+   "Adelholzener",
+   "Wiesgart",
+   "Stardrink",
+   "Solevita",
+   "K-Classic",
+   "Gerolsteiner",
+   "Spreequell",
+   "Jeden Tag"
+  ],
+  "Cola": [
+   "Coca-Cola",
+   "Pepsi",
+   "Paulaner",
+   "Fritz-kola",
+   "Krombacher"
+  ],
+  "Limonade": [
+   "Teinacher",
+   "Fritz-kola",
+   "Stardrink",
+   "Bad Brambacher",
+   "Adelholzener",
+   "Lammsbräu",
+   "Proviant",
+   "Vio BIO LIMO",
+   "Freeway",
+   "Libella",
+   "Menschel-Limo"
+  ],
+  "Eistee": [
+   "Pfanner",
+   "Lipton",
+   "Arizona",
+   "Waterdrop",
+   "Teekanne",
+   "Rauch",
+   "Flirtea",
+   "Coca-Cola",
+   "Migros",
+   "Durstlöscher",
+   "Fuse Tea"
+  ],
+  "Kaffee": [
+   "Nestlé",
+   "Dallmayr",
+   "Jacobs",
+   "Ja!",
+   "Bellarom",
+   "Cafèt",
+   "Nescafé",
+   "Lavazza",
+   "Barissimo",
+   "dmBio",
+   "Nespresso"
+  ],
+  "Bier": [
+   "Augustiner-Bräu",
+   "Störtebeker",
+   "Flensburger",
+   "Mönchshof",
+   "Paulaner",
+   "Rothaus",
+   "Heineken",
+   "Gösser",
+   "Beck's",
+   "Neumarkter Lammsbräu",
+   "Perlenbacher",
+   "Appenzeller Bier"
+  ],
+  "Toilettenpapier": [
+   "Samelle"
+  ],
+  "Küchenrolle": [
+   "Zewa",
+   "Floralys",
+   "Kokett"
+  ],
+  "Spülmittel": [
+   "Priva",
+   "Frosch"
+  ],
+  "Spülmaschinentabs": [
+   "Somat"
+  ],
+  "Klarspüler": [
+   "Somat",
+   "W5"
+  ],
+  "Reiniger": [
+   "Frosch",
+   "Denk Mit",
+   "Priva",
+   "K-Classic",
+   "Wepos",
+   "Sagrotan",
+   "Domol",
+   "Zekol",
+   "Dr.Beckmann",
+   "Everdrop",
+   "Gut&günstig",
+   "Blik"
+  ],
+  "Müllbeutel": [
+   "K-Classic",
+   "Swirl",
+   "Ja!",
+   "Priva",
+   "Purio",
+   "Jeden Tag",
+   "Vileda",
+   "Pely"
+  ],
+  "Brot": [
+   "Harry",
+   "Goldähren",
+   "Grafschafter",
+   "Golden Toast",
+   "Schär",
+   "Lieken",
+   "Gut&günstig",
+   "Ja!",
+   "Alnatura",
+   "Kornmühle",
+   "Lieken Urkorn"
+  ],
+  "Haferflocken": [
+   "Crownfield",
+   "Kölln",
+   "dmBio",
+   "Alnatura",
+   "Golden Bridge",
+   "enerBIO",
+   "K-Classic",
+   "Ja!",
+   "Gut&günstig",
+   "K-Bio Organic",
+   "Kornmühle",
+   "Rapunzel"
+  ],
+  "Mehl": [
+   "Belbake",
+   "dmBio",
+   "Aurora",
+   "Alnatura",
+   "Ja!"
+  ],
+  "Backpulver": [
+   "Dr. Oetker",
+   "Ja!",
+   "Ruf",
+   "Backfee",
+   "Haas",
+   "Belbake",
+   "Back Family",
+   "Alnatura",
+   "Hofer"
+  ],
+  "Thunfisch": [
+   "Saupiquet",
+   "Almare",
+   "Rio Mare",
+   "Ja!",
+   "Vier Diamanten",
+   "K-Classic",
+   "Nixe",
+   "Followfood",
+   "Almare Seafood",
+   "Dreimaster",
+   "Ortiz",
+   "Deutsche See"
+  ],
+  "Hummus Natur": [
+   "dmBio",
+   "Ja!",
+   "Nur Nur Natur",
+   "Food for Future",
+   "Alnatura"
+  ],
+  "Jodsalz mit Fluorid": [
+   "Esco",
+   "TiP",
+   "K-Classic"
+  ],
+  "Schwarzer Pfeffer gemahlen": [
+   "Ostmann",
+   "Kotányi",
+   "Carat"
+  ],
+  "Blütenhonig flüssig": [
+   "Bellafonde"
+  ],
+  "Erdnussflips": [
+   "Sun Snacks",
+   "Ja!",
+   "Gut&günstig",
+   "K-Classic",
+   "Wurzener",
+   "Lorenz"
+  ],
+  "Kekse": [
+   "Sondey",
+   "Bahlsen",
+   "Favorina",
+   "Leibniz",
+   "Mulino Bianco",
+   "Manner",
+   "Lotus",
+   "Oreo",
+   "dmBio",
+   "Ferrero",
+   "De Beukelaer",
+   "Borggreve"
+  ],
+  "Energy Drink": [
+   "Red Bull",
+   "Booster",
+   "Kong Strong",
+   "Monster",
+   "Crazy Wolf",
+   "Bullit",
+   "BULLIT Energy Drink",
+   "Rockstar"
+  ],
+  "Waschmittel": [
+   "Persil",
+   "Perwoll",
+   "Lenor",
+   "Frosch",
+   "Denk Mit",
+   "Maga",
+   "Dash",
+   "Coral",
+   "Spee",
+   "Weißer Riese",
+   "Love Nature",
+   "Planet Pure"
+  ],
+  "Zahnpasta": [
+   "Colgate",
+   "Meridol",
+   "Candida",
+   "Happybrush"
+  ],
+  "Alufolie": [
+   "Opti Home",
+   "Gut&günstig",
+   "Profissimo",
+   "Toppits"
+  ],
+  "Zwiebeln": [
+   "Kühne",
+   "Allos",
+   "Grocholl",
+   "Botato",
+   "Demeter",
+   "Markttag"
+  ],
+  "Heidelbeeren": [
+   "Freshona",
+   "Frutania"
+  ],
+  "Milchreis & Dessert": [
+   "Dr. Oetker",
+   "Ja!",
+   "Milbona",
+   "Grandiso",
+   "Gut&günstig",
+   "K-Classic",
+   "HiPP",
+   "Mondamin",
+   "Gutes Land",
+   "Desira"
+  ],
+  "Tofu": [
+   "Taifun",
+   "dmBio",
+   "Alnatura",
+   "Vemondo",
+   "K-take it veggie",
+   "Berief",
+   "enerBIO",
+   "My Vay",
+   "Omami",
+   "Unicurd"
+  ],
+  "Tee": [
+   "Teekanne",
+   "Meßmer",
+   "dmBio",
+   "Bad Heilbrunner",
+   "Lord Nelson",
+   "Alnatura",
+   "Yogi Tea",
+   "Volvic",
+   "Twinings",
+   "Westminster",
+   "Cupper",
+   "K-Classic"
+  ]
+ }
+}

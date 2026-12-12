@@ -3,6 +3,7 @@
 
 import 'package:einkaufs_optimierer/core/models/loyalty_wallet.dart';
 import 'package:einkaufs_optimierer/core/models/store.dart';
+import 'package:einkaufs_optimierer/core/services/brand_directory.dart';
 import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
 import 'package:einkaufs_optimierer/core/services/item_groups.dart';
 import 'package:einkaufs_optimierer/core/services/offer_products.dart';
@@ -158,6 +159,44 @@ void main() {
       expect(OfferProducts.brandOf('LINDT Excellence 100g', const []), 'Lindt');
       expect(ItemGroups.groupNameForText('Ritter Sport Nuss 100g'), 'Schokolade');
       expect(ItemGroups.groupNameForText('Geschenkpapier'), isNull);
+    });
+  });
+
+  ft.group('Schritt 5 C: Markenliste aus Open Food Facts', () {
+    tearDown(() => BrandDirectory.use(const {'groups': {}}));
+
+    test('Marken aus der Liste stehen hinter denen mit Preis, ohne Preis, Wahl führt zum Ende', () {
+      BrandDirectory.use({
+        'groups': {
+          'Schokolade': ['Milka', 'Lindt', 'Rapunzel'],
+        },
+      });
+      final r = Refinement(group('Schokolade'));
+      final brands = r.values(Facet.brand);
+      expect(brands.where((b) => b == 'Milka').length, 1, reason: 'keine doppelten Marken');
+      expect(brands.indexOf('Lindt'), greaterThan(brands.indexOf('Milka')), reason: 'mit Preis zuerst');
+      expect(r.isListedOnly(Facet.brand, 'Lindt'), isTrue);
+      expect(r.isListedOnly(Facet.brand, 'Milka'), isFalse);
+      expect(r.fromPrice(Facet.brand, 'Lindt'), isNull);
+
+      final lindt = r.pick(Facet.brand, 'Lindt');
+      expect(lindt.next, isNull, reason: 'ohne Produkte keine weiteren Stufen');
+      expect(lindt.label, 'Schokolade · Lindt');
+      expect(Refinement.parse('Schokolade · Lindt')?.picks[Facet.brand], 'Lindt');
+
+      // Gerechnet wird mit dem günstigsten der Warengruppe
+      final p = CatalogService.matchRawText('Schokolade · Lindt');
+      expect(group('Schokolade').products.map((x) => x.id), contains(p?.id));
+    });
+
+    test('Liste hilft, Marken in Angebotstiteln zu erkennen', () {
+      BrandDirectory.use({
+        'groups': {
+          'Schokolade': ['Lindt'],
+        },
+      });
+      expect(BrandDirectory.all, contains('Lindt'));
+      expect(BrandDirectory.forGroup('Gibt es nicht'), isEmpty);
     });
   });
 }
