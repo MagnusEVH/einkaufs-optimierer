@@ -38,16 +38,19 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Karte auf dem Handy aufgeräumt: Suchfeld „Wo gibt es …?“, eine Chip-Zeile, Namensnennung hinter ⓘ (vollständig unter Profil → Rechtliches), keine Ladenzahl.
 - Zettel-Foto: Knopf „Foto“ in „Liste einfügen“ liest gedruckte Zettel per Texterkennung im Browser (kostenlos, Bild bleibt auf dem Gerät). Handschrift weiter über iPhone Live Text.
 - Riverpod 3 (Übergangs-Import `legacy.dart` für StateNotifier).
-- Startbild: Wappen genau in der Mitte, mindestens 3 s sichtbar. Einmal am Tag 3D-Startanimation (Three.js, ``app/tool/intro3d/``): Wagen mit % sammelt auf grüner Route Angebote bei Märkten ein, Wappen schwingt am Ende ein, Zoom-Fade in die App (PR #65 live, Feinschliff auf `claude/startanimation-feinschliff`).
+- Startbild: Wappen genau in der Mitte, mindestens 3 s sichtbar. Einmal am Tag 3D-Startanimation (Three.js, ``app/tool/intro3d/``): Wagen mit % sammelt auf grüner Route Angebote bei Märkten ein, Wappen schwingt am Ende ein, Zoom-Fade in die App (PR #65 + #66, live).
 - Ausgabenbuch: Bons als Ausgabe (Endpreis, Positionen), Monat, Markt, Warengruppe (PR #61, live).
 - Tabs neu: Liste · Karte · Angebote · Ausgaben · Profil. Meine Apps als Karten-Leiste „Deine Karten“ oben im Angebote-Tab, Ausgaben als eigener Tab (PR #63).
-- Übernehmen-Knopf liest den 30-Tage-Tiefstpreis mit, Warnung bei Scheinangeboten (Branch `claude/loop-tiefstpreis-30-tage`)
+- Testlauf Angebotsquellen (12.12.): REWE, ALDI SÜD, Netto, Rossmann blocken Server-Abrufe (403/Schutzseite), Lidl-API nur Onlineshop ohne Lebensmittel, dm per robots.txt gesperrt. reverse-api-engineer bringt keinen Vorteil: [[2026-12-12 Angebotsquellen Testlauf]]
+- Produktauswahl mit „Anpassen“: Antippen legt nur das Ding an („Skyr“), „Anpassen“ führt Stufe für Stufe über Marke → Sorte → Größe (PR #67, live)
+- Übernehmen-Knopf liest den 30-Tage-Tiefstpreis mit, Warnung bei Scheinangeboten (PR #68, live)
 - Letzte Session: [[2026-12-12 Tiefstpreis 30 Tage]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
+- [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 in PR #67, Werte aus Angebotsdaten offen)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
 - [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
 - [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)
