@@ -67,14 +67,6 @@
       50% { transform: scale(1.025); }
     }
     @media (prefers-reduced-motion: reduce) { .crest { animation: none; } }
-    .spinner {
-      width: 44px;
-      height: 44px;
-      border: 3.5px solid #E2E8F0;
-      border-top: 3.5px solid #059669;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
     .loading-text {
       position: absolute;
       top: calc(100% + 28px);
@@ -109,9 +101,92 @@
       font-size: 15px;
       font-family: inherit;
     }
-    @keyframes spin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
+
+    /* Startanimation, einmal am Tag (Klasse .intro setzt das Skript unten).
+       3D-Szene (Three.js, app/web/intro3d.js, Quelle app/tool/intro3d/):
+       Einkaufswagen mit plastischem Prozentzeichen fährt eine minimalistische
+       Einkaufsstraße hinauf, Läden und Windlinien ziehen vorbei. Das Wappen ist
+       während der Fahrt unsichtbar und schwingt erst beim Abbremsen per
+       Liquid-Warp in seine scharfe Form ein. Danach zieht das Startbild nach
+       oben weg, darunter die Liste. Sonst bleibt alles wie bisher. */
+    #loading-container.intro { background: #F3EEE6; overflow: hidden; }
+    .intro3d {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+    }
+    /* Feine Körnung über der Szene für Haptik */
+    #loading-container.intro::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.08;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .1 0 0 0 0 .08 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+    /* Wappen und Schriftzug sitzen in der Startanimation etwas höher, mit
+       Luft über dem Wagen */
+    .intro .splash { z-index: 2; transform: translateY(-11vh); transform: translateY(-11svh); }
+    .intro #stuck { z-index: 3; }
+    /* Weicher, heller Hof hinter Wappen und Schriftzug, damit beides vor der
+       Straße ruhig steht */
+    .intro .splash::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 440px;
+      height: 460px;
+      margin: -200px 0 0 -220px;
+      z-index: -1;
+      background: radial-gradient(closest-side, rgba(248, 246, 242, 0.9), rgba(248, 246, 242, 0.55) 55%, rgba(248, 246, 242, 0));
+      opacity: 0;
+      transition: opacity 0.9s ease-out;
+    }
+    .intro.reveal .splash::before { opacity: 1; }
+    .intro .crest, .intro .loading-text { opacity: 0; animation: none; }
+    .intro.reveal .crest {
+      animation: crestReveal 1.1s cubic-bezier(.2, .8, .2, 1) forwards,
+                 breathe 2.4s ease-in-out 1.1s infinite;
+    }
+    .intro .crest {
+      filter: drop-shadow(0 1px 2px rgba(60, 30, 20, 0.16))
+              drop-shadow(0 10px 18px rgba(60, 30, 20, 0.12));
+    }
+    .intro .loading-text {
+      top: calc(100% + 22px);
+      width: 420px;
+      margin-left: -210px;
+      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Roboto, sans-serif;
+      font-size: clamp(26px, 8vw, 34px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      color: #241A16;
+      text-shadow: 0 1px 0 rgba(255, 252, 246, 0.8);
+    }
+    .intro .loading-text::after {
+      content: "";
+      display: block;
+      width: 36px;
+      height: 2px;
+      margin: 12px auto 0;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #9C2F2C, #C49A4A);
+    }
+    .intro.reveal .loading-text { animation: rise 0.7s cubic-bezier(.2, .8, .2, 1) 0.35s both; }
+    @keyframes crestReveal {
+      from { opacity: 0; transform: scale(1.08); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
     }
   </style>
 </head>
@@ -120,6 +195,13 @@
     <div class="splash">
       <img class="crest" src="icons/wappen-512.png" alt="">
       <div class="loading-text">Einkaufs-Optimierer</div>
+      <!-- Warp-Filter für das Wappen im Fahrtwind (Stärke setzt das Skript) -->
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <filter id="warp" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence id="warp-turb" type="fractalNoise" baseFrequency="0.012 0.035" numOctaves="2" seed="4" result="n"/>
+          <feDisplacementMap id="warp-disp" in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/>
+        </filter>
+      </svg>
     </div>
     <div id="stuck">
       Das dauert ungewöhnlich lange. Oft hängt noch eine alte Version im Zwischenspeicher.
@@ -154,16 +236,99 @@
     // Startbild mindestens 3 s ab Seitenstart zeigen (Wunsch Magnus 02.12.),
     // auch wenn die App schneller bereit ist. Die App startet darunter schon.
     var SPLASH_MIN_MS = 3000;
+
+    // Startanimation einmal am Tag (Wunsch Magnus 12.12.), danach das
+    // bisherige Startbild. Nicht bei "Bewegung reduzieren". ?intro=1 erzwingt
+    // sie zum Testen.
+    var intro = false;
+    try {
+      var d = new Date();
+      var today = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var forced = /[?&]intro=1/.test(location.search);
+      if (forced || (!calm && localStorage.getItem('eo_intro_day') !== today)) {
+        intro = true;
+        localStorage.setItem('eo_intro_day', today);
+      }
+    } catch (e) {}
+    var introRun = null, introFailed = false, introHoldUntil = intro ? Infinity : 0;
+    var flutterReady = false, leaving = false;
+    var box = document.getElementById('loading-container');
+    if (intro) {
+      box.classList.add('intro');
+      SPLASH_MIN_MS = 0;
+      // Lädt die 3D-Szene nicht (alter Browser, kein WebGL, Netz), gibt es
+      // das bisherige Startbild.
+      var introFallback = function () {
+        if (introRun || introFailed) return;
+        introFailed = true;
+        box.classList.remove('intro');
+        introHoldUntil = 0;
+        tryLeave();
+      };
+      var introTimer = setTimeout(introFallback, 2500);
+      import('./intro3d.js').then(function (m) {
+        if (introFailed || !box.isConnected) return;
+        clearTimeout(introTimer);
+        introRun = m.start(box, { onArrive: revealLogo });
+        setTimeout(revealLogo, 3200); // Sicherheitsnetz
+      }).catch(introFallback);
+    }
+
+    // Finale: Das Wappen schwingt mit dem letzten Luftzug des abbremsenden
+    // Wagens per Liquid-Warp in seine scharfe Form ein.
+    var revealed = false;
+    function revealLogo() {
+      if (revealed || !box.isConnected) return;
+      revealed = true;
+      box.classList.add('reveal');
+      var crest = box.querySelector('.crest');
+      var disp = document.getElementById('warp-disp');
+      var turb = document.getElementById('warp-turb');
+      var t0 = performance.now(), DUR = 1600;
+      crest.style.filter = 'url(#warp) drop-shadow(0 1px 2px rgba(60, 30, 20, 0.16)) drop-shadow(0 10px 18px rgba(60, 30, 20, 0.12))';
+      (function warp(now) {
+        var p = Math.min(1, (now - t0) / DUR);
+        // geschmeidig: kräftiger Luftzug am Anfang, weich gedämpftes Einschwingen
+        var s = 26 * Math.pow(1 - p, 2.2) * (0.72 + 0.28 * Math.cos(p * 11));
+        disp.setAttribute('scale', Math.max(0, s).toFixed(2));
+        turb.setAttribute('baseFrequency', (0.012 + 0.004 * Math.sin(p * 9)).toFixed(4) + ' ' + (0.035 + 0.01 * Math.cos(p * 7)).toFixed(4));
+        if (p < 1) requestAnimationFrame(warp);
+        else crest.style.filter = '';
+      })(t0);
+      introHoldUntil = performance.now() + 1900;
+      tryLeave();
+    }
+
+    function tryLeave() {
+      if (!flutterReady || leaving || introHoldUntil === Infinity) return;
+      leaving = true;
+      var now = performance.now();
+      setTimeout(leaveSplash, Math.max(0, SPLASH_MIN_MS - now, introHoldUntil - now));
+    }
+
+    function leaveSplash() {
+      var el = document.getElementById('loading-container');
+      if (!el) return;
+      el.style.pointerEvents = 'none';
+      if (introRun) {
+        // Wagen gibt Gas, das Startbild zieht nach oben weg
+        introRun.leave();
+        setTimeout(function () {
+          el.style.transition = 'transform 0.7s cubic-bezier(.7, 0, .25, 1)';
+          el.style.transform = 'translate3d(0,-100%,0)';
+        }, 150);
+        setTimeout(function () { introRun.stop(); el.remove(); }, 900);
+      } else {
+        el.style.opacity = '0';
+        setTimeout(function () { el.remove(); }, 400);
+      }
+    }
+
     window.addEventListener('flutter-first-frame', function () {
       started = true;
-      var wait = Math.max(0, SPLASH_MIN_MS - performance.now());
-      setTimeout(function () {
-        var el = document.getElementById('loading-container');
-        if (!el) return;
-        el.style.opacity = '0';
-        el.style.pointerEvents = 'none';
-        setTimeout(function () { el.remove(); }, 400);
-      }, wait);
+      flutterReady = true;
+      tryLeave();
     });
   </script>
 

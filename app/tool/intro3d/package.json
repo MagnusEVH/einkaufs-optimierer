@@ -1,0 +1,14 @@
+{
+  "name": "intro3d",
+  "private": true,
+  "description": "3D-Startanimation (Three.js) fuer app/web/index.html. Bauen: npm ci && npm run build",
+  "scripts": {
+    "build": "esbuild intro3d.js --bundle --format=esm --minify --legal-comments=inline --target=es2020,safari15 --outfile=../../web/intro3d.js"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
