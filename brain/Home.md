@@ -38,10 +38,10 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Karte auf dem Handy aufgeräumt: Suchfeld „Wo gibt es …?“, eine Chip-Zeile, Namensnennung hinter ⓘ (vollständig unter Profil → Rechtliches), keine Ladenzahl.
 - Zettel-Foto: Knopf „Foto“ in „Liste einfügen“ liest gedruckte Zettel per Texterkennung im Browser (kostenlos, Bild bleibt auf dem Gerät). Handschrift weiter über iPhone Live Text.
 - Riverpod 3 (Übergangs-Import `legacy.dart` für StateNotifier).
-- Startbild: Wappen genau in der Mitte, mindestens 3 s sichtbar.
+- Startbild: Wappen genau in der Mitte, mindestens 3 s sichtbar. Einmal am Tag Startanimation (Wagen mit % fährt zum Laden, Übergang in die Liste), Branch `claude/startanimation`.
 - Ausgabenbuch: Bons als Ausgabe (Endpreis, Positionen), Monat, Markt, Warengruppe (PR #61, live).
 - Tabs neu: Liste · Karte · Angebote · Ausgaben · Profil. Meine Apps als Karten-Leiste „Deine Karten“ oben im Angebote-Tab, Ausgaben als eigener Tab (PR #63).
-- Letzte Session: [[2026-12-06 Tabs umgebaut]]
+- Letzte Session: [[2026-12-12 Startanimation]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

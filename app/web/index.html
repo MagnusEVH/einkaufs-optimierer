@@ -113,13 +113,143 @@
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
     }
+
+    /* Startanimation, einmal am Tag (Klasse .intro setzt das Skript unten).
+       Ablauf ca. 4,6 s wie im Vorbild-Reel: Ringe zeichnen sich ums Wappen,
+       Schriftzug erscheint, Straße und Laden bauen sich auf, der Wagen mit
+       Prozentzeichen fährt hinein, das Startbild zieht sich in die Ladentür
+       zusammen und gibt die Liste frei. Sonst bleibt alles wie bisher. */
+    .rings, .scene { display: none; }
+    .intro .rings, .intro .scene { display: block; }
+    .rings {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 150%;
+      height: auto;
+      transform: translate(-50%, -50%);
+      overflow: visible;
+      pointer-events: none;
+      animation: fadeOut 0.5s ease-in 1.5s forwards;
+    }
+    .rings circle {
+      fill: none;
+      stroke: #B08D57;
+      stroke-linecap: round;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: draw 0.9s cubic-bezier(.6, 0, .2, 1) forwards;
+    }
+    .rings circle:nth-child(2) { animation-delay: 0.15s; }
+    .scene {
+      position: absolute;
+      top: calc(100% + 64px);
+      left: 50%;
+      width: min(340px, 86vw);
+      margin-left: calc(min(340px, 86vw) / -2);
+      height: auto;
+      overflow: visible;
+    }
+    .intro .crest {
+      animation: crestIn 0.7s cubic-bezier(.2, .8, .2, 1) both,
+                 breathe 2.4s ease-in-out 0.7s infinite;
+    }
+    .intro .loading-text { animation: rise 0.5s ease-out 0.6s both; }
+    .road {
+      stroke: #5E554A;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: draw 0.6s ease-out 0.8s forwards;
+    }
+    .lane {
+      stroke: #C9BFB1;
+      stroke-width: 2;
+      stroke-dasharray: 10 10;
+      opacity: 0;
+      animation: fadeIn 0.4s ease-out 1.1s forwards;
+    }
+    .shop {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      opacity: 0;
+      animation: popUp 0.5s cubic-bezier(.2, .9, .3, 1.3) 1.1s forwards;
+    }
+    .door { animation: doorLight 0.5s ease-out 3.4s forwards; }
+    .cart-move {
+      opacity: 0;
+      animation: fadeIn 0.2s ease-out 1.3s forwards,
+                 drive 1.9s cubic-bezier(.45, 0, .3, 1) 1.4s forwards;
+    }
+    .cart {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      animation: bob 0.3s ease-in-out 1.4s 6,
+                 enter 0.4s ease-in 3.3s forwards;
+    }
+    .wheel {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: roll 0.35s linear 1.4s 5;
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes fadeIn { to { opacity: 1; } }
+    @keyframes fadeOut { to { opacity: 0; } }
+    @keyframes crestIn {
+      from { opacity: 0; transform: scale(0.86); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes popUp {
+      from { opacity: 0; transform: scaleY(0.4); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes drive {
+      from { transform: translateX(0); }
+      to { transform: translateX(262px); }
+    }
+    @keyframes bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-1.5px); }
+    }
+    @keyframes enter { to { opacity: 0; transform: scale(0.5); } }
+    @keyframes roll { to { transform: rotate(360deg); } }
+    @keyframes doorLight { to { fill: #F2C14E; } }
   </style>
 </head>
 <body>
   <div id="loading-container">
     <div class="splash">
+      <svg class="rings" viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="78" pathLength="1" stroke-width="1.2" transform="rotate(-90 100 100)"/>
+        <circle cx="100" cy="100" r="88" pathLength="1" stroke-width="0.8" transform="rotate(90 100 100)"/>
+      </svg>
       <img class="crest" src="icons/wappen-512.png" alt="">
       <div class="loading-text">Einkaufs-Optimierer</div>
+      <svg class="scene" viewBox="0 0 340 96" aria-hidden="true">
+        <line class="lane" x1="14" y1="88" x2="326" y2="88"/>
+        <line class="road" x1="6" y1="80" x2="334" y2="80" pathLength="1"/>
+        <g class="shop">
+          <rect x="258" y="38" width="66" height="42" rx="2" fill="#FFFDF9" stroke="#5E554A" stroke-width="2.5"/>
+          <path d="M252 38 L264 22 H318 L330 38 Z" fill="#047857" stroke="#5E554A" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M276 22 L272 38 M291 22 V38 M306 22 L310 38" stroke="#FFFDF9" stroke-width="5"/>
+          <rect x="266" y="47" width="14" height="12" rx="1.5" fill="#E8E1D6"/>
+          <rect class="door" x="284" y="52" width="20" height="28" rx="1.5" fill="#5E554A"/>
+          <rect x="308" y="47" width="10" height="12" rx="1.5" fill="#E8E1D6"/>
+        </g>
+        <g class="cart-move">
+          <g class="cart">
+            <path d="M8 44 H16 L22 70 H50 L56 50 H18" fill="none" stroke="#1F1B16" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="37" y="66" text-anchor="middle" font-size="15" font-weight="700" fill="#047857" font-family="-apple-system, Segoe UI, Roboto, sans-serif">%</text>
+            <g class="wheel"><circle cx="27" cy="76" r="4" fill="#FFFDF9" stroke="#1F1B16" stroke-width="2.4"/><line x1="27" y1="73" x2="27" y2="79" stroke="#1F1B16" stroke-width="1.4"/></g>
+            <g class="wheel"><circle cx="46" cy="76" r="4" fill="#FFFDF9" stroke="#1F1B16" stroke-width="2.4"/><line x1="46" y1="73" x2="46" y2="79" stroke="#1F1B16" stroke-width="1.4"/></g>
+          </g>
+        </g>
+      </svg>
     </div>
     <div id="stuck">
       Das dauert ungewöhnlich lange. Oft hängt noch eine alte Version im Zwischenspeicher.
@@ -154,15 +284,48 @@
     // Startbild mindestens 3 s ab Seitenstart zeigen (Wunsch Magnus 02.12.),
     // auch wenn die App schneller bereit ist. Die App startet darunter schon.
     var SPLASH_MIN_MS = 3000;
+
+    // Startanimation einmal am Tag (Wunsch Magnus 12.12.), danach das
+    // bisherige Startbild. Nicht bei "Bewegung reduzieren". ?intro=1 erzwingt
+    // sie zum Testen.
+    var intro = false;
+    try {
+      var d = new Date();
+      var today = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var forced = /[?&]intro=1/.test(location.search);
+      if (forced || (!calm && localStorage.getItem('eo_intro_day') !== today)) {
+        intro = true;
+        localStorage.setItem('eo_intro_day', today);
+      }
+    } catch (e) {}
+    if (intro) {
+      document.getElementById('loading-container').classList.add('intro');
+      SPLASH_MIN_MS = 4400;
+    }
+
     window.addEventListener('flutter-first-frame', function () {
       started = true;
       var wait = Math.max(0, SPLASH_MIN_MS - performance.now());
       setTimeout(function () {
         var el = document.getElementById('loading-container');
         if (!el) return;
-        el.style.opacity = '0';
         el.style.pointerEvents = 'none';
-        setTimeout(function () { el.remove(); }, 400);
+        var door = intro && el.querySelector('.door');
+        if (door) {
+          // Startbild zieht sich in die Ladentür zusammen, darunter die Liste.
+          var r = door.getBoundingClientRect();
+          var at = 'at ' + Math.round(r.left + r.width / 2) + 'px ' + Math.round(r.top + r.height / 2) + 'px';
+          var full = 'circle(150% ' + at + ')';
+          el.style.clipPath = el.style.webkitClipPath = full;
+          el.getBoundingClientRect();
+          el.style.transition = 'clip-path 0.6s cubic-bezier(.7, 0, .3, 1), -webkit-clip-path 0.6s cubic-bezier(.7, 0, .3, 1)';
+          el.style.clipPath = el.style.webkitClipPath = 'circle(0px ' + at + ')';
+          setTimeout(function () { el.remove(); }, 650);
+        } else {
+          el.style.opacity = '0';
+          setTimeout(function () { el.remove(); }, 400);
+        }
       }, wait);
     });
   </script>
