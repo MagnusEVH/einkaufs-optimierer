@@ -19,6 +19,7 @@ import '../../core/services/catalog_service.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/list_sync.dart';
 import '../../core/services/preferences_storage.dart';
+import '../../core/services/product_facets.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/telemetry.dart';
 
@@ -313,6 +314,26 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
     }
     _setItems(state.items
         .map((it) => it.id != id ? it : it.withVariant(product, fallback: CatalogService.matchRawText(it.rawText)))
+        .toList());
+  }
+
+  /// Anpassen: Marke, Sorte, Größe Stufe für Stufe. Der Name auf der Liste
+  /// zeigt die Wahl ("Schokolade · Milka Alpenmilch"); ist sie eindeutig,
+  /// wird das Produkt fest gewählt, sonst sucht die App darin das günstigste.
+  void refine(String id, Refinement choice) {
+    final unique = choice.unique;
+    if (unique != null) CatalogService.recordUsage(unique.id);
+    Telemetry.track('item_refined', props: {'depth': choice.picks.length, 'unique': unique != null});
+    final label = choice.label;
+    final s = _sync;
+    if (s != null) {
+      s.patch(id, {'raw_text': label, 'product_id': unique?.id});
+      return;
+    }
+    _setItems(state.items
+        .map((it) => it.id != id
+            ? it
+            : it.copyWith(rawText: label).withVariant(unique, fallback: CatalogService.matchRawText(label)))
         .toList());
   }
 

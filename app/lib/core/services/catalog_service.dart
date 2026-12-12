@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/product.dart';
 import 'preferences_storage.dart';
+import 'product_facets.dart';
 
 class CatalogService {
   static List<Product> _cachedProducts = [];
@@ -274,6 +275,12 @@ class CatalogService {
     String brandPreference = 'prefer_private_label',
     String bioPreference = 'neutral',
   }) {
+    // "Schokolade · Milka": nur unter den Produkten der Wahl suchen
+    final refined = Refinement.parse(rawText);
+    if (refined != null && refined.isRefined) {
+      final inChoice = refined.products;
+      if (inChoice.isNotEmpty) return _applyPreferences(inChoice, brandPreference, bioPreference);
+    }
     final match = matchCandidates(rawText);
     if (match.level == MatchLevel.none || match.level == MatchLevel.compound) return null;
     final candidates = match.candidates;
