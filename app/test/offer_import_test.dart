@@ -11,6 +11,8 @@ import 'package:einkaufs_optimierer/core/services/offer_import_service.dart';
 import 'package:einkaufs_optimierer/core/services/optimizer_service.dart';
 import 'package:einkaufs_optimierer/core/services/preferences_storage.dart';
 import 'package:einkaufs_optimierer/core/services/wallet_service.dart';
+import 'package:einkaufs_optimierer/features/wallet/wallet_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -149,6 +151,45 @@ void main() {
     expect(offers.first.notReallyCheaper, isTrue);
     final again = WeeklyOffer.fromJson(offers.first.toJson());
     expect(again.lowest30Cents, 179);
+  });
+
+  test('Scheinangebot: ehrlicher Rabatt gegen das 30-Tage-Tief, in der Anzeige ans Ende', () {
+    WeeklyOffer o(String id, int price, {int? low}) => WeeklyOffer(
+          id: id,
+          chain: SupermarketChain.rewe,
+          productName: id,
+          title: id,
+          discountPriceCents: price,
+          regularPriceCents: 265,
+          discountPercent: 25,
+          lowest30Cents: low,
+        );
+    final fake = o('fake', 199, low: 179);
+    final real = o('real', 159, low: 199);
+    final unknown = o('unknown', 199);
+    expect(fake.honestDiscountPercent, 0);
+    expect(real.honestDiscountPercent, 20, reason: '1,59 € statt Tief 1,99 €');
+    expect(unknown.honestDiscountPercent, 25, reason: 'ohne Tiefstpreis der angegebene Rabatt');
+    expect(WeeklyOffer.realDealsFirst([fake, real, unknown]).map((x) => x.id), ['real', 'unknown', 'fake']);
+  });
+
+  testWidgets('Rabatt-Plakette: Scheinangebot ohne Prozente, echtes mit ehrlichem Rabatt', (tester) async {
+    WeeklyOffer o(String id, int price, int low) => WeeklyOffer(
+          id: id,
+          chain: SupermarketChain.rewe,
+          productName: id,
+          title: id,
+          discountPriceCents: price,
+          regularPriceCents: 265,
+          discountPercent: 40,
+          lowest30Cents: low,
+        );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Column(children: [OfferBadge(o('fake', 199, 179)), OfferBadge(o('real', 159, 199))])),
+    ));
+    expect(find.text('kein\nTiefpreis'), findsOneWidget);
+    expect(find.text('−20 %'), findsOneWidget, reason: '1,59 € gegen Tief 1,99 €, nicht die beworbenen 40 %');
+    expect(find.text('−40 %'), findsNothing);
   });
 
   test('gemerkte Zuordnung greift beim nächsten Import', () async {

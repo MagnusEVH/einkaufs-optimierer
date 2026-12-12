@@ -219,6 +219,23 @@ class WeeklyOffer {
   /// Kein echter Tiefpreis: in den letzten 30 Tagen schon so günstig.
   bool get notReallyCheaper => lowest30Cents != null && discountPriceCents >= lowest30Cents!;
 
+  /// Rabatt gegenüber dem 30-Tage-Tiefstpreis (so verlangt es die
+  /// Preisangabenverordnung). Ohne bekannten Tiefstpreis der angegebene
+  /// Rabatt, bei Scheinangeboten 0.
+  int get honestDiscountPercent {
+    final low = lowest30Cents;
+    if (low == null || low <= 0) return discountPercent;
+    if (discountPriceCents >= low) return 0;
+    return ((low - discountPriceCents) * 100 / low).round();
+  }
+
+  /// Für die Anzeige: echte Angebote zuerst, Scheinangebote ans Ende.
+  /// Sonst bleibt die Reihenfolge, wie sie ist.
+  static List<WeeklyOffer> realDealsFirst(Iterable<WeeklyOffer> offers) => [
+        ...offers.where((o) => !o.notReallyCheaper),
+        ...offers.where((o) => o.notReallyCheaper),
+      ];
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'chain': chain.name,
