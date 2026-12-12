@@ -21,6 +21,8 @@ class LegalScreen extends StatelessWidget {
         'https://www.esri.com/en-us/legal/terms/full-master-agreement'),
     ('Wege für die Arbeitsroute', 'Straßenentfernungen und Adresssuche: openrouteservice.org by HeiGIT, '
         'Daten © OpenStreetMap-Mitwirkende.', 'https://openrouteservice.org/terms-of-service/'),
+    ('Marken bei „Anpassen“', 'Markenliste aus Open Food Facts, verfügbar unter der Open Database License (ODbL 1.0).',
+        'https://world.openfoodfacts.org/terms-of-use'),
   ];
 
   @override

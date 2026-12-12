@@ -10,6 +10,7 @@
 // Produkt. Beides gleicht die gemeinsame Liste schon heute ab.
 
 import '../models/product.dart';
+import 'brand_directory.dart';
 import 'item_groups.dart';
 import 'offer_products.dart';
 
@@ -93,8 +94,20 @@ class Refinement {
       if (!best.containsKey(v) || price < best[v]!) best[v] = price;
     }
     final out = best.keys.toList()..sort((a, b) => best[a]!.compareTo(best[b]!));
+    // Marken aus Open Food Facts (ohne Preis) hinten an, solange die Marke
+    // noch offen ist
+    if (f == Facet.brand && !picks.containsKey(Facet.brand)) {
+      final known = {for (final v in out) v.toLowerCase()};
+      for (final b in BrandDirectory.forGroup(group.name)) {
+        if (known.add(b.toLowerCase())) out.add(b);
+      }
+    }
     return out;
   }
+
+  /// Wert nur aus der Markenliste: kein Produkt mit Preis dazu.
+  bool isListedOnly(Facet f, String value) =>
+      f == Facet.brand && !products.any((p) => valueOf(group, p, f) == value);
 
   /// Günstigster Preis für einen Wert auf einer Stufe (Cent).
   int? fromPrice(Facet f, String value) {

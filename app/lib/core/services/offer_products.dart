@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/loyalty_wallet.dart';
 import '../models/product.dart';
+import 'brand_directory.dart';
 import 'catalog_service.dart';
 import 'item_groups.dart';
 import 'wallet_service.dart';
@@ -72,9 +73,9 @@ class OfferProducts {
     return out;
   }
 
-  /// Marken aus dem Katalog, längste zuerst ("Ritter Sport" vor "Ritter").
+  /// Marken aus Katalog und Markenliste, längste zuerst ("Ritter Sport" vor "Ritter").
   static List<String> _knownBrands() {
-    final set = <String>{};
+    final set = <String>{...BrandDirectory.all};
     for (final p in CatalogService.products) {
       final b = p.brand?.trim() ?? '';
       if (b.isNotEmpty && b != 'Eigenmarke' && !p.isPrivateLabel) set.add(b);
