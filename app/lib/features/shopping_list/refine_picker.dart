@@ -93,7 +93,7 @@ class _RefinePickerState extends State<RefinePicker> {
           ChoiceRow(
             key: Key('refine_${next.name}_$v'),
             title: v,
-            subtitle: _offerNote(_r.offerOnlyChains(next, v)),
+            subtitle: _r.isListedOnly(next, v) ? 'Noch ohne Preis' : _offerNote(_r.offerOnlyChains(next, v)),
             price: switch (_r.fromPrice(next, v)) {
               null => null,
               final c => _r.pick(next, v).unique != null ? formatCents(c) : 'ab ${formatCents(c)}',
@@ -150,7 +150,10 @@ class _Done extends StatelessWidget {
     final price = refinement.fromPriceAll;
     final detail = unique != null
         ? [unique.name, if (price != null) formatCents(price)].join(' · ')
-        : [
+        : refinement.products.isEmpty
+            // Marke nur aus der Markenliste: kein eigener Preis
+            ? 'Noch ohne Preis, gerechnet wird mit dem günstigsten Angebot für ${refinement.group.name}'
+            : [
             '${refinement.products.length} passende Produkte',
             if (price != null) 'ab ${formatCents(price)}',
           ].join(' · ');
