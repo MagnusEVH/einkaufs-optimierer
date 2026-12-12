@@ -46,6 +46,17 @@ Branch `claude/startanimation`.
 - Gelernt: Umgebungslicht (RoomEnvironment) für die ganze Szene überstrahlt alle Schatten auf matten Flächen. Spiegelungen deshalb nur je Material (Chrom, Lack, Bronze). Nach Änderung der Schattenkamera `updateProjectionMatrix()` aufrufen. `PCFSoftShadowMap` gibt es in Three.js 0.187 nicht mehr
 - Geprüft im Browser (Quer- und Hochformat 390×700) und im Release-Build. Paket 145 KB gezippt
 
+## Runde 5: Feinschliff (Branch `claude/startanimation-feinschliff`)
+- Kein Aufblitzen: Ob die Animation läuft, entscheidet ein Skript im Seitenkopf (Klasse `intro` an `<html>`), das Overlay steht ab dem ersten Bild. 3D-Modul per `modulepreload` sofort geladen, Notfall nach 4 s
+- Takt über `THREE.Timer` (deltaTime; `THREE.Clock` ist in 0.187 veraltet), Pixeldichte höchstens 1,5
+- Wappen ohne SVG-Filter: CSS-Keyframes mit Neigung (rotateX/Y), Scherung und Federn, nur transform/opacity
+- Märkte unterscheidbar: Markisen und leuchtende Ladenschilder in Rot, Sonnengelb, Tiefblau
+- Gläserne Preis-Schilder (−30 %, Bestpreis, ★ Top) ploppen neben den Märkten auf und werden in den Wagen gezogen
+- Leuchtende Routenlinie in Tannengrün (#046A38) mittig, helle Impulse laufen voraus
+- Bewegung bis zum Schluss: Straße rollt langsam weiter, Kamera schwebt (Dolly, Drift), Prozentzeichen schwebt und dreht sich
+- Untertitel „Smarte Preise. Optimierte Route.“, Abschluss als Zoom-Fade (Szene zoomt heran, Overlay blendet aus)
+- Geprüft im Browser (Quer- und Hochformat) und im Release-Build
+
 ## Offen
 - Auf dem iPhone (Home-Bildschirm-App) ansehen, vor allem den Übergang
 
