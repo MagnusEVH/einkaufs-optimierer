@@ -50,7 +50,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Carto-Key-Rotation]] – hoch, Aufgabe für den Nutzer
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
-- [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 in PR #67, Werte aus Angebotsdaten offen)
+- [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 live mit PR #67, Werte aus Angebotsdaten offen)
+- [[Preisverlauf]] – mittel, in Arbeit (umgesetzt in PR #69, Migration live offen)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
 - [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
 - [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)

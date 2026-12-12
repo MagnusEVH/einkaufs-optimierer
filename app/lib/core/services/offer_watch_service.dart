@@ -3,7 +3,7 @@
 // Angebotsmelder: gemerkte Produkte (Marke + Produkt + PLZ) und die Angebote
 // dazu. Gesucht und täglich abgeglichen wird in der Supabase-Funktion
 // "angebotsmelder" (Quelle: marktguru, inoffiziell). Die App liest nur die
-// Tabellen offer_watches und offer_hits (RLS: nur eigene).
+// Tabellen offer_watches, offer_hits und offer_price_history (RLS: nur eigene).
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -102,6 +102,54 @@ class OfferHit {
   }
 }
 
+/// Preisverlauf eines gemerkten Produkts: Wie günstig war es früher?
+/// Vergleicht die laufenden Angebote mit allen früheren aus dem Verlauf.
+@immutable
+class PriceTrend {
+  /// Günstigstes frühere Angebot (vor den laufenden), null = keins bekannt.
+  final OfferHit? previousLow;
+
+  /// Seit wann es Verlaufsdaten gibt.
+  final DateTime? since;
+
+  /// Günstigster laufender Preis.
+  final int? currentCents;
+
+  const PriceTrend({this.previousLow, this.since, this.currentCents});
+
+  /// Mindestens so lange muss der Verlauf reichen, damit "so günstig wie lange
+  /// nicht" etwas aussagt.
+  static const minWeeks = 4;
+
+  static PriceTrend of(List<OfferHit> history, List<OfferHit> current, DateTime now) {
+    final currentIds = {for (final h in current) h.offerId};
+    final past = history.where((h) => !currentIds.contains(h.offerId) && h.priceCents != null && !h.isCurrent(now) && !h.isUpcoming(now)).toList();
+    DateTime? since;
+    for (final h in history) {
+      final d = h.validFrom ?? h.foundAt;
+      if (d != null && (since == null || d.isBefore(since))) since = d;
+    }
+    OfferHit? low;
+    for (final h in past) {
+      if (low == null || h.priceCents! < low.priceCents!) low = h;
+    }
+    final prices = [for (final h in current) if (h.priceCents != null) h.priceCents!];
+    return PriceTrend(
+      previousLow: low,
+      since: since,
+      currentCents: prices.isEmpty ? null : prices.reduce((a, b) => a < b ? a : b),
+    );
+  }
+
+  /// Wochen mit Verlaufsdaten bis [now].
+  int weeks(DateTime now) => since == null ? 0 : now.difference(since!).inDays ~/ 7;
+
+  /// Laufendes Angebot ist mindestens so günstig wie alles davor, und der
+  /// Verlauf reicht lang genug zurück.
+  bool isBestFor(DateTime now) =>
+      currentCents != null && weeks(now) >= minWeeks && (previousLow == null || currentCents! <= previousLow!.priceCents!);
+}
+
 /// Suchergebnis: Marke + Produkt mit den Angeboten dazu (günstigstes zuerst).
 @immutable
 class OfferGroup {
@@ -145,6 +193,17 @@ class OfferWatchApi {
         final rows = await _c.from('offer_hits').select().or('valid_to.is.null,valid_to.gte.$today').order('price_cents');
         return [for (final r in rows) OfferHit.fromJson(r)];
       });
+
+  /// Preisverlauf der gemerkten Produkte (letzte 2 Jahre). Fehlt die Tabelle
+  /// auf dem Server noch (Migration nicht eingespielt), gibt es einfach keinen.
+  Future<List<OfferHit>> history() async {
+    try {
+      final rows = await _c.from('offer_price_history').select().order('valid_from');
+      return [for (final r in rows) OfferHit.fromJson(r)];
+    } catch (_) {
+      return const [];
+    }
+  }
 
   Future<List<OfferGroup>> search(String query, String zip) => _guard(() async {
         try {

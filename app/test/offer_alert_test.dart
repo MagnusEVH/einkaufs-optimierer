@@ -35,6 +35,7 @@ class FakeOfferApi extends OfferWatchApi {
   final calls = <String>[];
   final watchList = <OfferWatch>[];
   List<OfferHit> hitList = [];
+  List<OfferHit> historyList = [];
   List<OfferGroup> groups = [];
   String? zip;
 
@@ -48,6 +49,8 @@ class FakeOfferApi extends OfferWatchApi {
   Future<List<OfferWatch>> watches() async => List.of(watchList);
   @override
   Future<List<OfferHit>> hits() async => hitList;
+  @override
+  Future<List<OfferHit>> history() async => historyList;
   @override
   Future<List<OfferGroup>> search(String query, String zip) async {
     calls.add('search $query $zip');
@@ -116,6 +119,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, contains('remove w2'));
     expect(find.text('Red Bull · Energy Drink'), findsNothing);
+  });
+
+  test('Preisverlauf: Tiefstpreis davor, "so günstig wie lange nicht" erst ab 4 Wochen Daten', () {
+    final old1 = hit(10, 'Penny', 89, from: DateTime(2026, 9, 1), to: DateTime(2026, 9, 6));
+    final old2 = hit(11, 'REWE', 109, from: DateTime(2026, 10, 6), to: DateTime(2026, 10, 11));
+    final cur = hit(1, 'REWE', 99);
+    final t = PriceTrend.of([old1, old2, cur], [cur], now);
+    expect(t.previousLow?.priceCents, 89);
+    expect(t.previousLow?.chainLabel, 'Penny');
+    expect(t.weeks(now), greaterThanOrEqualTo(12));
+    expect(t.isBestFor(now), isFalse, reason: '0,99 € ist teurer als 0,89 € im September');
+
+    final cheaper = hit(2, 'EDEKA', 79);
+    expect(PriceTrend.of([old1, old2, cheaper], [cheaper], now).isBestFor(now), isTrue);
+
+    final young = hit(12, 'REWE', 129, from: DateTime(2026, 11, 15), to: DateTime(2026, 11, 21));
+    expect(PriceTrend.of([young, cheaper], [cheaper], now).isBestFor(now), isFalse, reason: 'zu wenig Verlauf');
+    expect(PriceTrend.of(const [], [cheaper], now).previousLow, isNull);
+  });
+
+  testWidgets('Angebote-Tab: Preisverlauf zeigt Tiefstpreis oder "so günstig wie lange nicht"', (tester) async {
+    final api = FakeOfferApi()
+      ..watchList.add(OfferWatch(id: 'w1', brand: 'Monster Energy', product: 'Energy Drink', zip: '55411', seenAt: now))
+      ..watchList.add(OfferWatch(id: 'w2', brand: 'Red Bull', product: 'Energy Drink', zip: '55411', seenAt: now))
+      ..hitList = [hit(1, 'REWE', 99), hit(3, 'Kaufland', 99, brand: 'Red Bull')]
+      ..historyList = [
+        hit(10, 'Penny', 89, from: DateTime(2026, 9, 1), to: DateTime(2026, 9, 6)),
+        hit(1, 'REWE', 99),
+        hit(20, 'REWE', 129, brand: 'Red Bull', from: DateTime(2026, 8, 3), to: DateTime(2026, 8, 8)),
+        hit(3, 'Kaufland', 99, brand: 'Red Bull'),
+      ];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: OfferAlertSection(api: api, now: () => now)))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('offer_low_w1')), findsOneWidget);
+    expect(find.text('Tiefstpreis bisher: 0,89 € bei Penny (1.9.26)'), findsOneWidget);
+    expect(find.byKey(const Key('offer_best_w2')), findsOneWidget);
+    expect(find.textContaining('So günstig wie seit'), findsOneWidget);
   });
 
   testWidgets('Merken: suchen, Treffer antippen; ohne Angebot die Marke als Ganzes', (tester) async {

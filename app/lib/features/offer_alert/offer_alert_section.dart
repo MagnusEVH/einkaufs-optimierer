@@ -54,6 +54,7 @@ class OfferAlertSection extends StatefulWidget {
 class _OfferAlertSectionState extends State<OfferAlertSection> {
   List<OfferWatch> _watches = const [];
   List<OfferHit> _hits = const [];
+  List<OfferHit> _history = const [];
   bool _loading = false;
   String? _error;
 
@@ -74,10 +75,13 @@ class _OfferAlertSectionState extends State<OfferAlertSection> {
     try {
       final watches = await api.watches();
       final hits = await api.hits();
+      // Preisverlauf ist Zugabe: fehlt er, bleibt alles andere wie gehabt
+      final history = await api.history().catchError((_) => const <OfferHit>[]);
       if (!mounted) return;
       setState(() {
         _watches = watches;
         _hits = hits;
+        _history = history;
       });
       // Angesehen: beim nächsten Öffnen gilt nur Neues als neu
       if (watches.any((w) => _newFor(w))) await api.markSeen();
@@ -168,6 +172,8 @@ class _OfferAlertSectionState extends State<OfferAlertSection> {
     final shown = current.isNotEmpty ? current : upcoming;
     final isNew = _newFor(w);
     final mixed = shown.any((h) => h.mixedVariants);
+    final trend = PriceTrend.of([for (final h in _history) if (w.matches(h)) h], current, now);
+    final low = trend.previousLow;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.m),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -194,6 +200,20 @@ class _OfferAlertSectionState extends State<OfferAlertSection> {
               ),
               if (mixed) const Text('Verschiedene Sorten, die genaue steht im Prospekt', style: AppText.tiny),
             ],
+            // Preisverlauf: lohnt es sich wirklich?
+            if (current.isNotEmpty && trend.isBestFor(now))
+              Text(
+                'So günstig wie seit ${trend.weeks(now)} Wochen nicht',
+                key: Key('offer_best_${w.id}'),
+                style: AppText.tiny.copyWith(color: AppColors.primaryDark, fontWeight: FontWeight.w600),
+              )
+            else if (low != null)
+              Text(
+                'Tiefstpreis bisher: ${euro(low.priceCents!)} bei ${low.chainLabel}'
+                '${low.validFrom != null ? ' (${low.validFrom!.day}.${low.validFrom!.month}.${low.validFrom!.year % 100})' : ''}',
+                key: Key('offer_low_${w.id}'),
+                style: AppText.tiny,
+              ),
           ]),
         ),
         IconButton(
