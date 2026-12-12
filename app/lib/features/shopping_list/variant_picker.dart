@@ -1,70 +1,27 @@
 // app/lib/features/shopping_list/variant_picker.dart
 //
-// Sorte im Artikel-Blatt: "Egal" (die App nimmt die günstigste) oder eine
-// bestimmte Sorte (Bodenhaltung, Freiland, Bio …). Mit Preis "ab".
-// Eine Liste zum Antippen, genau eine Zeile ist gewählt (Haken + Rahmen).
+// Gemeinsame Bausteine der Auswahl im Artikel-Blatt: Preisformat und die
+// wählbare Zeile (Auswahlkreis, Name, Untertitel, Preis). Die Stufen
+// (Marke → Sorte → Größe) baut refine_picker.dart daraus.
 
 import 'package:flutter/material.dart';
 import '../../core/models/product.dart';
-import '../../core/services/item_groups.dart';
 import '../../core/theme/app_theme.dart';
 
 String formatCents(int cents) => '${(cents / 100).toStringAsFixed(2).replaceAll('.', ',')} €';
 
 int? cheapest(Product p) => p.prices.values.isEmpty ? null : p.prices.values.reduce((a, b) => a < b ? a : b);
 
-class VariantPicker extends StatelessWidget {
-  final ItemGroup group;
-
-  /// Gewählte Sorte, null = Egal.
-  final Product? selected;
-  final ValueChanged<Product?> onChanged;
-
-  const VariantPicker({super.key, required this.group, required this.selected, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final products = [...group.products]..sort((a, b) => (cheapest(a) ?? 1 << 30).compareTo(cheapest(b) ?? 1 << 30));
-    final rows = <Widget>[
-      _VariantRow(
-        key: const Key('variant_any'),
-        title: 'Egal',
-        subtitle: 'Die App nimmt die günstigste',
-        price: group.fromPrice == null ? null : 'ab ${formatCents(group.fromPrice!)}',
-        selected: selected == null,
-        onTap: () => onChanged(null),
-      ),
-      for (final p in products)
-        _VariantRow(
-          key: Key('variant_${p.id}'),
-          title: group.variantLabel(p),
-          subtitle: p.name == group.variantLabel(p) ? null : p.name,
-          price: cheapest(p) == null ? null : formatCents(cheapest(p)!),
-          selected: selected?.id == p.id,
-          onTap: () => onChanged(p),
-        ),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Sorte', style: AppText.section),
-      const SizedBox(height: AppSpace.s),
-      for (var i = 0; i < rows.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppSpace.xs),
-        rows[i],
-      ],
-    ]);
-  }
-}
-
 /// Eine wählbare Zeile: Auswahlkreis, Name, darunter der volle Produktname,
 /// rechts der Preis in Tabellenziffern.
-class _VariantRow extends StatelessWidget {
+class ChoiceRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final String? price;
   final bool selected;
   final VoidCallback onTap;
 
-  const _VariantRow({
+  const ChoiceRow({
     super.key,
     required this.title,
     required this.subtitle,

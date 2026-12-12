@@ -404,6 +404,13 @@ class _WalletScreenState extends State<WalletScreen> {
                       'statt ${euro((off.regularPriceEuros * 100).round())}',
                       style: AppText.tiny.copyWith(fontFeatures: AppText.tab, decoration: TextDecoration.lineThrough),
                     ),
+                    // Scheinangebot: vor Kurzem schon so günstig (Pflichtangabe des Händlers)
+                    if (off.notReallyCheaper)
+                      Text(
+                        '30 Tage: ${euro(off.lowest30Cents!)}',
+                        key: Key('offer_low30_${off.id}'),
+                        style: AppText.tiny.copyWith(fontFeatures: AppText.tab, color: AppColors.warning),
+                      ),
                   ],
                 ),
               ),

@@ -26,6 +26,9 @@ class ImportCandidate {
   final String? unitInfo;
   /// Artikelnummer des Händlers, falls die Seite sie liefert (stabile ID).
   final String? sourceId;
+
+  /// Pflichtangabe "Niedrigster Preis der letzten 30 Tage" (null = nicht angegeben).
+  final int? lowest30Cents;
   Product? product;
   bool selected;
 
@@ -36,15 +39,23 @@ class ImportCandidate {
     this.discountPercent,
     this.unitInfo,
     this.sourceId,
+    this.lowest30Cents,
     this.product,
     required this.selected,
   });
+
+  /// Kein echter Tiefpreis: in den letzten 30 Tagen war es schon so günstig
+  /// oder günstiger.
+  bool get notReallyCheaper => lowest30Cents != null && priceCents >= lowest30Cents!;
 
   /// Hinweis, wenn das Angebot unplausibel wirkt (null = unauffällig).
   String? warning(SupermarketChain chain) {
     final orig = originalPriceCents;
     if (orig != null && orig <= priceCents) return 'Streichpreis nicht höher als Angebotspreis';
     if (discountPercent != null && discountPercent! >= 70) return 'Rabatt über 70 %, bitte prüfen';
+    if (notReallyCheaper) {
+      return 'kein echter Tiefpreis: in den letzten 30 Tagen schon ${(lowest30Cents! / 100).toStringAsFixed(2).replaceAll('.', ',')} €';
+    }
     final regular = product?.prices[chain.name];
     if (regular != null && priceCents > regular) {
       return 'teurer als der bekannte Normalpreis (${(regular / 100).toStringAsFixed(2).replaceAll('.', ',')} €)';
@@ -233,6 +244,7 @@ class OfferImportService {
           discountPercent: (o['discount_percent'] as num?)?.toInt(),
           unitInfo: o['unit_info']?.toString(),
           sourceId: o['source_id']?.toString(),
+          lowest30Cents: (o['lowest_30_cents'] as num?)?.toInt(),
           product: product,
           // Ohne Katalogtreffer standardmäßig abgewählt (könnte Seitenrauschen sein)
           selected: product != null,
@@ -291,6 +303,7 @@ class OfferImportService {
         title: c.title,
         discountPriceCents: c.priceCents,
         regularPriceCents: c.originalPriceCents ?? c.priceCents,
+        lowest30Cents: c.lowest30Cents,
         discountPercent: c.discountPercent ?? 0,
         validFrom: batch.validFrom,
         validTo: batch.validTo,
