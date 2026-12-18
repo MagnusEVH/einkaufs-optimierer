@@ -47,7 +47,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Preisverlauf für den Angebotsmelder (2 Jahre): Tabelle, Funktion und App live seit 12.12. (PR #69): [[Preisverlauf]]
 - Angebote-Tab: Scheinangebote ans Ende, Rabatt ehrlich gegen den 30-Tage-Tiefstpreis (Branch `claude/loop-scheinangebote`)
 - Wegplaner mit Tageslimit je Konto (40 Straßenwege-Planungen, 30 Adresssuchen) und Schlüsselprüfung: alles in Ordnung, Carto-Key auf die Domain beschränkt (Branch `claude/karten-tageslimit`)
-- Letzte Session: [[2026-12-18 Karten-Tageslimit und Schlüsselprüfung]]
+- Kettenangebote automatisch über PrijsProfeet (ALDI Süd, mit Key 4 weitere Ketten), Server-Teil fertig (Branch `claude/loop-prijsprofeet`)
+- Letzte Session: [[2026-12-18 Kettenangebote PrijsProfeet]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
