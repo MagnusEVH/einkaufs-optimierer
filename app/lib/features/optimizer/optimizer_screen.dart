@@ -273,9 +273,10 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
                           ),
                         ),
                     if (res != null && res.isCommute && res.distanceEstimated) ...[
-                      const _InfoBox(
+                      _InfoBox(
                         icon: Icons.straighten_rounded,
-                        text: 'Umwege geschätzt (Luftlinie × 1,3). Straßenwege gibt es mit Konto und Verbindung.',
+                        text: RouteService.limitNotice ??
+                            'Umwege geschätzt (Luftlinie × 1,3). Straßenwege gibt es mit Konto und Verbindung.',
                       ),
                       const SizedBox(height: AppSpace.s),
                     ],
