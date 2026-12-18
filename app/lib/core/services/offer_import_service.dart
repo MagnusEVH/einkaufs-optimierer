@@ -7,6 +7,7 @@
 // Bonpreise werden zu beobachteten Preisen (ObservedPriceService).
 // Bestätigte Zuordnungen Text → Produkt merkt sich die App für das nächste Mal.
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../models/loyalty_wallet.dart';
@@ -14,6 +15,7 @@ import '../models/product.dart';
 import '../models/store.dart';
 import 'catalog_service.dart';
 import 'loyalty_service.dart';
+import 'community_price_service.dart';
 import 'observed_price_service.dart';
 import 'preferences_storage.dart';
 
@@ -175,6 +177,8 @@ class OfferImportService {
             ))
         .toList();
     await ObservedPriceService.add(prices);
+    // Mit Einwilligung gebündelt teilen (Fehler stören den Bon nicht)
+    unawaited(CommunityPriceService.shareIfEnabled(prices));
     await LoyaltyService.recordFromReceipt(batch.chain, d, batch.loyalty);
     await learnMappings(batch);
     await _writeLog(batch, prices.length);
