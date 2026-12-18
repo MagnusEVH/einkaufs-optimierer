@@ -51,7 +51,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Prospekte im Angebote-Tab: Kettenangebote mit Filter, Suche und Link PrijsProfeet (PR #77)
 - Bon-Postfach: eBons per Mail-Weiterleitung ins Konto, Server (PR #78) und App (PR #79) gemergt, Einrichten offen
 - Gemeinschaftspreise: Bonpreise teilen mit Einwilligung, nur gebündelt lesbar, Server-Teil fertig (Branch `claude/loop-gemeinschaftspreise`)
-- Letzte Session: [[2026-12-18 Gemeinschaftspreise Server]]
+- Gemeinschaftspreise in der App: Schalter im Profil, Teilen nach dem Bon, Median im Optimierer (Branch `claude/loop-gemeinschaftspreise-app`)
+- Letzte Session: [[2026-12-18 Gemeinschaftspreise App]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

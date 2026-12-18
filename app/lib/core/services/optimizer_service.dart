@@ -14,6 +14,7 @@ import 'catalog_service.dart';
 import 'location_service.dart';
 import 'my_stores_service.dart';
 import 'observed_price_service.dart';
+import 'community_price_service.dart';
 import 'opening_hours.dart';
 import 'supabase_service.dart';
 import 'wallet_service.dart';
@@ -198,7 +199,10 @@ class OptimizerService {
   /// Gültigkeitszeitraum.
   static int? unitPrice(Product? prod, SupermarketChain chain, DateTime now) {
     if (prod == null) return null;
-    int? price = ObservedPriceService.latest(prod.id, chain, now)?.priceCents ?? prod.getPriceForChain(chain.name);
+    // Reihenfolge: eigener Bonpreis > Gemeinschaftspreis (Median) > Katalog
+    int? price = ObservedPriceService.latest(prod.id, chain, now)?.priceCents ??
+        CommunityPriceService.of(prod.id, chain)?.medianCents ??
+        prod.getPriceForChain(chain.name);
     for (final offer in WalletService.weeklyOffers) {
       if (offer.chain != chain || offer.productId != prod.id) continue;
       if (!offer.isValidAt(now) || offer.discountPriceCents <= 0) continue;
