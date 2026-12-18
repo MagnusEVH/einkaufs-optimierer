@@ -950,4 +950,44 @@ await test('Kettenangebote: lesen nur angemeldet und nur frisch (24 h), schreibe
   await db.query(`delete from public.chain_offer_runs`);
 });
 
+await test('Bon-Postfach: nur eigene Bons lesen/löschen, Code nur über RPC, einliefern nur die Funktion', async () => {
+  await asSuper();
+  const [a, b] = (await q(`select id from auth.users order by created_at limit 2`)).map((r) => r.id);
+
+  await as(a);
+  const codeA = (await q(`select public.my_receipt_inbox_code() as c`))[0].c;
+  assert.match(codeA, /^[a-f0-9]{12}$/);
+  assert.equal((await q(`select public.my_receipt_inbox_code() as c`))[0].c, codeA, 'bleibt gleich');
+  const renewed = (await q(`select public.my_receipt_inbox_code(true) as c`))[0].c;
+  assert.notEqual(renewed, codeA, 'neu erzeugt');
+  assert.deepEqual((await q(`select code from public.receipt_inbox_codes`)).map((r) => r.code), [renewed], 'nur eigener Code');
+  await fails(`insert into public.receipt_inbox_codes (user_id, code) values ($1, 'aaaaaaaaaaaa')`, [b], /permission denied/, 'Code für andere setzen');
+  await fails(`update public.receipt_inbox_codes set code = 'bbbbbbbbbbbb'`, [], /permission denied/, 'Code ändern');
+  await fails(`insert into public.receipt_inbox (user_id, pdf_base64) values ($1, 'JVBERi0xLjQ=')`, [a], /permission denied/, 'selbst einliefern');
+
+  await as(b);
+  await q(`select public.my_receipt_inbox_code()`);
+  assert.equal((await q(`select code from public.receipt_inbox_codes`)).length, 1, 'b sieht nur seinen Code');
+
+  await db.exec(`set role service_role;`);
+  await db.query(`insert into public.receipt_inbox (user_id, filename, pdf_base64) values ($1, 'a.pdf', 'JVBERi0xLjQ='), ($2, 'b.pdf', 'JVBERi0xLjQ=')`, [a, b]);
+  await fails(`insert into public.receipt_inbox (user_id, pdf_base64) values ($1, 'x')`, [a], /check constraint/, 'zu kurz');
+
+  await as(a);
+  assert.deepEqual((await q(`select filename from public.receipt_inbox`)).map((r) => r.filename), ['a.pdf'], 'nur eigene Bons');
+  await fails(`update public.receipt_inbox set filename = 'x'`, [], /permission denied/, 'ändern');
+  await q(`delete from public.receipt_inbox`);
+  await as(b);
+  assert.equal((await q(`select 1 from public.receipt_inbox`)).length, 1, 'a löscht nicht bei b');
+
+  await asAnon();
+  await fails(`select * from public.receipt_inbox`, [], /permission denied/, 'anon Bons');
+  await fails(`select * from public.receipt_inbox_codes`, [], /permission denied/, 'anon Codes');
+  await fails(`select public.my_receipt_inbox_code()`, [], /permission denied/, 'anon RPC');
+
+  await asSuper();
+  await db.query(`delete from public.receipt_inbox`);
+  await db.query(`delete from public.receipt_inbox_codes`);
+});
+
 console.log(`\n✅ rls.test: ${passed} Tests grün`);

@@ -49,7 +49,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Wegplaner mit Tageslimit je Konto (40 Straßenwege-Planungen, 30 Adresssuchen) und Schlüsselprüfung: alles in Ordnung, Carto-Key auf die Domain beschränkt (Branch `claude/karten-tageslimit`)
 - Kettenangebote automatisch über PrijsProfeet (ALDI Süd, mit Key 4 weitere Ketten), Server-Teil gemergt (PR #76)
 - Prospekte im Angebote-Tab: Kettenangebote mit Filter, Suche und Link PrijsProfeet (PR #77)
-- Bon-Postfach in der App: Weiterleitungs-Adresse und eBons einlesen (Branch `claude/loop-bon-postfach-app`)
+- Bon-Postfach: eBons per Mail-Weiterleitung ins Konto, Server (PR #78) und App (PR #79) gemergt, Einrichten offen
 - Letzte Session: [[2026-12-18 Bon-Postfach App]]
 
 ## Offene Baustellen
