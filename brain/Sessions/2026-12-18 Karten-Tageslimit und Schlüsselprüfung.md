@@ -25,7 +25,7 @@ tags: [session, sicherheit]
 - Hinweise: alte Repo-Secrets `SUPABASE_ANON_KEY`/`SUPABASE_URL` ungenutzt (CI nutzt Variablen), Dependabot-Warnungen aus, Actions per Tag statt Commit-Hash
 
 ## Offen
-- **Einspielen (Reihenfolge wichtig):** erst Migration im SQL-Editor, dann `wegplaner` neu bereitstellen (sonst 503 durch fail closed)
+- [x] Migration eingespielt und `wegplaner` bereitgestellt (18.12., durch Claude im Dashboard)
 - Carto lässt sich nicht je Konto begrenzen (Kacheln laden direkt im Browser). Ginge nur über einen Kachel-Proxy, kostet eine Funktions-Ausführung je Kachel
 
 ## Gelernt
