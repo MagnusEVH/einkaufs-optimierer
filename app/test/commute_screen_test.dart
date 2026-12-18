@@ -9,6 +9,7 @@ import 'package:einkaufs_optimierer/features/optimizer/optimizer_screen.dart' sh
 import 'package:einkaufs_optimierer/features/optimizer/trip_mode_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host(TripMode mode, {int stops = 2, void Function(TripMode)? onMode, void Function(int)? onStops}) => MaterialApp(
@@ -66,6 +67,43 @@ void main() {
     expect(nextDeparture(const TimeOfDay(hour: 21, minute: 0), now), DateTime(2026, 11, 29, 21, 0));
     expect(nextDeparture(const TimeOfDay(hour: 19, minute: 45), now), DateTime(2026, 11, 29, 19, 45), reason: 'gerade eben');
     expect(hhmm(const TimeOfDay(hour: 7, minute: 5)), '07:05');
+  });
+
+  test('Wegplaner Tageslimit (429): Schätzung mit Hinweis, danach wieder zurückgesetzt', () async {
+    const from = UserLocation(latitude: 50.0, longitude: 7.0);
+    const to = UserLocation(latitude: 50.0, longitude: 7.2);
+    const s = Store(id: 'x', chain: SupermarketChain.lidl, name: 'x', address: '', latitude: 50.0, longitude: 7.1);
+    const prefs = UserPreferences(searchRadiusMeters: 5000);
+    RouteService.clearCache();
+
+    final limited = await RouteService.commuteFrame(
+      from: from,
+      to: to,
+      preferences: prefs,
+      stores: const [s],
+      fetchMatrix: (_, __) async => throw const FunctionException(status: 429, details: {'error': 'daily limit', 'scope': 'user'}),
+    );
+    expect(limited.usesEstimate, isTrue);
+    expect(RouteService.limitNotice, contains('Dein Tageslimit'));
+
+    await RouteService.commuteFrame(
+      from: from,
+      to: to,
+      preferences: prefs,
+      stores: const [s],
+      fetchMatrix: (_, __) async => throw const FunctionException(status: 429, details: {'scope': 'total'}),
+    );
+    expect(RouteService.limitNotice, contains('für alle ausgeschöpft'));
+
+    // Anderer Fehler: Schätzung ohne Limit-Hinweis
+    await RouteService.commuteFrame(
+      from: from,
+      to: to,
+      preferences: prefs,
+      stores: const [s],
+      fetchMatrix: (_, __) async => throw const FunctionException(status: 503),
+    );
+    expect(RouteService.limitNotice, isNull);
   });
 
   test('Wegplaner ohne Server: Schätzung; mit Matrix: Straßenwerte', () async {

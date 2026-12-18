@@ -103,18 +103,20 @@ void main() {
         butter.getPriceForChain('rewe'));
   });
 
+  // fester Tag in der Angebotswoche, sonst gelten die Testangebote ab Mitte Dezember als abgelaufen
+  final testNow = DateTime.utc(2026, 11, 25);
   test('neuer Import ersetzt falsche Preise derselben Kette und Woche', () async {
     final wrong = OfferImportService.fromUri(_uri(_payload(offers: [
       {'title': 'Kerrygold Irische Butter 250g', 'price_cents': 265}, // Streichpreis erwischt
     ])))!;
-    await OfferImportService.saveOffers(wrong);
+    await OfferImportService.saveOffers(wrong, now: testNow);
     final right = OfferImportService.fromUri(_uri(_payload()))!;
-    final kept = await OfferImportService.saveOffers(right);
+    final kept = await OfferImportService.saveOffers(right, now: testNow);
     expect(kept.map((o) => o.discountPriceCents), [199], reason: 'alter Fehlpreis ist weg');
 
     // Andere Kette bleibt unberührt
     final lidl = OfferImportService.fromUri(_uri(_payload(chain: 'lidl')))!;
-    final all = await OfferImportService.saveOffers(lidl);
+    final all = await OfferImportService.saveOffers(lidl, now: testNow);
     expect(all.map((o) => o.chain).toSet(), {SupermarketChain.rewe, SupermarketChain.lidl});
 
     final log = await OfferImportService.loadLog();

@@ -3,7 +3,7 @@ type: baustelle
 status: in Arbeit
 prioritaet: mittel
 modell: stark
-aktualisiert: 2026-12-02
+aktualisiert: 2026-12-18
 tags: [baustelle]
 ---
 # Läden RLP und Arbeitsroute
@@ -23,3 +23,4 @@ Ziel: alle Läden in Rheinland-Pfalz, Liste vom Zettel übernehmen, Einkauf auf 
 - Praxistest „Gibt's hier“ bestanden (29.11., Magnus, iPhone)
 - „Verify JWT“ für `wegplaner` aus, Praxistest mit Konto
 - Später: Bon-Scan → Meldungen (braucht Filiale statt nur Kette)
+- [x] Tageslimit je Konto für `wegplaner` (V55): 40 Matrix, 30 Adresssuchen, gesamt 450/900 – 2026-12-18, Migration einspielen, dann Funktion neu bereitstellen [[2026-12-18 Karten-Tageslimit und Schlüsselprüfung]]

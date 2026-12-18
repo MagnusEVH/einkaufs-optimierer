@@ -1,9 +1,9 @@
 ---
 type: baustelle
-status: offen
+status: erledigt
 prioritaet: hoch
 modell: —
-aktualisiert: 2026-11-22
+aktualisiert: 2026-12-18
 tags: [baustelle]
 ---
 # Carto-Key-Rotation

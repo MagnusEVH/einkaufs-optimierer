@@ -885,4 +885,42 @@ await test('Ausgaben: Positionen nur mit bekannten Feldern und begrenzter Größ
   await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify({ ...base, id: await uuid(), note: 'x', blob: 'y'.repeat(70000), items: [item('A', 100)] })], /zu groß/, 'Größe');
 });
 
+await test('Karten-Tageslimit: nur die Funktion zählt, Grenzen je Konto und gesamt', async () => {
+  // Konten, die hier noch existieren (frühere Tests löschen welche)
+  await asSuper();
+  const [a, b, c] = (await q(`select id from auth.users order by created_at limit 3`)).map((r) => r.id);
+  assert.ok(c, 'drei Konten vorhanden');
+  const quota = (u, kind, userLimit, total) =>
+    one(`select public.use_map_quota($1, $2, $3, $4) as r`, [u, kind, userLimit, total]).then((x) => x.r);
+
+  // Konten und anon: weder zählen noch lesen noch schreiben
+  for (const who of [a, null]) {
+    if (who) await as(who); else await asAnon();
+    await fails(`select public.use_map_quota($1, 'matrix', 1000, 1000)`, [a], /permission denied/, 'RPC ohne service_role');
+    await fails(`select * from public.map_api_usage`, [], /permission denied/, 'lesen');
+    await fails(`insert into public.map_api_usage (day, kind, user_id, calls) values (current_date, 'matrix', $1, -100)`, [a], /permission denied/, 'Gutschrift');
+  }
+
+  await asSuper();
+  await db.exec(`set role service_role;`);
+  // Konto-Grenze 2: zwei Aufrufe gehen, der dritte nicht
+  assert.equal((await quota(b, 'matrix', 2, 100)).ok, true);
+  assert.equal((await quota(b, 'matrix', 2, 100)).used, 2);
+  assert.deepEqual(await quota(b, 'matrix', 2, 100), { ok: false, reason: 'user', used: 2, limit: 2 });
+  // Andere Art und anderes Konto zählen getrennt
+  assert.equal((await quota(b, 'geocode', 2, 100)).ok, true);
+  assert.equal((await quota(a, 'matrix', 2, 100)).ok, true);
+  // Gesamtgrenze: 3 Matrix-Aufrufe heute, bei Gesamt 3 ist Schluss auch für frische Konten
+  assert.deepEqual(await quota(c, 'matrix', 5, 3), { ok: false, reason: 'total', used: 0, limit: 5 });
+  await fails(`select public.use_map_quota($1, 'route', 5, 5)`, [b], /invalid quota request/, 'unbekannte Art');
+  await fails(`select public.use_map_quota(null, 'matrix', 5, 5)`, [], /invalid quota request/, 'ohne Konto');
+  await fails(`select public.use_map_quota($1, 'matrix', -1, 5)`, [b], /invalid quota limits/, 'negative Grenze');
+  // abgelehnte Aufrufe zählen nicht hoch
+  await asSuper();
+  const rows = await q(`select user_id, kind, calls from public.map_api_usage order by calls desc, kind`);
+  assert.equal(rows.reduce((s, r) => s + r.calls, 0), 4);
+  // Konto löschen räumt die Zähler mit ab (on delete cascade), hier nur Bestand prüfen
+  await db.query(`delete from public.map_api_usage`);
+});
+
 console.log(`\n✅ rls.test: ${passed} Tests grün`);

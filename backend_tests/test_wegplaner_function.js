@@ -16,14 +16,19 @@ if (typeof stripTypeScriptTypes !== 'function') {
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'supabase', 'functions', 'wegplaner', 'index.ts');
 
-async function loadFunction({ user = { id: 'u1' }, orsKey = 'TEST-KEY', fetchImpl }) {
+// quotaImpl(args) bildet die RPC use_map_quota nach; Standard: alles erlaubt.
+async function loadFunction({ user = { id: 'u1' }, orsKey = 'TEST-KEY', fetchImpl, quotaImpl = () => ({ data: { ok: true }, error: null }) }) {
   let handler;
   const calls = [];
+  const rpcCalls = [];
   globalThis.Deno = {
     env: { get: (k) => ({ ORS_API_KEY: orsKey, SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' }[k]) },
     serve: (h) => { handler = h; },
   };
-  globalThis.__createClient = () => ({ auth: { getUser: async (t) => ({ data: { user: t === 'good' ? user : null } }) } });
+  globalThis.__createClient = () => ({
+    auth: { getUser: async (t) => ({ data: { user: t === 'good' ? user : null } }) },
+    rpc: async (name, args) => { rpcCalls.push({ name, args }); return quotaImpl(args); },
+  });
   globalThis.fetch = async (url, init) => { calls.push({ url, init }); return fetchImpl(url, init); };
 
   let code = fs.readFileSync(SRC, 'utf8');
@@ -38,7 +43,7 @@ async function loadFunction({ user = { id: 'u1' }, orsKey = 'TEST-KEY', fetchImp
     }));
     return { status: res.status, body: res.status === 200 && method === 'OPTIONS' ? null : await res.json().catch(() => null) };
   };
-  return { call, calls };
+  return { call, calls, rpcCalls };
 }
 
 const okJson = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -126,6 +131,51 @@ const okJson = (data) => new Response(JSON.stringify(data), { status: 200, heade
     const f = await loadFunction({ fetchImpl: () => new Response('quota', { status: 429 }) });
     assert.strictEqual((await f.call({ mode: 'matrix', points: [[50, 7], [50, 7.1]] })).status, 502);
     assert.strictEqual((await f.call({ mode: 'route' })).status, 400);
+  });
+
+  await t('Tageslimit: zählt mit Konto-ID und festen Grenzen vor dem ORS-Aufruf', async () => {
+    const f = await loadFunction({ fetchImpl: () => okJson({ distances: [], durations: [] }) });
+    await f.call({ mode: 'matrix', points: [[50, 7], [50, 7.1]], user_id: 'u2', limit: 9999 });
+    await f.call({ mode: 'geocode', text: 'Bingen' });
+    assert.deepStrictEqual(f.rpcCalls.map((c) => c.name), ['use_map_quota', 'use_map_quota']);
+    assert.deepStrictEqual(f.rpcCalls[0].args, { p_user: 'u1', p_kind: 'matrix', p_user_limit: 40, p_total_limit: 450 }, 'Body kann Konto und Grenze nicht setzen');
+    assert.deepStrictEqual(f.rpcCalls[1].args, { p_user: 'u1', p_kind: 'geocode', p_user_limit: 30, p_total_limit: 900 });
+  });
+
+  await t('Tageslimit Konto erreicht: 429 scope user, ORS wird nicht gefragt', async () => {
+    const f = await loadFunction({ fetchImpl: () => okJson({}), quotaImpl: () => ({ data: { ok: false, reason: 'user' }, error: null }) });
+    const r = await f.call({ mode: 'matrix', points: [[50, 7], [50, 7.1]] });
+    assert.strictEqual(r.status, 429);
+    assert.deepStrictEqual(r.body, { error: 'daily limit', scope: 'user', limit: 40 });
+    const g = await f.call({ mode: 'geocode', text: 'Bingen' });
+    assert.strictEqual(g.status, 429);
+    assert.strictEqual(f.calls.length, 0);
+  });
+
+  await t('Gesamtlimit erreicht: 429 scope total', async () => {
+    const f = await loadFunction({ fetchImpl: () => okJson({}), quotaImpl: () => ({ data: { ok: false, reason: 'total' }, error: null }) });
+    const r = await f.call({ mode: 'geocode', text: 'Bingen' });
+    assert.strictEqual(r.status, 429);
+    assert.strictEqual(r.body.scope, 'total');
+    assert.strictEqual(f.calls.length, 0);
+  });
+
+  await t('Zähler nicht erreichbar: 503, ORS wird nicht gefragt (fail closed)', async () => {
+    for (const quotaImpl of [() => ({ data: null, error: { message: 'down' } }), () => ({ data: null, error: null })]) {
+      const f = await loadFunction({ fetchImpl: () => okJson({}), quotaImpl });
+      const r = await f.call({ mode: 'matrix', points: [[50, 7], [50, 7.1]] });
+      assert.strictEqual(r.status, 503);
+      assert.strictEqual(f.calls.length, 0);
+    }
+  });
+
+  await t('Ungültige Anfragen und Unangemeldete verbrauchen kein Kontingent', async () => {
+    const f = await loadFunction({ fetchImpl: () => okJson({}) });
+    await f.call({ mode: 'geocode', text: 'ab' });
+    await f.call({ mode: 'matrix', points: [[50, 7]] });
+    await f.call({ mode: 'route' });
+    await f.call({ mode: 'geocode', text: 'Bingen' }, 'bad');
+    assert.strictEqual(f.rpcCalls.length, 0);
   });
 
   await t('kein ORS-Schlüssel und kein ORS-Aufruf außerhalb der Funktion (G9)', () => {

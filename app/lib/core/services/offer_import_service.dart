@@ -182,9 +182,9 @@ class OfferImportService {
   }
 
   /// Angebote übernehmen: ersetzt frühere Übernahmen derselben Kette und Woche.
-  static Future<List<WeeklyOffer>> saveOffers(ImportBatch batch) async {
+  static Future<List<WeeklyOffer>> saveOffers(ImportBatch batch, {DateTime? now}) async {
     final offers = toOffers(batch);
-    final kept = await saveImported(offers, replaceBatch: batch);
+    final kept = await saveImported(offers, replaceBatch: batch, now: now);
     await learnMappings(batch);
     await _writeLog(batch, offers.length);
     return kept;

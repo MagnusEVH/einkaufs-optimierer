@@ -27,6 +27,29 @@ class RouteService {
   /// Höchstens so viele Märkte gehen in die Entfernungsmatrix (plus Start und Ziel).
   static const maxMatrixStores = 48;
 
+  /// Warum die letzte Planung geschätzt hat, wenn es am Tageslimit lag
+  /// (Server antwortet 429). null = kein Limit-Problem.
+  static String? limitNotice;
+
+  /// Gleiche Punkte + Profil in dieser Sitzung: Ergebnis wiederverwenden,
+  /// statt das Tageskontingent erneut zu belasten.
+  static final Map<String, Map<String, dynamic>> _matrixCache = {};
+  static const _matrixCacheMax = 20;
+
+  @visibleForTesting
+  static void clearCache() {
+    _matrixCache.clear();
+    limitNotice = null;
+  }
+
+  /// Meldung für die Antwort 429 der Funktion `wegplaner`.
+  static String limitMessage(Object? details) {
+    final scope = details is Map ? details['scope'] : null;
+    return scope == 'total'
+        ? 'Straßenwege sind heute für alle ausgeschöpft. Morgen wieder, bis dahin geschätzt.'
+        : 'Dein Tageslimit für Straßenwege ist erreicht. Morgen wieder, bis dahin geschätzt.';
+  }
+
   /// Straßendaten gibt es nur mit Konto (die Funktion prüft das Konto).
   static bool get available => SupabaseService.client != null && SupabaseService.isSignedIn;
 
@@ -50,7 +73,11 @@ class RouteService {
           if (Place.fromJson({'label': (e as Map)['label'], 'lat': e['lat'], 'lon': e['lon']}) case final p?) p,
       ];
     } on FunctionException catch (e) {
-      throw RouteException(e.status == 401 ? 'Bitte neu anmelden.' : 'Adresssuche gerade nicht erreichbar (${e.status}).');
+      throw RouteException(switch (e.status) {
+        401 => 'Bitte neu anmelden.',
+        429 => 'Tageslimit für die Adresssuche erreicht. Morgen wieder, bis dahin „Aktuellen Standort verwenden“.',
+        _ => 'Adresssuche gerade nicht erreichbar (${e.status}).',
+      });
     }
   }
 
@@ -66,6 +93,7 @@ class RouteService {
     Future<Map<String, dynamic>?> Function(List<List<double>> points, String profile)? fetchMatrix,
   }) async {
     final estimate = TripFrame.commute(from, to, departure: departure);
+    limitNotice = null;
     final fetch = fetchMatrix ?? (available ? _fetchMatrix : null);
     if (fetch == null) return estimate;
 
@@ -84,7 +112,14 @@ class RouteService {
       for (final s in candidates.take(maxMatrixStores)) [s.latitude, s.longitude],
     ];
     try {
-      final data = await fetch(points, profileFor(preferences.transportMode));
+      final profile = profileFor(preferences.transportMode);
+      final cacheKey = '$profile|${points.map((p) => _key(p[0], p[1])).join(';')}';
+      final useCache = fetchMatrix == null; // Test-Attrappen nie zwischenspeichern
+      final data = (useCache ? _matrixCache[cacheKey] : null) ?? await fetch(points, profile);
+      if (useCache && data != null && data['distances'] is List && !_matrixCache.containsKey(cacheKey)) {
+        if (_matrixCache.length >= _matrixCacheMax) _matrixCache.remove(_matrixCache.keys.first);
+        _matrixCache[cacheKey] = data;
+      }
       final matrix = data?['distances'];
       if (matrix is! List || matrix.length != points.length) return estimate;
       final index = <String, int>{};
@@ -101,6 +136,10 @@ class RouteService {
       }
 
       return TripFrame.commute(from, to, roadDistance: road, departure: departure);
+    } on FunctionException catch (e) {
+      if (e.status == 429) limitNotice = limitMessage(e.details);
+      debugPrint('Wegplaner ${e.status}, schätze');
+      return estimate;
     } catch (e) {
       debugPrint('Wegplaner nicht erreichbar, schätze: $e');
       return estimate;
