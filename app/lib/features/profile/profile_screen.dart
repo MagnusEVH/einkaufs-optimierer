@@ -15,6 +15,7 @@ import '../stores_map/my_stores_screen.dart';
 import '../../core/theme/app_theme.dart';
 import 'legal_screen.dart';
 import '../my_apps/my_apps_screen.dart';
+import 'price_sharing_tile.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -479,6 +480,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     'nur auf unserem eigenen Server. Hilft, Abbrüche zu finden.',
                   ),
                 ),
+                const Divider(),
+                // Gemeinschaftspreise (nur mit Konto, blendet sich sonst aus)
+                const PriceSharingTile(),
                 const Divider(),
                 ListTile(
                   leading: const Icon(Icons.delete_forever, color: AppColors.danger),

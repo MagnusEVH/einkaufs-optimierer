@@ -1,5 +1,6 @@
 // app/lib/main.dart
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'core/services/my_stores_service.dart';
 import 'core/services/catalog_service.dart';
 import 'core/services/household_service.dart';
 import 'core/services/observed_price_service.dart';
+import 'core/services/community_price_service.dart';
 import 'core/services/offer_import_service.dart';
 import 'core/services/preferences_storage.dart';
 import 'core/services/supabase_service.dart';
@@ -54,6 +56,9 @@ void main() async {
 
   // "Aktiv heute" fürs Cockpit (nur Datum), wenn angemeldet
   SupabaseService.touchLastSeen();
+
+  // Gemeinschaftspreise (Median aller Konten, nur angemeldet; ohne Server leer)
+  unawaited(CommunityPriceService.load());
 
   // Neuere Version auf dem Server? (Hinweis oben in der App)
   AppVersion.watch();
