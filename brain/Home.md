@@ -53,7 +53,9 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Gemeinschaftspreise: Bonpreise teilen mit Einwilligung, nur gebündelt lesbar, Server-Teil fertig (Branch `claude/loop-gemeinschaftspreise`)
 - Gemeinschaftspreise in der App: Schalter im Profil, Teilen nach dem Bon, Median im Optimierer (PR #81)
 - Offene Preise: täglicher Abgleich mit Open Prices (DE, 30 Tage), Server-Teil (PR #82)
-- Letzte Session: [[2026-12-18 Offene Preise Server]]
+- Live geschaltet 18.12.: Migrationen 0002–0005, Funktionen kettenangebote, bon-eingang, offene-preise, Secret für das Bon-Postfach. Google-Skript im Projekt-Gmail offen
+- Offene Preise in der App: sichere Zuordnung zum Katalog, Rang nach Gemeinschaftspreis (Branch `claude/loop-offene-preise-app`)
+- Letzte Session: [[2026-12-18 Offene Preise App]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

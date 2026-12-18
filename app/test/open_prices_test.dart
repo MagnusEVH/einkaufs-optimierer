@@ -1,0 +1,89 @@
+// Offene Preise (Open Prices): Menge lesen, nur sichere Zuordnung zum
+// Katalog, Median ohne Angebotspreise, Rangfolge im Optimierer.
+
+import 'package:einkaufs_optimierer/core/models/store.dart';
+import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
+import 'package:einkaufs_optimierer/core/services/community_price_service.dart';
+import 'package:einkaufs_optimierer/core/services/open_price_service.dart';
+import 'package:einkaufs_optimierer/core/services/optimizer_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final now = DateTime(2026, 12, 18, 12);
+OpenPriceRow row(String? name, String? qty, int cents,
+        {String chain = 'lidl', bool discounted = false, DateTime? day}) =>
+    OpenPriceRow(
+        name: name,
+        quantity: qty,
+        chain: chain,
+        priceCents: cents,
+        discounted: discounted,
+        observedOn: day ?? DateTime(2026, 12, 17));
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async => CatalogService.loadCatalog());
+  setUp(() {
+    OpenPriceService.setForTest({});
+    CommunityPriceService.setForTest({});
+  });
+
+  test('parseQuantity', () {
+    expect(parseQuantity('500 g'), (amount: 500.0, base: 'g'));
+    expect(parseQuantity('1 kg'), (amount: 1000.0, base: 'g'));
+    expect(parseQuantity('1,5 l'), (amount: 1500.0, base: 'ml'));
+    expect(parseQuantity('33 cl'), (amount: 330.0, base: 'ml'));
+    expect(parseQuantity('6 x 1,5 l'), isNull,
+        reason: 'Mehrfachpackung: unsicher');
+    expect(parseQuantity(null), isNull);
+  });
+
+  test('sichere Zuordnung: Name, Bio und Größe müssen passen', () {
+    expect(sureMatch(row('Skyr Natur', '500 g', 129))?.name, 'Skyr Natur 500g');
+    expect(sureMatch(row('Skyr Natur', '1 kg', 229)), isNull,
+        reason: 'andere Größe');
+    expect(sureMatch(row('Skyr Natur', null, 129)), isNull,
+        reason: 'ohne Größe');
+    expect(sureMatch(row('Kerrygold Irische Butter', '250 g', 249))?.name,
+        'Kerrygold Irische Butter 250g');
+    expect(sureMatch(row('Zartbitter Schokolade', '100 g', 99)), isNull,
+        reason: 'Vollmilch ist nicht Zartbitter');
+    expect(sureMatch(row('Pizza Mehl', '1000 g', 99)), isNull,
+        reason: 'fremdes Wort');
+    expect(sureMatch(row('Frische Vollmilch, 3,5 % Fett', '1000 ml', 99))?.name,
+        'Frische Vollmilch 3,5% 1L',
+        reason: 'Füllwörter zählen nicht');
+    expect(
+        sureMatch(row(
+            'Fermentiertes Erzeugnis mit Ackerbohnenprotein', '400 g', 169)),
+        isNull,
+        reason: 'nicht im Katalog');
+    expect(sureMatch(row(null, '500 g', 129)), isNull);
+  });
+
+  test('Median je Produkt und Kette, ohne Angebote und ohne Altes', () {
+    final skyr = sureMatch(row('Skyr Natur', '500 g', 1))!;
+    final agg = aggregateOpenPrices([
+      row('Skyr Natur', '500 g', 129),
+      row('Skyr Natur', '500 g', 139),
+      row('Skyr Natur', '500 g', 149),
+      row('Skyr Natur', '500 g', 99, discounted: true),
+      row('Skyr Natur', '500 g', 10, day: DateTime(2026, 10, 1)),
+      row('Skyr Natur', '500 g', 159, chain: 'rewe'),
+    ], now);
+    expect(agg['${skyr.id}|lidl']?.medianCents, 139);
+    expect(agg['${skyr.id}|lidl']?.samples, 3);
+    expect(agg['${skyr.id}|rewe']?.medianCents, 159);
+  });
+
+  test('Optimierer: Gemeinschaft vor Open Prices vor Katalog', () {
+    final skyr = sureMatch(row('Skyr Natur', '500 g', 1))!;
+    final catalog =
+        OptimizerService.unitPrice(skyr, SupermarketChain.lidl, now);
+    OpenPriceService.setForTest({'${skyr.id}|lidl': OpenPrice(111, 2, now)});
+    expect(OptimizerService.unitPrice(skyr, SupermarketChain.lidl, now), 111,
+        reason: 'statt Katalog $catalog');
+    CommunityPriceService.setForTest(
+        {'${skyr.id}|lidl': const CommunityPrice(105, 2, null)});
+    expect(OptimizerService.unitPrice(skyr, SupermarketChain.lidl, now), 105);
+  });
+}
