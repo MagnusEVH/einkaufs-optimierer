@@ -227,6 +227,25 @@
         else readImage(file);
       });
 
+      // eBon aus dem Bon-Postfach der App (sessionStorage, siehe bon_handoff_web.dart)
+      (function fromInbox() {
+        var b64 = null;
+        try {
+          b64 = sessionStorage.getItem('bon_postfach_pdf');
+          sessionStorage.removeItem('bon_postfach_pdf');
+        } catch (e) { /* kein Speicher */ }
+        if (!b64 || b64.indexOf('JVBERi0') !== 0) return;
+        try {
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          readPdf(new File([bytes], 'ebon.pdf', { type: 'application/pdf' }));
+        } catch (e) {
+          $('ocrBox').hidden = false;
+          $('ocrStatus').textContent = 'Der eBon aus dem Postfach ließ sich nicht lesen.';
+        }
+      })();
+
       $('file').addEventListener('change', function () {
         var file = this.files && this.files[0];
         if (file) readImage(file);

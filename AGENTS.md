@@ -60,6 +60,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 | **Stores & Karte** | `app/lib/features/stores_map/stores_screen.dart` (State, AppBar, Karte)<br>`core/services/store_directory.dart` lädt `app/assets/stores_osm.json` (alle Läden RLP + Landkreis Vorpommern-Greifswald aus OSM, erzeugt von `scrapers/osm_stores.js`)<br>`stores_map/store_clustering.dart` (Zusammenfassen je Zoomstufe wie Google Maps)<br>`stores_map/where_to_buy_screen.dart` (Suche „Wo gibt es …?“), `widgets/report_sheet.dart` + `widgets/store_reports_section.dart` („Gibt's hier“ melden/anzeigen)<br>`stores_map/store_filters.dart`, `chain_style.dart`, `map_tile_style.dart`<br>`stores_map/widgets/` (Filterleiste, Marker, Detail-Sheet, Liste) | Filialanzeige, Gebiet (Bundesland/Landkreis), Kategorie-Filter, Zusammenfassen beim Zoomen |
 | **Angebotsmelder** | `app/lib/features/offer_alert/offer_alert_section.dart`<br>`app/lib/core/services/offer_watch_service.dart` | Gemerkte Produkte oben im Angebote-Tab, Suche/Merken, Glocke im Listeneintrag |
 | **Prospekte (Kettenangebote)** | `app/lib/features/offer_alert/chain_offers_section.dart`<br>`app/lib/core/services/chain_offer_service.dart` | Abschnitt „Prospekte“ im Angebote-Tab: `chain_offers` (PrijsProfeet) mit Kettenfilter, Suche, Pflicht-Link „PrijsProfeet“. Nur mit Konto und Daten sichtbar |
+| **Bon-Postfach** | `app/lib/features/wallet/receipt_inbox_card.dart`<br>`app/lib/core/services/receipt_inbox_service.dart`<br>`core/services/bon_handoff/` (PDF per sessionStorage an `bon.html#postfach`) | Karte „eBons per Mail“ im Angebote-Tab: eigene Weiterleitungs-Adresse, offene eBons einlesen. Nur mit Konto und `RECEIPT_INBOX_ADDRESS` |
 | **Wallet & Coupons** | `app/lib/features/wallet/wallet_screen.dart` | Tab „Angebote & Vorteile“: oben „Deine Karten“ (`LoyaltyStrip` aus `my_apps/`), Coupon-Tresor, Wochenangebote |
 | **Preismeldungen** | `app/lib/features/price_reports/price_report_screen.dart` | Community-Preismeldungen, Quittungs- und Bon-Upload |
 | **Settings** | `app/lib/features/settings/settings_screen.dart` | Store-Präferenzen, Umkreis-Filter, Transportmittel (Auto/Fahrrad/Fuß) |
@@ -211,6 +212,7 @@ Vor jedem Abschluss: Backend-Tests ausführen; bei Dart-Änderungen zusätzlich 
 
 | Variable | Pflicht | Verwendung |
 | :--- | :--- | :--- |
+| `RECEIPT_INBOX_ADDRESS` | optional | Projekt-Postfach für weitergeleitete eBons (Repo-Variable, CI). Leer = Bon-Postfach ausgeblendet. Adresse nicht in Code oder Notizen |
 | `CARTO_API_KEY` | optional | Carto-Basemap-Key, **nur** per `--dart-define=CARTO_API_KEY=<key>` (lokal) bzw. GitHub-Repository-Secret `CARTO_API_KEY` (CI). Ohne Key nutzt die Karte OpenStreetMap-Kacheln. Niemals im Quellcode, in `.env`-Dateien im Repo oder in Commits ablegen. Hinweis: Bei Flutter Web ist der Key im ausgelieferten Bundle sichtbar – bei Carto auf die Domain beschränken. |
 
 ## 📐 Konventionen
