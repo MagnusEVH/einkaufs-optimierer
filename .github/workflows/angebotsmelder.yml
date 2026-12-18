@@ -26,3 +26,15 @@ jobs:
             -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"daily"}')
           cat out.json; echo
           test "$code" = "200"
+
+      # Kettenangebote (PrijsProfeet): höchstens 1× in 20 h, darum ohne Geheimnis
+      - name: Kettenangebote holen
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_KEY }}
+        run: |
+          set -e
+          code=$(curl -s -o out2.json -w '%{http_code}' -X POST "$URL/functions/v1/kettenangebote" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"sync"}')
+          cat out2.json; echo
+          test "$code" = "200"

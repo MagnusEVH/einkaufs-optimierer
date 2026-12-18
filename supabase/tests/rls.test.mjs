@@ -923,4 +923,31 @@ await test('Karten-Tageslimit: nur die Funktion zählt, Grenzen je Konto und ges
   await db.query(`delete from public.map_api_usage`);
 });
 
+await test('Kettenangebote: lesen nur angemeldet und nur frisch (24 h), schreiben nur die Funktion', async () => {
+  await asSuper();
+  const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
+  await db.exec(`set role service_role;`);
+  await db.query(`insert into public.chain_offers (id, retailer, name, price_cents, fetched_at) values
+    ('frisch', 'aldi_sued', 'Pizza', 399, now() - interval '2 hours'),
+    ('alt', 'aldi_sued', 'Brot', 129, now() - interval '25 hours')`);
+  await db.query(`insert into public.chain_offer_runs (counts) values ('{"aldi_sued": 2}')`);
+  await fails(`insert into public.chain_offers (id, retailer, name, source) values ('x', 'aldi_sued', 'X', 'marktguru')`, [], /check constraint/, 'nur Quelle prijsprofeet');
+  await fails(`insert into public.chain_offers (id, retailer, name) values ('y', 'ALDI; drop', 'X')`, [], /check constraint/, 'Kettenname');
+
+  await as(a);
+  assert.deepEqual((await q(`select id from public.chain_offers`)).map((r) => r.id), ['frisch'], 'älter als 24 h unsichtbar');
+  await fails(`insert into public.chain_offers (id, retailer, name) values ('z', 'aldi_sued', 'Fake')`, [], /permission denied/, 'Konto schreibt');
+  await fails(`update public.chain_offers set price_cents = 1`, [], /permission denied/, 'Konto ändert');
+  await fails(`delete from public.chain_offers`, [], /permission denied/, 'Konto löscht');
+  await fails(`select * from public.chain_offer_runs`, [], /permission denied/, 'Protokoll');
+
+  await asAnon();
+  await fails(`select * from public.chain_offers`, [], /permission denied/, 'anon: kein öffentlicher Feed');
+  await fails(`select * from public.chain_offer_runs`, [], /permission denied/, 'anon Protokoll');
+
+  await asSuper();
+  await db.query(`delete from public.chain_offers`);
+  await db.query(`delete from public.chain_offer_runs`);
+});
+
 console.log(`\n✅ rls.test: ${passed} Tests grün`);
