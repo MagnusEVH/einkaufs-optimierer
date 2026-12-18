@@ -10,6 +10,7 @@ import '../../core/models/store.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/wallet_service.dart';
 import 'weekly_round_card.dart';
+import 'receipt_inbox_card.dart';
 import '../../core/theme/app_theme.dart';
 import '../offer_alert/offer_alert_section.dart';
 import '../offer_alert/chain_offers_section.dart';
@@ -231,6 +232,8 @@ class _WalletScreenState extends State<WalletScreen> {
               onTap: () => launchUrl(Uri.base.resolve('bon.html'), webOnlyWindowName: '_self'),
             ),
           ),
+          // eBons per Mail-Weiterleitung (nur mit Konto und eingerichtetem Postfach)
+          const ReceiptInboxCard(),
           const SizedBox(height: 20),
 
           // ── Active Coupons ──

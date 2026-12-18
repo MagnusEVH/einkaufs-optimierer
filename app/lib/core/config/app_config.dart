@@ -21,6 +21,11 @@ class AppConfig {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: '');
   static const String supabaseKey = String.fromEnvironment('SUPABASE_KEY', defaultValue: '');
 
+  /// Adresse des Projekt-Postfachs für weitergeleitete eBons (z. B.
+  /// postfach@gmail.com). Die App zeigt daraus postfach+CODE@gmail.com.
+  /// Leer = Bon-Postfach ausgeblendet. Kommt per --dart-define, nicht im Repo.
+  static const String receiptInboxAddress = String.fromEnvironment('RECEIPT_INBOX_ADDRESS', defaultValue: '');
+
   /// Schema-Stand, den diese App kann. Liegt der Server darüber
   /// (min_app_version), zeigt die App "Bitte neu laden".
   static const int appSchemaVersion = 2;
