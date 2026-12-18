@@ -990,4 +990,74 @@ await test('Bon-Postfach: nur eigene Bons lesen/löschen, Code nur über RPC, ei
   await db.query(`delete from public.receipt_inbox_codes`);
 });
 
+await test('Gemeinschaftspreise: nur mit Einwilligung, gelesen nur gebündelt ab 2 Konten, Widerruf löscht', async () => {
+  await asSuper();
+  // Viertes Konto ohne Einladungs-Trigger (nur für diesen Test)
+  await db.exec(`set session_replication_role = replica;`);
+  await db.query(`insert into auth.users (email, email_confirmed_at) values ('preise4@example.org', now())`);
+  await db.exec(`set session_replication_role = origin;`);
+  const users = (await q(`select id from auth.users order by created_at limit 4`)).map((r) => r.id);
+  assert.ok(users.length >= 4, 'braucht 4 Konten');
+  const [a, b, c, d] = users;
+  const day = (await one(`select current_date::text as d`)).d;
+  const item = (price, extra = {}) => JSON.stringify([{ product_id: 'milch-1', chain: 'rewe', price_cents: price, observed_on: day, region: '55', ...extra }]);
+
+  // Direkt an die Tabellen kommt niemand
+  await as(a);
+  await fails(`select * from public.community_prices`, [], /permission denied/, 'Tabelle lesen');
+  await fails(`insert into public.community_prices (user_id, product_id, chain, price_cents, observed_on) values ($1, 'x', 'rewe', 1, current_date)`, [a], /permission denied/, 'Tabelle schreiben');
+  await fails(`select * from public.price_sharing_consent`, [], /permission denied/, 'Einwilligungen lesen');
+
+  // Ohne Einwilligung kein Teilen
+  assert.equal((await one(`select public.price_sharing_enabled() as e`)).e, false);
+  await fails(`select public.share_observed_prices($1::jsonb)`, [item(129)], /no consent/, 'ohne Einwilligung');
+  await q(`select public.set_price_sharing(true)`);
+  assert.equal((await one(`select public.price_sharing_enabled() as e`)).e, true);
+  assert.equal((await one(`select public.share_observed_prices($1::jsonb) as n`, [item(129)])).n, 1);
+
+  // Ein Konto allein: unsichtbar (kein Rückschluss auf einen Einkauf)
+  assert.equal((await q(`select * from public.community_prices()`)).length, 0, 'k-Anonymität');
+
+  await as(b);
+  await q(`select public.set_price_sharing(true)`);
+  // Unsinn wird übersprungen: Format, Datum, Preis
+  const junk = JSON.stringify([
+    { product_id: 'Milch; drop', chain: 'rewe', price_cents: 100, observed_on: day },
+    { product_id: 'milch-1', chain: 'rewe', price_cents: 0, observed_on: day },
+    { product_id: 'milch-1', chain: 'rewe', price_cents: 100, observed_on: '2020-01-01' },
+    { product_id: 'milch-1', chain: 'rewe', price_cents: 'abc', observed_on: day },
+  ]);
+  assert.equal((await one(`select public.share_observed_prices($1::jsonb) as n`, [junk])).n, 0);
+  assert.equal((await one(`select public.share_observed_prices($1::jsonb) as n`, [item(139)])).n, 1);
+  const rows = await q(`select * from public.community_prices()`);
+  assert.equal(rows.length, 1);
+  assert.deepEqual({ ...rows[0], last_seen: undefined }, { product_id: 'milch-1', chain: 'rewe', median_cents: 134, samples: 2, contributors: 2, last_seen: undefined });
+  assert.ok(!('user_id' in rows[0]), 'ohne Konto');
+  assert.equal((await q(`select * from public.community_prices('10')`)).length, 0, 'andere Region');
+
+  // Ab 3 anderen Konten: Ausreißer (Faktor > 3) fliegt raus
+  await as(c);
+  await q(`select public.set_price_sharing(true)`);
+  await q(`select public.share_observed_prices($1::jsonb)`, [item(135)]);
+  await as(d);
+  await q(`select public.set_price_sharing(true)`);
+  assert.equal((await one(`select public.share_observed_prices($1::jsonb) as n`, [item(9999)])).n, 0, 'Ausreißer');
+  assert.equal((await one(`select public.share_observed_prices($1::jsonb) as n`, [item(149)])).n, 1);
+
+  // Widerruf löscht alles Eigene
+  await as(a);
+  await q(`select public.set_price_sharing(false)`);
+  await asSuper();
+  assert.equal((await one(`select count(*)::int as n from public.community_prices where user_id = $1`, [a])).n, 0);
+
+  await asAnon();
+  await fails(`select * from public.community_prices()`, [], /permission denied/, 'anon lesen');
+  await fails(`select public.set_price_sharing(true)`, [], /permission denied/, 'anon Einwilligung');
+
+  await asSuper();
+  await db.query(`delete from public.community_prices`);
+  await db.query(`delete from public.price_sharing_consent`);
+  await db.query(`delete from auth.users where email = 'preise4@example.org'`);
+});
+
 console.log(`\n✅ rls.test: ${passed} Tests grün`);
