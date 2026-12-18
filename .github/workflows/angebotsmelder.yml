@@ -38,3 +38,15 @@ jobs:
             -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"sync"}')
           cat out2.json; echo
           test "$code" = "200"
+
+      # Offene Preise (Open Prices, ODbL): höchstens 1× in 20 h, darum ohne Geheimnis
+      - name: Offene Preise holen
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_KEY }}
+        run: |
+          set -e
+          code=$(curl -s -o out3.json -w '%{http_code}' -X POST "$URL/functions/v1/offene-preise" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"sync"}')
+          cat out3.json; echo
+          test "$code" = "200"

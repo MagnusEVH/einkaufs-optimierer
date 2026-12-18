@@ -1060,4 +1060,28 @@ await test('Gemeinschaftspreise: nur mit Einwilligung, gelesen nur gebündelt ab
   await db.query(`delete from auth.users where email = 'preise4@example.org'`);
 });
 
+await test('Offene Preise: lesen nur angemeldet und nur 30 Tage, schreiben nur die Funktion', async () => {
+  await asSuper();
+  const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
+  await db.exec(`set role service_role;`);
+  await db.query(`insert into public.open_prices (id, product_code, chain, price_cents, observed_on) values
+    (1, '4280001939547', 'lidl', 169, current_date - 2),
+    (2, '4280001939547', 'lidl', 159, current_date - 40)`);
+  await db.query(`insert into public.open_price_runs (stored) values (2)`);
+  await fails(`insert into public.open_prices (id, product_code, chain, price_cents, observed_on) values (3, 'abc', 'lidl', 1, current_date)`, [], /check constraint/, 'EAN');
+
+  await as(a);
+  assert.deepEqual((await q(`select id from public.open_prices`)).map((r) => Number(r.id)), [1], 'nur 30 Tage');
+  await fails(`insert into public.open_prices (id, product_code, chain, price_cents, observed_on) values (4, '4280001939547', 'lidl', 1, current_date)`, [], /permission denied/, 'Konto schreibt');
+  await fails(`delete from public.open_prices`, [], /permission denied/, 'Konto löscht');
+  await fails(`select * from public.open_price_runs`, [], /permission denied/, 'Protokoll');
+
+  await asAnon();
+  await fails(`select * from public.open_prices`, [], /permission denied/, 'anon');
+
+  await asSuper();
+  await db.query(`delete from public.open_prices`);
+  await db.query(`delete from public.open_price_runs`);
+});
+
 console.log(`\n✅ rls.test: ${passed} Tests grün`);
