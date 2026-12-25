@@ -25,3 +25,9 @@ tags: [session, ausgaben, gruppen]
 
 ## Gelernt
 - Siehe [[Stolperfallen]]: `$'` in JS-`String.replace`-Ersatztext.
+
+## Nachtrag: Gruppenrechte und Übersicht (PR #86 gemergt, neuer Branch `claude/gruppen-rechte-uebersicht`)
+- Gruppenübersicht im Tab Ausgaben: Ring „Wer hat wie viel bezahlt“ (Monat/Gesamt), je Person bezahlt und Anteil, Antippen hebt hervor ([group_overview.dart](../../app/lib/features/expenses/group_overview.dart)). Kuchen auf Wunsch von Magnus, Werte stehen als Text daneben, feste Farbe je Person (nach ID).
+- Rechte: Owner schaltet „nur Admins legen fest, wer bezahlt hat“, macht Mitglieder zu Admins; Ausgleiche nur Beteiligte/Admins: [[Gruppenrechte bei Ausgaben]]. Server per Trigger (Unteragent), App graut aus.
+- Tests: 369 Flutter, Backend, 63 RLS. Ring als Testbild geprüft (echte Gruppe braucht Konto).
+- Offen: beide Migrationen (`…000001_aufteilen`, `…000002_gruppenrechte`) einspielen, Praxistest mit zwei Konten.

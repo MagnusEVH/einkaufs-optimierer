@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/purchase.dart';
 import '../../core/models/settlement.dart';
+import '../../core/services/expense_rights.dart';
+import '../../core/services/household_service.dart';
 import '../../core/services/participant_service.dart';
 import '../../core/services/settlement_service.dart';
 import '../../core/services/split_calculator.dart';
@@ -21,7 +23,10 @@ class GroupBalanceCard extends ConsumerWidget {
   /// Alle Belege dieser Gruppe (nicht nur der Monat): Salden gelten über alles.
   final List<Purchase> purchases;
 
-  const GroupBalanceCard({super.key, required this.householdId, required this.purchases});
+  /// Für die Rechte (null = unbekannt, dann entscheidet nur der Server).
+  final Household? household;
+
+  const GroupBalanceCard({super.key, required this.householdId, required this.purchases, this.household});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,6 +51,9 @@ class GroupBalanceCard extends ConsumerWidget {
     final sets = settlements.value ?? const <Settlement>[];
     final byId = {for (final p in list) p.id: p};
     String name(String id) => byId[id]?.name ?? 'Unbekannt';
+    final me = list.where((p) => p.isMe).firstOrNull?.id;
+    final h = household;
+    bool may(String from, String to) => h == null || ExpenseRights.canSettle(h, me, from, to);
 
     final balances = SplitCalculator.balances(purchases: purchases, settlements: sets);
     final transfers = SplitCalculator.settleUp(balances);
@@ -77,7 +85,7 @@ class GroupBalanceCard extends ConsumerWidget {
             Text(euro(t.amountCents), style: AppText.price),
             const SizedBox(width: AppSpace.s),
             TextButton(
-              onPressed: () => _confirmTransfer(context, ref, t, name),
+              onPressed: may(t.from, t.to) ? () => _confirmTransfer(context, ref, t, name) : null,
               child: const Text('Erledigt'),
             ),
           ]),
@@ -89,7 +97,7 @@ class GroupBalanceCard extends ConsumerWidget {
           key: const Key('settlement-add'),
           icon: const Icon(Icons.payments_outlined),
           label: const Text('Ausgleich erfassen'),
-          onPressed: list.where((p) => !p.isFormer).length < 2 ? null : () => _addSettlement(context, ref, list),
+          onPressed: list.where((p) => !p.isFormer).length < 2 ? null : () => _addSettlement(context, ref, list, h == null || h.isAdmin ? null : me),
         ),
       ),
       if (sets.isNotEmpty) ...[
@@ -104,9 +112,9 @@ class GroupBalanceCard extends ConsumerWidget {
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(euro(s.amountCents), style: AppText.price),
               IconButton(
-                tooltip: 'Ausgleich löschen',
+                tooltip: may(s.fromParticipant, s.toParticipant) ? 'Ausgleich löschen' : ExpenseRights.onlyInvolved,
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                onPressed: () => _delete(context, ref, s, name),
+                onPressed: may(s.fromParticipant, s.toParticipant) ? () => _delete(context, ref, s, name) : null,
               ),
             ]),
           ),
@@ -130,10 +138,11 @@ class GroupBalanceCard extends ConsumerWidget {
     await _run(context, () => SettlementActions.add(ref, householdId: householdId, from: t.from, to: t.to, amountCents: t.amountCents));
   }
 
-  Future<void> _addSettlement(BuildContext context, WidgetRef ref, List<Participant> list) async {
+  /// [mustInclude]: kein Admin, dann muss ich Zahler oder Empfänger sein.
+  Future<void> _addSettlement(BuildContext context, WidgetRef ref, List<Participant> list, String? mustInclude) async {
     final result = await showDialog<({String from, String to, int cents, String note})>(
       context: context,
-      builder: (_) => _SettlementDialog(participants: [for (final p in list) if (!p.isFormer) p]),
+      builder: (_) => _SettlementDialog(participants: [for (final p in list) if (!p.isFormer) p], mustInclude: mustInclude),
     );
     if (result == null || !context.mounted) return;
     await _run(
@@ -186,7 +195,8 @@ class _Box extends StatelessWidget {
 
 class _SettlementDialog extends StatefulWidget {
   final List<Participant> participants;
-  const _SettlementDialog({required this.participants});
+  final String? mustInclude;
+  const _SettlementDialog({required this.participants, this.mustInclude});
 
   @override
   State<_SettlementDialog> createState() => _SettlementDialogState();
@@ -222,7 +232,8 @@ class _SettlementDialogState extends State<_SettlementDialog> {
           items: [for (final p in widget.participants) DropdownMenuItem(value: p.id, child: Text(p.isMe ? '${p.name} (ich)' : p.name))],
           onChanged: (v) => setState(() => set(v!)),
         );
-    final valid = _cents != null && _from != _to;
+    final involved = widget.mustInclude == null || _from == widget.mustInclude || _to == widget.mustInclude;
+    final valid = _cents != null && _from != _to && involved;
     return AlertDialog(
       title: const Text('Ausgleich erfassen'),
       content: SingleChildScrollView(
@@ -243,6 +254,7 @@ class _SettlementDialogState extends State<_SettlementDialog> {
             decoration: const InputDecoration(labelText: 'Notiz (optional)', hintText: 'z. B. bar, PayPal'),
           ),
           if (_from == _to) const Text('Zahler und Empfänger sind gleich.', style: TextStyle(color: AppColors.danger)),
+          if (!involved) const Text('Du kannst nur Ausgleiche eintragen, an denen du beteiligt bist.', style: TextStyle(color: AppColors.danger)),
         ]),
       ),
       actions: [

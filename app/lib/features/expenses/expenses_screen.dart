@@ -12,12 +12,14 @@ import '../../core/models/purchase.dart';
 import '../../core/services/app_links.dart';
 import '../../core/services/expense_service.dart';
 import '../../core/services/expense_stats.dart';
+import '../../core/services/expense_rights.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/item_icons.dart';
 import '../../core/services/participant_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/theme/app_theme.dart';
 import 'group_balance.dart';
+import 'group_overview.dart';
 import 'split_screen.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
@@ -137,7 +139,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     style: AppText.small.copyWith(color: AppColors.primaryDark),
                   ),
                 ),
-                if (book != null) GroupBalanceCard(householdId: book, purchases: all),
+                if (book != null) ...[
+                  GroupOverviewCard(householdId: book, purchases: all, month: _month),
+                  GroupBalanceCard(householdId: book, purchases: all, household: households.firstWhere((h) => h.id == book)),
+                ],
                 if (!SupabaseService.isSignedIn) ...[
                   const SizedBox(height: AppSpace.m),
                   const Text(
@@ -360,15 +365,17 @@ class PurchaseDetailScreen extends ConsumerWidget {
     if (p == null) {
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('Beleg gelöscht.')));
     }
+    final household = _householdOf(ref, p);
+    final canEdit = household == null || ExpenseRights.canEditPurchase(household, p, SupabaseService.currentUser?.id);
     return Scaffold(
       appBar: AppBar(
         title: Text('${ExpenseStats.shopName(p)} · ${_day(p.boughtOn)}'),
         actions: [
           IconButton(
             key: const Key('purchase-delete'),
-            tooltip: 'Beleg löschen',
+            tooltip: canEdit ? 'Beleg löschen' : ExpenseRights.onlyAdmins,
             icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: () async {
+            onPressed: !canEdit ? null : () async {
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (c) => AlertDialog(
@@ -409,7 +416,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpace.xs),
             Text('Endpreis laut Bon${p.sync == SyncState.pending ? ' · nur auf diesem Gerät' : ''}', style: AppText.small),
           ]),
-          if (p.householdId != null) _GroupSplitTile(purchase: p),
+          if (p.householdId != null) _GroupSplitTile(purchase: p, household: household),
           const SizedBox(height: AppSpace.m),
           for (final l in p.lines)
             ListTile(
@@ -436,9 +443,19 @@ class PurchaseDetailScreen extends ConsumerWidget {
 }
 
 /// Gruppenbeleg: wer hat bezahlt, Anteil je Person, Aufteilung ändern.
+/// Gruppe eines Belegs (null = persönlich oder nicht mehr Mitglied).
+Household? _householdOf(WidgetRef ref, Purchase p) {
+  if (p.householdId == null) return null;
+  for (final h in ref.watch(householdProvider).households) {
+    if (h.id == p.householdId) return h;
+  }
+  return null;
+}
+
 class _GroupSplitTile extends ConsumerWidget {
   final Purchase purchase;
-  const _GroupSplitTile({required this.purchase});
+  final Household? household;
+  const _GroupSplitTile({required this.purchase, required this.household});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -447,6 +464,9 @@ class _GroupSplitTile extends ConsumerWidget {
     final list = parts.value ?? const <Participant>[];
     String name(String? id) => list.where((x) => x.id == id).firstOrNull?.name ?? 'Unbekannt';
     final shares = p.shares ?? const <String, int>{};
+    final h = household;
+    final canEdit = h == null || ExpenseRights.canEditPurchase(h, p, SupabaseService.currentUser?.id);
+    final canChoosePayer = h == null || ExpenseRights.canChoosePayer(h);
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.m),
       child: _Tile(children: [
@@ -460,16 +480,22 @@ class _GroupSplitTile extends ConsumerWidget {
               Text(euro(e.value), style: AppText.price),
             ]),
         const SizedBox(height: AppSpace.s),
+        if (!canEdit)
+          const Padding(
+            padding: EdgeInsets.only(bottom: AppSpace.xs),
+            child: Text('Ändern dürfen hier nur Admins und wer den Bon eingetragen hat.', style: AppText.small),
+          ),
         OutlinedButton.icon(
           key: const Key('purchase-split'),
           icon: const Icon(Icons.call_split_rounded),
           label: const Text('Aufteilung ändern'),
-          onPressed: list.isEmpty || p.paidBy == null
+          onPressed: list.isEmpty || p.paidBy == null || !canEdit
               ? null
               : () async {
                   final result = await Navigator.push<Purchase>(
                     context,
-                    MaterialPageRoute(builder: (_) => SplitScreen(purchase: p, participants: list, paidBy: p.paidBy!)),
+                    MaterialPageRoute(
+                        builder: (_) => SplitScreen(purchase: p, participants: list, paidBy: p.paidBy!, canChoosePayer: canChoosePayer)),
                   );
                   if (result != null) await ref.read(expensesProvider.notifier).save(result);
                 },
