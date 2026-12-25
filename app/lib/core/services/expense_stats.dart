@@ -56,14 +56,27 @@ class ExpenseStats {
     return 'Anderer Laden';
   }
 
+  /// Name des Ladens: Händlername vom Bon (Tankstelle, unbekannter Laden),
+  /// sonst die Kette.
+  static String shopName(Purchase p) {
+    final m = p.merchant?.trim();
+    return m != null && m.isNotEmpty ? m : chainName(p.chain);
+  }
+
   /// Je Markt, größter zuerst.
   static List<Share> byChain(Iterable<Purchase> ps) {
     final m = <String, int>{};
     for (final p in ps) {
-      m[p.chain] = (m[p.chain] ?? 0) + p.totalCents;
+      final name = shopName(p);
+      m[name] = (m[name] ?? 0) + p.totalCents;
     }
-    return _sorted(m.entries.map((e) => Share(chainName(e.key), e.value)));
+    return _sorted(m.entries.map((e) => Share(e.key, e.value)));
   }
+
+  /// Warengruppe „Tanken“ (Kraftstoff vom Tankbeleg, Kategorie 'tanken').
+  static const fuelId = 'tanken';
+  static const fuelLabel = 'Tanken';
+  static const fuelIcon = '⛽';
 
   static const otherLabel = 'Pfand & Sonstiges';
 
@@ -74,6 +87,11 @@ class ExpenseStats {
     final icons = <String, String>{};
     for (final p in ps) {
       for (final l in p.lines) {
+        if (l.category == fuelId) {
+          cents[fuelLabel] = (cents[fuelLabel] ?? 0) + l.lineCents;
+          icons[fuelLabel] = fuelIcon;
+          continue;
+        }
         final cat = l.kind == LineKind.artikel && l.category != null ? ItemIcons.byId(l.category!) : null;
         final label = cat == null || cat.id == ItemIcons.other.id ? otherLabel : cat.name;
         cents[label] = (cents[label] ?? 0) + l.lineCents;

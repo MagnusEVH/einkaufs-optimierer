@@ -3,7 +3,7 @@ type: baustelle
 status: in Arbeit
 prioritaet: mittel
 modell: stark
-aktualisiert: 2026-12-06
+aktualisiert: 2026-12-25
 tags: [baustelle]
 ---
 # Ausgaben und Kosten teilen
@@ -12,7 +12,8 @@ Ziel: Kassenbons als Ausgaben speichern und je Monat ansehen; in Gruppen Kosten 
 
 ## Schritte
 1. [x] A Ausgabenbuch – [[2026-12-02 Ausgabenbuch]] (PR #61, live seit 02.12., Migration eingespielt); eigener Tab Ausgaben – [[2026-12-06 Tabs umgebaut]] (PR #63)
-2. [ ] B Teilen: Schlüssel je Gruppe, Positionen zuordnen, Saldo, Ausgleich, „wer zahlt wem“, Export vor Austritt, Realtime
+2. [~] B Teilen: Positionen zuordnen (eine/mehrere/alle), Schlüssel je Beleg, Saldo, Ausgleich, „wer zahlt wem“ fertig – [[2026-12-25 Bons in Gruppen aufteilen]], [[Aufteilen auf den Cent nach festen Regeln]]. Offen: Schlüssel je Gruppe, Export vor Austritt, Realtime
+   - Universelle Bons (Tanken mit Liter und €/l, unbekannte Läden) fertig
 3. [ ] C Komfort: Ausgabe ohne Bon, Einkauf ↔ Bon, „nur für mich“ in der Liste, Rückgaben, Budget
 
 ## Entscheidungen (Magnus 02.12.)

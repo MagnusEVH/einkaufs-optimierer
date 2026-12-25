@@ -82,6 +82,8 @@ class ImportBatch {
   final int? receiptTotalCents;
   /// Ab Version 2: alle Bonzeilen {title, line_cents, quantity, kind}, sonst null.
   final List<Map<String, dynamic>>? receiptLines;
+  /// Händlername vom Bon (receipt.merchant, z. B. „Aral“), höchstens 60 Zeichen, sonst null.
+  final String? receiptMerchant;
 
   const ImportBatch({
     required this.chain,
@@ -95,6 +97,7 @@ class ImportBatch {
     this.loyalty,
     this.receiptTotalCents,
     this.receiptLines,
+    this.receiptMerchant,
   });
 
   /// Nur Ketten mit Katalogpreisen lernen Preise; andere (EDEKA …) zählen nur als Ausgabe.
@@ -271,6 +274,10 @@ class OfferImportService {
             .take(199) // Platz für die Differenzzeile (Server: max. 200)
             .map((m) => m.cast<String, dynamic>())
             .toList(),
+        receiptMerchant: (() {
+          final m = receipt?['merchant']?.toString().trim() ?? '';
+          return m.isEmpty ? null : (m.length > 60 ? m.substring(0, 60) : m);
+        })(),
       );
     } catch (e) {
       debugPrint('[OfferImport] Ungültige Importdaten: $e');

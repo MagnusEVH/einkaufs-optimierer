@@ -54,8 +54,9 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Gemeinschaftspreise in der App: Schalter im Profil, Teilen nach dem Bon, Median im Optimierer (PR #81)
 - Offene Preise: täglicher Abgleich mit Open Prices (DE, 30 Tage), Server-Teil (PR #82)
 - Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (PR #84, gemergt, live)
-- Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1`. iPhone-Test offen (Branch `claude/start-fluessig`)
-- Letzte Session: [[2026-12-25 Start ohne Ruckler]]
+- Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1` (PR #85, live, läuft gut)
+- Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l. Migration einspielen offen (Branch `claude/gruppen-aufteilen`)
+- Letzte Session: [[2026-12-25 Bons in Gruppen aufteilen]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
@@ -63,7 +64,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 und 5 A live, 5 C in PR #72)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
 - [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–5 fertig, ganz Deutschland)
-- [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)
+- [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B großteils fertig, C offen)
 - [[Mobile-Builds]] – niedrig
 
 Alle Baustellen, Entscheidungen und Sessions als Tabelle: [[Übersicht.base|Übersicht]]

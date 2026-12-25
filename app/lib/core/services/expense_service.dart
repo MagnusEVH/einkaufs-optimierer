@@ -17,6 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/purchase.dart';
+import 'expense_stats.dart';
 import 'item_icons.dart';
 import 'offer_import_service.dart';
 import 'preferences_storage.dart';
@@ -45,13 +46,23 @@ class PurchaseBuilder {
         if (cents == null || cents == 0) continue;
         final kind = LineKind.all.contains(m['kind']) && m['kind'] != LineKind.differenz ? m['kind'] as String : LineKind.unbekannt;
         final product = kind == LineKind.artikel ? byTitle[title]?.product : null;
+        // Universelle Bons (z. B. Tanken): Menge mit Einheit und Preis je Einheit
+        final unit = LineUnit.all.contains(m['unit']) ? m['unit'] as String : null;
+        final mills = (m['unit_price_mills'] as num?)?.round();
         lines.add(PurchaseLine(
           title: _clip(title.isEmpty ? LineKind.label(kind) : title),
           lineCents: cents,
           quantity: (m['quantity'] as num?) ?? 1,
           kind: kind,
           productId: product?.id,
-          category: kind == LineKind.artikel ? ItemIcons.categoryFor(title, product: product).id : null,
+          // Kraftstoff vom Tankbeleg behält seine Kategorie (Auswertung „Tanken“)
+          category: kind != LineKind.artikel
+              ? null
+              : m['category'] == ExpenseStats.fuelId
+                  ? ExpenseStats.fuelId
+                  : ItemIcons.categoryFor(title, product: product).id,
+          unit: unit,
+          unitPriceMills: mills != null && mills > 0 ? mills : null,
         ));
       }
     } else {
@@ -79,6 +90,7 @@ class PurchaseBuilder {
       id: _uuid.v5(_namespace, key),
       boughtOn: day,
       chain: batch.chain.name,
+      merchant: batch.receiptMerchant,
       totalCents: total,
       source: batch.sourceUrl == 'ebon' ? 'ebon' : 'bon',
       lines: lines,
@@ -104,7 +116,9 @@ abstract class ExpenseRemote {
   Stream<void> get changes;
   Future<Map<String, dynamic>> save(Map<String, dynamic> purchase);
   Future<void> delete(String id);
-  Future<List<Map<String, dynamic>>> fetchPersonal();
+  /// Alle Einkäufe, die das Konto sehen darf: persönliches Buch und die
+  /// Bücher seiner Gruppen (begrenzt der Server per RLS).
+  Future<List<Map<String, dynamic>>> fetchVisible();
 }
 
 class SupabaseExpenseRemote implements ExpenseRemote {
@@ -143,13 +157,12 @@ class SupabaseExpenseRemote implements ExpenseRemote {
   Future<void> delete(String id) => _guard(() => _c.rpc('delete_purchase', params: {'p_id': id}));
 
   @override
-  Future<List<Map<String, dynamic>>> fetchPersonal() async {
+  Future<List<Map<String, dynamic>>> fetchVisible() async {
     final uid = userId;
     if (uid == null) return const [];
     final rows = await _c
         .from('purchases')
         .select()
-        .eq('owner_user', uid)
         .isFilter('deleted_at', null)
         .order('bought_on', ascending: false)
         .limit(2000);
@@ -181,6 +194,10 @@ class ExpensesState {
     });
 
   int get unsaved => all.where((p) => !p.deleted && p.sync == SyncState.rejected).length;
+
+  /// Sichtbare Einkäufe eines Buchs: null = persönlich, sonst die Gruppe.
+  List<Purchase> inBook(String? householdId) =>
+      visible.where((p) => householdId == null ? p.householdId == null : p.householdId == householdId).toList();
 }
 
 final expensesProvider = NotifierProvider<ExpensesController, ExpensesState>(ExpensesController.new);
@@ -348,7 +365,7 @@ class ExpensesController extends Notifier<ExpensesState> {
   Future<bool> _pull(String runUid) async {
     List<Map<String, dynamic>> rows;
     try {
-      rows = await _remote.fetchPersonal();
+      rows = await _remote.fetchVisible();
     } catch (e) {
       debugPrint('[Expenses] Laden fehlgeschlagen: $e');
       return false;
