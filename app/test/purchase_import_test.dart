@@ -6,6 +6,7 @@ import 'package:einkaufs_optimierer/core/models/purchase.dart';
 import 'package:einkaufs_optimierer/core/models/store.dart';
 import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
 import 'package:einkaufs_optimierer/core/services/expense_service.dart';
+import 'package:einkaufs_optimierer/core/services/expense_stats.dart';
 import 'package:einkaufs_optimierer/core/services/item_icons.dart';
 import 'package:einkaufs_optimierer/core/services/observed_price_service.dart';
 import 'package:einkaufs_optimierer/core/services/offer_import_service.dart';
@@ -121,6 +122,28 @@ void main() {
       final p = PurchaseBuilder.fromReceipt(OfferImportService.fromUri(_uri(_bon()))!);
       expect(p.totalCents, 99 + 299);
       expect(p.linesSum, p.totalCents);
+    });
+
+    test('Tankbeleg: Händler, Liter, Preis je Liter und Kategorie Tanken kommen an', () {
+      final batch = OfferImportService.fromUri(_uri(_bon(chain: 'other', offers: const [], receipt: {
+        'v': 2,
+        'total_cents': 8453,
+        'merchant': 'Aral',
+        'lines': [
+          {'title': 'Super E10', 'line_cents': 8153, 'quantity': 45.32, 'unit': 'l', 'unit_price_mills': 1799, 'category': 'tanken', 'kind': 'artikel'},
+          {'title': 'Kaffee groß', 'line_cents': 300, 'quantity': 1, 'kind': 'artikel'},
+        ],
+      })))!;
+      final p = PurchaseBuilder.fromReceipt(batch);
+      expect(p.merchant, 'Aral');
+      expect(p.chain, 'other');
+      final fuel = p.lines.first;
+      expect(fuel.quantity, 45.32);
+      expect(fuel.unit, 'l');
+      expect(fuel.unitPriceMills, 1799);
+      expect(fuel.category, 'tanken');
+      expect(p.lines[1].category, isNot('tanken'));
+      expect(ExpenseStats.byCategory([p]).first.label, 'Tanken');
     });
 
     test('Derselbe Bon ergibt dieselbe ID (zweimal übernehmen verdoppelt nichts), ein anderer nicht', () {

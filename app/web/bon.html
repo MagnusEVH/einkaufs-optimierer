@@ -323,12 +323,17 @@
             v: 2,
             total_cents: parsed.total_cents,
             lines: parsed.items.map(function (it) {
-              return { title: it.title, line_cents: it.line_cents, quantity: it.quantity || 1, kind: 'artikel' };
+              var line = { title: it.title, line_cents: it.line_cents, quantity: it.quantity || 1, kind: 'artikel' };
+              if (it.unit) line.unit = it.unit;
+              if (it.unit_price_mills != null) line.unit_price_mills = it.unit_price_mills;
+              if (it.category) line.category = it.category;
+              return line;
             }).concat(parsed.extras.map(function (e) {
               return { title: e.title, line_cents: e.line_cents, quantity: 1, kind: e.kind };
             }))
           }
         };
+        if (parsed.merchant) payload.receipt.merchant = parsed.merchant;
         // Daten gehen nur im Adressteil nach # an die App, nicht an einen Server
         location.href = new URL('./', location.href).href + '#import=' + toBase64Url(JSON.stringify(payload));
       });

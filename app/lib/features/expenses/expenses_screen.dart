@@ -12,8 +12,13 @@ import '../../core/models/purchase.dart';
 import '../../core/services/app_links.dart';
 import '../../core/services/expense_service.dart';
 import '../../core/services/expense_stats.dart';
+import '../../core/services/household_service.dart';
 import '../../core/services/item_icons.dart';
+import '../../core/services/participant_service.dart';
+import '../../core/services/supabase_service.dart';
 import '../../core/theme/app_theme.dart';
+import 'group_balance.dart';
+import 'split_screen.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   /// Für Tests: Startmonat (sonst der aktuelle).
@@ -27,6 +32,9 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   late Month _month = Month.of(widget.today ?? DateTime.now());
   bool? _autoSave;
+
+  /// Angezeigtes Buch: null = meine Ausgaben, sonst eine Gruppe.
+  String? _book;
 
   @override
   void initState() {
@@ -48,7 +56,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(expensesProvider);
-    final all = state.visible;
+    final households = SupabaseService.isSignedIn ? ref.watch(householdProvider).households : const <Household>[];
+    final book = households.any((h) => h.id == _book) ? _book : null;
+    final all = state.inBook(book);
     final inMonth = ExpenseStats.inMonth(all, _month);
     final total = ExpenseStats.total(inMonth);
     final before = ExpenseStats.total(ExpenseStats.inMonth(all, _month.previous));
@@ -78,6 +88,30 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xxxl),
               children: [
+                if (households.isNotEmpty) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: [
+                      ChoiceChip(
+                        key: const Key('expenses-book-personal'),
+                        label: const Text('Meine'),
+                        selected: book == null,
+                        onSelected: (_) => setState(() => _book = null),
+                      ),
+                      for (final h in households) ...[
+                        const SizedBox(width: AppSpace.s),
+                        ChoiceChip(
+                          key: Key('expenses-book-${h.id}'),
+                          avatar: const Icon(Icons.group_outlined, size: 18),
+                          label: Text(h.name),
+                          selected: book == h.id,
+                          onSelected: (_) => setState(() => _book = h.id),
+                        ),
+                      ],
+                    ]),
+                  ),
+                  const SizedBox(height: AppSpace.s),
+                ],
                 Row(children: [
                   IconButton(
                     key: const Key('month-prev'),
@@ -103,6 +137,16 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     style: AppText.small.copyWith(color: AppColors.primaryDark),
                   ),
                 ),
+                if (book != null) GroupBalanceCard(householdId: book, purchases: all),
+                if (!SupabaseService.isSignedIn) ...[
+                  const SizedBox(height: AppSpace.m),
+                  const Text(
+                    'Mit Konto kannst du Bons in deiner Gruppe aufteilen: Positionen auf einzelne Personen ziehen, '
+                    'auf mehrere verteilen und sehen, wer wem wie viel schuldet.',
+                    key: Key('expenses-group-hint'),
+                    style: AppText.small,
+                  ),
+                ],
                 if (state.unsaved > 0) ...[
                   const SizedBox(height: AppSpace.m),
                   _Notice(text: '${state.unsaved} ${state.unsaved == 1 ? 'Einkauf ist' : 'Einkäufe sind'} nicht gespeichert. Unten antippen und erneut senden.'),
@@ -293,9 +337,9 @@ class _ReceiptTile extends ConsumerWidget {
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
         key: Key('receipt-${p.id}'),
-        title: Text('${ExpenseStats.chainName(p.chain)} · ${_day(p.boughtOn)}', style: const TextStyle(fontWeight: FontWeight.w500)),
+        title: Text('${ExpenseStats.shopName(p)} · ${_day(p.boughtOn)}', style: const TextStyle(fontWeight: FontWeight.w500)),
         subtitle: Text(
-          '${p.lines.where((l) => l.kind == LineKind.artikel).length} Artikel${status == null ? '' : ' · $status'}',
+          '${p.lines.where((l) => l.kind == LineKind.artikel).length} Artikel${p.householdId != null ? ' · geteilt' : ''}${status == null ? '' : ' · $status'}',
           style: TextStyle(fontSize: 13, color: p.sync == SyncState.rejected ? AppColors.danger : AppColors.inkMuted),
         ),
         trailing: Text(euro(p.totalCents), style: AppText.price),
@@ -318,7 +362,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text('${ExpenseStats.chainName(p.chain)} · ${_day(p.boughtOn)}'),
+        title: Text('${ExpenseStats.shopName(p)} · ${_day(p.boughtOn)}'),
         actions: [
           IconButton(
             key: const Key('purchase-delete'),
@@ -329,7 +373,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
                 context: context,
                 builder: (c) => AlertDialog(
                   title: const Text('Beleg löschen?'),
-                  content: Text('${ExpenseStats.chainName(p.chain)} vom ${_day(p.boughtOn)} über ${euro(p.totalCents)}. Die gelernten Bonpreise bleiben.'),
+                  content: Text('${ExpenseStats.shopName(p)} vom ${_day(p.boughtOn)} über ${euro(p.totalCents)}. Die gelernten Bonpreise bleiben.'),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
                     FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Löschen')),
@@ -365,23 +409,72 @@ class PurchaseDetailScreen extends ConsumerWidget {
             const SizedBox(height: AppSpace.xs),
             Text('Endpreis laut Bon${p.sync == SyncState.pending ? ' · nur auf diesem Gerät' : ''}', style: AppText.small),
           ]),
+          if (p.householdId != null) _GroupSplitTile(purchase: p),
           const SizedBox(height: AppSpace.m),
           for (final l in p.lines)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: Text(
-                l.kind == LineKind.artikel ? ItemIcons.byId(l.category ?? 'sonstiges').icon : '·',
+                l.kind != LineKind.artikel
+                    ? '·'
+                    : l.category == ExpenseStats.fuelId
+                        ? ExpenseStats.fuelIcon
+                        : ItemIcons.byId(l.category ?? 'sonstiges').icon,
                 style: const TextStyle(fontSize: 20),
               ),
               title: Text(l.title),
-              subtitle: l.kind == LineKind.artikel && l.quantity == 1
+              subtitle: l.amountLabel == null && l.kind == LineKind.artikel
                   ? null
-                  : Text([if (l.quantity != 1) '${l.quantity} ×', if (l.kind != LineKind.artikel) LineKind.label(l.kind)].join(' · ')),
+                  : Text([if (l.amountLabel != null) l.amountLabel!, if (l.kind != LineKind.artikel) LineKind.label(l.kind)].join(' · ')),
               trailing: Text(euro(l.lineCents), style: AppText.price),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Gruppenbeleg: wer hat bezahlt, Anteil je Person, Aufteilung ändern.
+class _GroupSplitTile extends ConsumerWidget {
+  final Purchase purchase;
+  const _GroupSplitTile({required this.purchase});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = purchase;
+    final parts = ref.watch(participantsProvider(p.householdId!));
+    final list = parts.value ?? const <Participant>[];
+    String name(String? id) => list.where((x) => x.id == id).firstOrNull?.name ?? 'Unbekannt';
+    final shares = p.shares ?? const <String, int>{};
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.m),
+      child: _Tile(children: [
+        Text('Bezahlt von ${name(p.paidBy)}', key: const Key('purchase-paid-by'), style: AppText.section),
+        const SizedBox(height: AppSpace.xs),
+        if (parts.isLoading) const LinearProgressIndicator(),
+        for (final e in shares.entries)
+          if (e.value != 0)
+            Row(children: [
+              Expanded(child: Text(name(e.key), style: AppText.body)),
+              Text(euro(e.value), style: AppText.price),
+            ]),
+        const SizedBox(height: AppSpace.s),
+        OutlinedButton.icon(
+          key: const Key('purchase-split'),
+          icon: const Icon(Icons.call_split_rounded),
+          label: const Text('Aufteilung ändern'),
+          onPressed: list.isEmpty || p.paidBy == null
+              ? null
+              : () async {
+                  final result = await Navigator.push<Purchase>(
+                    context,
+                    MaterialPageRoute(builder: (_) => SplitScreen(purchase: p, participants: list, paidBy: p.paidBy!)),
+                  );
+                  if (result != null) await ref.read(expensesProvider.notifier).save(result);
+                },
+        ),
+      ]),
     );
   }
 }
