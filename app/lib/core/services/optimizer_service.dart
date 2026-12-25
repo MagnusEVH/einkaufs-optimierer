@@ -168,6 +168,10 @@ class OptimizerService {
       }
     }
 
+    // Läden kommen kachelweise: Umkreis um den Startpunkt sicher laden.
+    if (availableStores == null) {
+      await StoreDirectory.ensureAround(userLocation.latitude, userLocation.longitude, nearbyRadiusKm(preferences));
+    }
     return runLocal(
       userLocation: userLocation,
       items: openItems,
@@ -180,6 +184,10 @@ class OptimizerService {
       frame: frame,
     );
   }
+
+  /// Umkreis, für den Läden geladen werden: Suchradius plus Rand, mindestens 10 km.
+  static double nearbyRadiusKm(UserPreferences preferences) =>
+      max(10.0, preferences.searchRadiusMeters / 1000 + 5);
 
   // --- LOCAL OPTIMIZATION ENGINE ---
 

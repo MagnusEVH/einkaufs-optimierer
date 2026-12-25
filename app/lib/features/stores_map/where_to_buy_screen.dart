@@ -52,6 +52,14 @@ class _WhereToBuyScreenState extends State<WhereToBuyScreen> {
   void initState() {
     super.initState();
     Telemetry.screen('wo_gibt_es');
+    // Läden kommen kachelweise: Umkreis und ggf. Arbeitsweg laden, dann neu zeichnen.
+    StoreDirectory.revision.addListener(_onStoresChanged);
+    StoreDirectory.ensureAround(widget.from.latitude, widget.from.longitude, 30);
+    final home = MyPlacesService.home, work = MyPlacesService.work;
+    if (home != null && work != null) {
+      StoreDirectory.ensureBetween(
+          home.location.latitude, home.location.longitude, work.location.latitude, work.location.longitude, 10);
+    }
     if (widget.initialQuery.trim().length >= 2) {
       // _search nutzt FocusScope (geerbtes Widget) → erst nach dem ersten Bild
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,8 +68,13 @@ class _WhereToBuyScreenState extends State<WhereToBuyScreen> {
     }
   }
 
+  void _onStoresChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    StoreDirectory.revision.removeListener(_onStoresChanged);
     _query.dispose();
     super.dispose();
   }

@@ -90,6 +90,24 @@ enum SupermarketChain {
   }
 }
 
+/// Ladengröße aus OpenStreetMap (Format, Kette oder Gebäudeumriss, siehe
+/// scrapers/osm_stores.js). Fehlt sie, ist [Store.size] null und der Laden zählt als mittel.
+enum StoreSize {
+  small,
+  medium,
+  large;
+
+  /// Kürzel im Kachel-Format: 'S', 'M', 'L'; alles andere = unbekannt (null).
+  static StoreSize? fromCode(String? code) => switch (code) {
+        'S' => small,
+        'M' => medium,
+        'L' => large,
+        _ => null,
+      };
+
+  String get code => switch (this) { small => 'S', medium => 'M', large => 'L' };
+}
+
 class Store {
   final String id;
   final SupermarketChain chain;
@@ -104,8 +122,11 @@ class Store {
   final String? district;
   final String? openingHours;
 
-  /// Bundesland der Ladenliste ("Rheinland-Pfalz", "Mecklenburg-Vorpommern").
+  /// Bundesland ("Rheinland-Pfalz", "Bayern" …).
   final String? region;
+
+  /// Größe; null = unbekannt (gilt als mittel).
+  final StoreSize? size;
 
   const Store({
     required this.id,
@@ -121,6 +142,7 @@ class Store {
     this.district,
     this.openingHours,
     this.region,
+    this.size,
   });
 
   /// Öffnungszeiten im OSM-Format ("Mo-Sa 07:00-22:00; PH off") lesbarer machen.
@@ -152,6 +174,7 @@ class Store {
       district: json['district']?.toString(),
       openingHours: json['opening_hours']?.toString(),
       region: json['region']?.toString(),
+      size: StoreSize.fromCode(json['size']?.toString()),
     );
   }
 
@@ -170,6 +193,7 @@ class Store {
       'district': district,
       'opening_hours': openingHours,
       'region': region,
+      'size': size?.code,
     };
   }
 }

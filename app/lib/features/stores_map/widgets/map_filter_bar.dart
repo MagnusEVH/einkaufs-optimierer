@@ -1,32 +1,22 @@
-// app/lib/features/stores_map/widgets/district_filter_bar.dart
+// app/lib/features/stores_map/widgets/map_filter_bar.dart
 //
 // Kopf der Karte (Aufbau wie bei Google Maps): Suchfeld „Wo gibt es …?“ und
-// eine wischbare Chip-Zeile mit Gebiet und Kategorien.
+// eine wischbare Chip-Zeile mit Kategorien. Kein Gebietsfilter: die Karte
+// zeigt ganz Deutschland.
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../../core/models/store.dart';
-import '../../../core/services/store_directory.dart';
 import '../../../core/theme/app_theme.dart';
 import '../store_filters.dart';
 
-class DistrictFilterBar extends StatelessWidget {
-  const DistrictFilterBar({
+class MapFilterBar extends StatelessWidget {
+  const MapFilterBar({
     super.key,
-    required this.activeDistrict,
     required this.activeChainFilter,
-    required this.allStores,
-    required this.onDistrictSelected,
     required this.onChainFilterSelected,
     required this.onSearch,
   });
 
-  final String activeDistrict;
   final String activeChainFilter;
-
-  /// Alle Filialen (ungefiltert) – daraus werden die Gebiete berechnet.
-  final List<Store> allStores;
-  final ValueChanged<String> onDistrictSelected;
   final ValueChanged<String> onChainFilterSelected;
 
   /// „Wo gibt es …?“ öffnen.
@@ -55,8 +45,6 @@ class DistrictFilterBar extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.only(right: 12),
               children: [
-                _areaChip(context),
-                const SizedBox(width: 6),
                 for (final c in storeCategories)
                   if (c != 'Alle') _categoryChip(c),
               ],
@@ -65,73 +53,6 @@ class DistrictFilterBar extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  int _countIn(String area) => allStores.where((s) => inArea(s, area)).length;
-
-  static String areaLabel(String area) {
-    if (area == 'Alle') return 'Alle Gebiete';
-    if (area.startsWith(regionPrefix)) return 'Ganz ${area.substring(regionPrefix.length)}';
-    return area;
-  }
-
-  Widget _areaChip(BuildContext context) {
-    final isAll = activeDistrict == 'Alle';
-    final label = areaLabel(activeDistrict);
-    return _Pill(
-      selected: !isAll,
-      onTap: () => _pickDistrict(context),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.place_outlined, size: 16, color: isAll ? AppColors.inkMuted : Colors.white),
-        const SizedBox(width: 4),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 170),
-          child: Text(label, overflow: TextOverflow.ellipsis, style: _Pill.textStyle(!isAll)),
-        ),
-        Icon(Icons.arrow_drop_down_rounded, size: 18, color: isAll ? AppColors.inkMuted : Colors.white),
-      ]),
-    );
-  }
-
-  Future<void> _pickDistrict(BuildContext context) async {
-    final byRegion = StoreDirectory.districtsGrouped(allStores);
-    Widget tile(BuildContext ctx, String area, {bool indent = false}) => ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.only(left: indent ? 28 : 16, right: 16),
-          selected: area == activeDistrict,
-          title: Text(areaLabel(area)),
-          // Anzahl Läden nur im Entwickler-Build
-          trailing: kDebugMode ? Text('${_countIn(area)}', style: const TextStyle(color: AppColors.inkSubtle)) : null,
-          onTap: () => Navigator.pop(ctx, area),
-        );
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              tile(ctx, 'Alle'),
-              for (final entry in byRegion.entries) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                  child: Text(
-                    entry.key.toUpperCase(),
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.6, color: AppColors.inkSubtle),
-                  ),
-                ),
-                // "Ganz <Bundesland>" nur, wenn es mehr als einen Kreis gibt.
-                if (entry.value.length > 1) tile(ctx, regionArea(entry.key), indent: true),
-                for (final d in entry.value) tile(ctx, d, indent: true),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-    if (picked != null) onDistrictSelected(picked);
   }
 
   Widget _categoryChip(String filterName) {

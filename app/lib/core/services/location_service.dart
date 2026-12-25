@@ -25,6 +25,9 @@ class LocationService {
     longitude: 7.9000,
   );
 
+  /// Kein echter Standort (abgelehnt, aus, Zeitüberschreitung)?
+  static bool isFallback(UserLocation l) => identical(l, fallbackLocation);
+
   /// Requests foreground location only when the user explicitly triggers
   /// store search or route optimization (Strict DSGVO compliance).
   ///
