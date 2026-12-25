@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/purchase.dart';
 import '../../core/services/expense_service.dart';
+import '../../core/services/expense_rights.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/participant_service.dart';
 import '../expenses/split_screen.dart';
@@ -117,9 +118,18 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
 
   String get _shop => batch.receiptMerchant ?? batch.chain.displayName;
 
-  /// Zahler: gewählt, sonst ich.
+  Household? get _household {
+    for (final h in ref.read(householdProvider).households) {
+      if (h.id == _book) return h;
+    }
+    return null;
+  }
+
+  bool get _canChoosePayer => _household == null || ExpenseRights.canChoosePayer(_household!);
+
+  /// Zahler: gewählt, sonst ich. Legen nur Admins den Zahler fest, bin ich es.
   String? _payer(List<Participant> parts) {
-    if (_paidBy != null && parts.any((p) => p.id == _paidBy && !p.isFormer)) return _paidBy;
+    if (_canChoosePayer && _paidBy != null && parts.any((p) => p.id == _paidBy && !p.isFormer)) return _paidBy;
     return parts.where((p) => p.isMe).firstOrNull?.id;
   }
 
@@ -129,7 +139,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
     final draft = _split ?? base.copyWith(householdId: _book);
     final result = await Navigator.push<Purchase>(
       context,
-      MaterialPageRoute(builder: (_) => SplitScreen(purchase: draft, participants: parts, paidBy: payer)),
+      MaterialPageRoute(builder: (_) => SplitScreen(purchase: draft, participants: parts, paidBy: payer, canChoosePayer: _canChoosePayer)),
     );
     if (result != null && mounted) {
       setState(() {

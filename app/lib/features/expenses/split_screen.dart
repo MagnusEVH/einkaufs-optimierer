@@ -19,7 +19,10 @@ import '../../core/theme/app_theme.dart';
 
 /// Rechnet Gewichte und Anteile für einen Gruppen-Einkauf neu.
 Purchase applySplit(Purchase p, {required List<Participant> participants, required String paidBy, Map<String, num>? weights}) {
-  final active = [for (final x in participants) if (!x.isFormer) x.id];
+  final active = [
+    for (final x in participants)
+      if (!x.isFormer) x.id
+  ];
   final w = <String, num>{for (final id in active) id: weights?[id] ?? 1};
   final shares = SplitCalculator.computeShares(
     lines: p.lines,
@@ -36,7 +39,10 @@ class SplitScreen extends StatefulWidget {
   final List<Participant> participants;
   final String paidBy;
 
-  const SplitScreen({super.key, required this.purchase, required this.participants, required this.paidBy});
+  /// false: In dieser Gruppe legen nur Admins den Zahler fest (ich bleibe Zahler).
+  final bool canChoosePayer;
+
+  const SplitScreen({super.key, required this.purchase, required this.participants, required this.paidBy, this.canChoosePayer = true});
 
   @override
   State<SplitScreen> createState() => _SplitScreenState();
@@ -49,7 +55,10 @@ class _SplitScreenState extends State<SplitScreen> {
     for (final p in _active) p.id: widget.purchase.weights?[p.id] ?? 1,
   };
 
-  List<Participant> get _active => [for (final p in widget.participants) if (!p.isFormer) p];
+  List<Participant> get _active => [
+        for (final p in widget.participants)
+          if (!p.isFormer) p
+      ];
 
   Participant? _byId(String id) {
     for (final p in widget.participants) {
@@ -88,8 +97,7 @@ class _SplitScreenState extends State<SplitScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Schlüssel für gemeinsame Positionen', style: AppText.section),
               const SizedBox(height: AppSpace.xs),
-              const Text('Wer 2 hat, trägt doppelt so viel wie jemand mit 1. Mit 0 zahlt jemand bei gemeinsamen Positionen nichts.',
-                  style: AppText.small),
+              const Text('Wer 2 hat, trägt doppelt so viel wie jemand mit 1. Mit 0 zahlt jemand bei gemeinsamen Positionen nichts.', style: AppText.small),
               const SizedBox(height: AppSpace.s),
               for (final p in _active)
                 Row(children: [
@@ -106,8 +114,7 @@ class _SplitScreenState extends State<SplitScreen> {
                     onPressed: (_weights[p.id] ?? 1) >= 9 ? null : () => set(() => setState(() => _weights[p.id] = (_weights[p.id] ?? 1) + 1)),
                   ),
                 ]),
-              if (_weights.values.every((w) => w == 0))
-                const Text('Mindestens eine Person braucht mehr als 0.', style: TextStyle(color: AppColors.danger)),
+              if (_weights.values.every((w) => w == 0)) const Text('Mindestens eine Person braucht mehr als 0.', style: TextStyle(color: AppColors.danger)),
             ]),
           ),
         ),
@@ -129,14 +136,20 @@ class _SplitScreenState extends State<SplitScreen> {
         children: [
           const Text('Wer hat bezahlt?', style: AppText.section),
           const SizedBox(height: AppSpace.xs),
+          if (!widget.canChoosePayer)
+            const Padding(
+              padding: EdgeInsets.only(bottom: AppSpace.xs),
+              child: Text('In dieser Gruppe legen nur Admins fest, wer bezahlt hat. Du bist als Zahler eingetragen.', style: AppText.small),
+            ),
           Wrap(spacing: AppSpace.s, runSpacing: AppSpace.xs, children: [
             for (final p in _active)
-              ChoiceChip(
-                key: Key('paid-by-${p.id}'),
-                label: Text(p.isMe ? '${p.name} (ich)' : p.name),
-                selected: _paidBy == p.id,
-                onSelected: (_) => setState(() => _paidBy = p.id),
-              ),
+              if (widget.canChoosePayer || p.id == _paidBy)
+                ChoiceChip(
+                  key: Key('paid-by-${p.id}'),
+                  label: Text(p.isMe ? '${p.name} (ich)' : p.name),
+                  selected: _paidBy == p.id,
+                  onSelected: (_) => setState(() => _paidBy = p.id),
+                ),
           ]),
           const SizedBox(height: AppSpace.m),
           ListTile(
@@ -144,9 +157,7 @@ class _SplitScreenState extends State<SplitScreen> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.balance_rounded),
             title: const Text('Gemeinsame Positionen'),
-            subtitle: Text(_equalWeights
-                ? 'Gleich auf alle verteilt'
-                : 'Schlüssel ${[for (final p in _active) '${p.name} ${_weights[p.id]}'].join(' · ')}'),
+            subtitle: Text(_equalWeights ? 'Gleich auf alle verteilt' : 'Schlüssel ${[for (final p in _active) '${p.name} ${_weights[p.id]}'].join(' · ')}'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _editWeights,
           ),
@@ -157,7 +168,10 @@ class _SplitScreenState extends State<SplitScreen> {
             _LineTile(
               key: Key('split-line-$i'),
               line: _lines[i],
-              who: [for (final id in eff[i]) if (_byId(id) != null) _byId(id)!],
+              who: [
+                for (final id in eff[i])
+                  if (_byId(id) != null) _byId(id)!
+              ],
               inherited: !_lines[i].isAssigned && eff[i].isNotEmpty,
               onTap: () => _editLine(i),
             ),
@@ -210,8 +224,7 @@ class _LineTile extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(line.title, style: const TextStyle(fontWeight: FontWeight.w500)),
-              if (amount != null || kind != null)
-                Text([if (kind != null) kind, if (amount != null) amount].join(' · '), style: AppText.small),
+              if (amount != null || kind != null) Text([if (kind != null) kind, if (amount != null) amount].join(' · '), style: AppText.small),
               const SizedBox(height: 4),
               Wrap(spacing: 4, runSpacing: 4, children: [
                 if (who.isEmpty)
@@ -381,7 +394,9 @@ class _LineSheetState extends State<_LineSheet> {
                     controller: _price,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                    decoration: InputDecoration(labelText: '€ je ${_unit == null ? 'Stück' : _unit == LineUnit.l ? 'Liter' : _unit}', hintText: 'z. B. 1,799'),
+                    decoration: InputDecoration(
+                        labelText: '€ je ${_unit == null ? 'Stück' : _unit == LineUnit.l ? 'Liter' : _unit}',
+                        hintText: 'z. B. 1,799'),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),

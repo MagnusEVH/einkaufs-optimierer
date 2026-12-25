@@ -1027,6 +1027,163 @@ await test('Ausgleich: Ehemalige bleiben, Löschen nur für Mitglieder', async (
   assert.equal((await q(`select * from public.settlements`)).length, 0, 'Mitglied löscht endgültig');
 });
 
+// --- Gruppenrechte (Entscheidung Magnus 25.12.) ---------------------------------------
+// In der WG ist nur noch Anna (Gründerin); Fritz und Gina kommen per Einladung dazu.
+let fritz, gina, pFritz, pGina, annaBuy, fritzBuy;
+const wgBuy2 = (id, paid, extra = {}) => ({ id, household_id: wg, paid_by: paid, bought_on: '2026-12-25', chain: 'rewe',
+  total_cents: 500, source: 'bon', items: [item('KUCHEN', 500)], ...extra });
+const rpc = (sql, params) => db.query(sql, params);
+
+await test('Gruppenrechte: Standard „alle“ wie bisher, nur der Gründer stellt um', async () => {
+  const code = await newCode(anna, wg, 2);
+  fritz = await signUp('fritz@example.org', { display_name: 'Fritz', invite_code: code });
+  gina = await signUp('gina@example.org', { display_name: 'Gina', invite_code: code });
+  await as(fritz);
+  pFritz = (await one(`select id from public.participants where household_id = $1 and user_id = $2`, [wg, fritz])).id;
+  pGina = (await one(`select id from public.participants where household_id = $1 and user_id = $2`, [wg, gina])).id;
+  // Mitglieder lesen Modus und Admin-Flags (App: household_members → role, is_admin, households(expense_mode))
+  const rows = await q(`select m.user_id, m.role, m.is_admin, h.expense_mode from public.household_members m
+                        join public.households h on h.id = m.household_id where m.household_id = $1`, [wg]);
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((r) => r.is_admin === false && r.expense_mode === 'all'), 'Standard: alle, keine Admins');
+
+  annaBuy = await uuid();
+  await save(anna, wgBuy2(annaBuy, pAnna));
+  const r = await save(fritz, wgBuy2(annaBuy, pGina, { note: 'Fritz ändert' }));
+  assert.equal(r.paid_by, pGina, 'Modus „alle“: Mitglied ändert fremden Einkauf und Zahler');
+
+  await as(fritz);
+  await fails(`select public.set_expense_mode($1, 'admins')`, [wg], /Nur der Gründer/, 'Mitglied stellt Modus um');
+  await fails(`select public.set_member_admin($1, $2, true)`, [wg, fritz], /Nur der Gründer/, 'Mitglied macht sich zum Admin');
+  await fails(`update public.households set expense_mode = 'admins' where id = $1`, [wg], /permission denied/, 'Modus direkt');
+  await fails(`update public.household_members set is_admin = true where user_id = $1`, [fritz], /permission denied/, 'Admin direkt');
+  await as(carl);
+  await fails(`select public.set_expense_mode($1, 'admins')`, [wg], /Nur der Gründer/, 'Fremder stellt Modus um');
+  await fails(`select public.set_member_admin($1, $2, true)`, [wg, fritz], /Nur der Gründer/, 'Fremder ernennt Admin');
+  await fails(`select private.is_household_admin($1, $2)`, [wg, carl], /permission denied/, 'Helfer intern');
+  await asAnon();
+  await fails(`select public.set_expense_mode($1, 'admins')`, [wg], /permission denied/, 'anon Modus');
+  await fails(`select public.set_member_admin($1, $2, true)`, [wg, fritz], /permission denied/, 'anon Admin');
+
+  await as(anna);
+  await fails(`select public.set_expense_mode($1, 'egal')`, [wg], /Ungültiger Modus/, 'unbekannter Modus');
+  await fails(`select public.set_expense_mode($1, null)`, [wg], /Ungültiger Modus/, 'Modus leer');
+  await fails(`select public.set_member_admin($1, $2, false)`, [wg, anna], /immer Admin/, 'Gründer herabstufen');
+  await fails(`select public.set_member_admin($1, $2, true)`, [wg, carl], /Kein Mitglied/, 'Fremden ernennen');
+  await rpc(`select public.set_expense_mode($1, 'admins')`, [wg]);
+  await as(fritz);
+  assert.equal((await one(`select expense_mode from public.households where id = $1`, [wg])).expense_mode, 'admins');
+  await asSuper();
+  assert.equal((await one(`select expense_mode from public.households where id = $1`, [carlHome])).expense_mode, 'all', 'andere Gruppe bleibt');
+});
+
+await test('Gruppenrechte: Modus „admins“ – Mitglieder nur eigene, selbst bezahlte Einkäufe', async () => {
+  fritzBuy = await uuid();
+  assert.equal((await save(fritz, wgBuy2(fritzBuy, pFritz, { items: [item('KUCHEN', 500, { for: [pFritz, pAnna] })] }))).paid_by, pFritz, 'selbst bezahlt geht');
+  await as(fritz);
+  const s = (p) => [JSON.stringify(p)];
+  await fails(`select public.save_purchase($1::jsonb)`, s(wgBuy2(await uuid(), pAnna)), /jemand anderes bezahlt/, 'neu mit fremdem Zahler');
+  await fails(`select public.save_purchase($1::jsonb)`, s(wgBuy2(annaBuy, pFritz)), /fremde Einkäufe ändern/, 'fremden Einkauf ändern');
+  await fails(`select public.save_purchase($1::jsonb)`, s(wgBuy2(annaBuy, pGina, { note: 'x' })), /fremde Einkäufe ändern/, 'fremden Einkauf ändern, Zahler gleich');
+  await fails(`select public.delete_purchase($1)`, [annaBuy], /fremde Einkäufe löschen/, 'fremden Einkauf löschen');
+  await fails(`select public.save_purchase($1::jsonb)`, s(wgBuy2(fritzBuy, pAnna)), /jemand anderes bezahlt/, 'eigenen auf fremden Zahler');
+  assert.equal((await save(fritz, wgBuy2(fritzBuy, pFritz, { note: 'eigener' }))).note, 'eigener', 'eigenen ändern');
+  const gone = await uuid();
+  await save(fritz, wgBuy2(gone, pFritz));
+  await as(fritz);
+  await rpc(`select public.delete_purchase($1)`, [gone]);
+  assert.equal((await q(`select * from public.purchases where id = $1`, [gone])).length, 0, 'eigenen löschen');
+  // Persönliches Buch ist nicht betroffen
+  const own = await save(fritz, { id: await uuid(), bought_on: '2026-12-25', chain: 'lidl', total_cents: 99, source: 'bon', items: [item('BROT', 99)] });
+  assert.equal(own.owner_user, fritz);
+  // Fremde IDs bleiben still ignoriert
+  await as(carl);
+  await rpc(`select public.delete_purchase($1)`, [annaBuy]);
+
+  // Gründerin darf alles
+  assert.equal((await save(anna, wgBuy2(fritzBuy, pGina))).paid_by, pGina, 'Gründerin ändert fremden Einkauf');
+  assert.equal((await save(anna, wgBuy2(await uuid(), pGina))).paid_by, pGina, 'Gründerin trägt fremden Zahler ein');
+  await asSuper();
+  assert.equal((await q(`select * from public.purchases where id = $1`, [annaBuy])).length, 1, 'fremder Einkauf noch da');
+});
+
+await test('Gruppenrechte: Gründer ernennt Admins und nimmt es zurück', async () => {
+  await as(anna);
+  await rpc(`select public.set_member_admin($1, $2, true)`, [wg, fritz]);
+  await as(gina);
+  const flags = await q(`select user_id, is_admin from public.household_members where household_id = $1`, [wg]);
+  assert.equal(flags.find((r) => r.user_id === fritz).is_admin, true, 'Mitglieder sehen Admins');
+  assert.equal(flags.find((r) => r.user_id === gina).is_admin, false);
+  assert.equal((await save(fritz, wgBuy2(annaBuy, pAnna, { note: 'Admin' }))).note, 'Admin', 'Admin ändert fremden Einkauf');
+  assert.equal((await save(fritz, wgBuy2(await uuid(), pGina))).paid_by, pGina, 'Admin trägt fremden Zahler ein');
+  await as(fritz);
+  await fails(`select public.set_member_admin($1, $2, true)`, [wg, gina], /Nur der Gründer/, 'Admin ernennt nicht');
+  await fails(`select public.set_expense_mode($1, 'all')`, [wg], /Nur der Gründer/, 'Admin stellt nicht um');
+  await as(gina);
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify(wgBuy2(annaBuy, pGina))], /fremde Einkäufe ändern/, 'Mitglied weiter nicht');
+
+  await as(anna);
+  await rpc(`select public.set_member_admin($1, $2, false)`, [wg, fritz]);
+  await as(fritz);
+  assert.equal((await one(`select is_admin from public.household_members where user_id = $1`, [fritz])).is_admin, false);
+  await fails(`select public.save_purchase($1::jsonb)`, [JSON.stringify(wgBuy2(annaBuy, pFritz))], /fremde Einkäufe ändern/, 'zurückgenommen');
+});
+
+await test('Gruppenrechte: Ausgleiche nur Beteiligte oder Admins, in jedem Modus', async () => {
+  const st = (id, from, to, extra = {}) => JSON.stringify({ id, household_id: wg, from_participant: from, to_participant: to,
+    amount_cents: 500, settled_on: '2026-12-25', ...extra });
+  const s1 = await uuid();
+  const s2 = await uuid();
+  for (const mode of ['admins', 'all']) {
+    await as(anna);
+    await rpc(`select public.set_expense_mode($1, $2)`, [wg, mode]);
+    await as(gina);
+    await fails(`select public.save_settlement($1::jsonb)`, [st(await uuid(), pFritz, pAnna)], /Nur Beteiligte oder Admins/, `unbeteiligt legt an (${mode})`);
+  }
+  await as(fritz);
+  await rpc(`select public.save_settlement($1::jsonb)`, [st(s1, pFritz, pAnna)]);
+  await rpc(`select public.save_settlement($1::jsonb)`, [st(s1, pFritz, pAnna, { amount_cents: 600 })]);
+  await fails(`select public.save_settlement($1::jsonb)`, [st(s1, pGina, pAnna)], /Nur Beteiligte oder Admins/, 'Beteiligter schiebt es anderen zu (neue Zeile)');
+  await as(gina);
+  await fails(`select public.save_settlement($1::jsonb)`, [st(s1, pGina, pAnna)], /Nur Beteiligte oder Admins/, 'Unbeteiligter zieht es an sich (alte Zeile)');
+  await fails(`select public.save_settlement($1::jsonb)`, [st(s1, pFritz, pAnna, { amount_cents: 1 })], /Nur Beteiligte oder Admins/, 'Unbeteiligter ändert');
+  await fails(`select public.delete_settlement($1)`, [s1], /Nur Beteiligte oder Admins/, 'Unbeteiligter löscht');
+  // Gründerin und Admins dürfen auch unbeteiligt
+  await as(anna);
+  await rpc(`select public.save_settlement($1::jsonb)`, [st(s2, pFritz, pGina)]);
+  await rpc(`select public.set_member_admin($1, $2, true)`, [wg, gina]);
+  await as(gina);
+  await rpc(`select public.save_settlement($1::jsonb)`, [st(s1, pFritz, pAnna, { amount_cents: 700 })]);
+  await as(anna);
+  await rpc(`select public.set_member_admin($1, $2, false)`, [wg, gina]);
+  await as(fritz);
+  await rpc(`select public.delete_settlement($1)`, [s1]);
+  await as(gina);
+  await rpc(`select public.delete_settlement($1)`, [s2]);
+  assert.equal((await q(`select * from public.settlements where household_id = $1`, [wg])).length, 0, 'Beteiligte löschen');
+});
+
+await test('Gruppenrechte: Konto löschen und Austritt gehen auch im Modus „admins“', async () => {
+  await as(anna);
+  await rpc(`select public.set_expense_mode($1, 'admins')`, [wg]);
+  const ginaBuy = await uuid();
+  await save(gina, wgBuy2(ginaBuy, pGina));
+  await save(anna, wgBuy2(ginaBuy, pAnna, { note: 'von Anna' }));
+  await as(gina);
+  await rpc(`select public.save_settlement($1::jsonb)`, [JSON.stringify({ id: await uuid(), household_id: wg, from_participant: pGina, to_participant: pAnna, amount_cents: 100, settled_on: '2026-12-25' })]);
+  await rpc(`select public.delete_my_account()`);
+  await as(fritz);
+  await rpc(`select public.leave_household($1)`, [wg]);
+  await asSuper();
+  const row = await one(`select created_by, paid_by from public.purchases where id = $1`, [ginaBuy]);
+  assert.equal(row.created_by, null, 'Konto weg, Einkauf bleibt');
+  assert.equal((await q(`select * from public.settlements where from_participant = $1`, [pGina])).length, 1, 'Ausgleich bleibt');
+  await as(anna);
+  await rpc(`select public.set_expense_mode($1, 'all')`, [wg]);
+  await asSuper();
+  await db.query(`delete from public.settlements where household_id = $1`, [wg]);
+});
+
 await test('Karten-Tageslimit: nur die Funktion zählt, Grenzen je Konto und gesamt', async () => {
   // Konten, die hier noch existieren (frühere Tests löschen welche)
   await asSuper();

@@ -17,13 +17,32 @@ enum HouseholdRole { owner, member }
 
 HouseholdRole _role(Object? v) => v == 'owner' ? HouseholdRole.owner : HouseholdRole.member;
 
+/// Wer in einer Gruppe Zahler und Aufteilung festlegen darf (Owner schaltet):
+/// alle Mitglieder oder nur Owner und Admins. Normale Mitglieder dürfen dann
+/// nur eigene Bons mit sich selbst als Zahler eintragen und ändern.
+enum ExpenseMode { all, admins }
+
 @immutable
 class Household {
   final String id;
   final String name;
   final HouseholdRole myRole;
-  const Household({required this.id, required this.name, required this.myRole});
+  final bool amAdmin;
+  final ExpenseMode expenseMode;
+  const Household({
+    required this.id,
+    required this.name,
+    required this.myRole,
+    this.amAdmin = false,
+    this.expenseMode = ExpenseMode.all,
+  });
   bool get isOwner => myRole == HouseholdRole.owner;
+
+  /// Owner zählen immer als Admin.
+  bool get isAdmin => isOwner || amAdmin;
+
+  /// Darf ich bei jedem Beleg Zahler und Aufteilung ändern?
+  bool get canManageExpenses => expenseMode == ExpenseMode.all || isAdmin;
 }
 
 @immutable
@@ -32,8 +51,10 @@ class HouseholdMember {
   final String name;
   final HouseholdRole role;
   final bool isMe;
-  const HouseholdMember({required this.userId, required this.name, required this.role, required this.isMe});
+  final bool admin;
+  const HouseholdMember({required this.userId, required this.name, required this.role, required this.isMe, this.admin = false});
   bool get isOwner => role == HouseholdRole.owner;
+  bool get isAdmin => isOwner || admin;
 }
 
 /// Server-Zugriffe, austauschbar für Tests.
@@ -48,7 +69,7 @@ class HouseholdApi {
   Future<List<Household>> list() => _guard(() async {
         final rows = await _c
             .from('household_members')
-            .select('role, households(id, name)')
+            .select('role, is_admin, households(id, name, expense_mode)')
             .eq('user_id', _me);
         final result = [
           for (final r in rows)
@@ -57,6 +78,8 @@ class HouseholdApi {
                 id: r['households']['id'] as String,
                 name: r['households']['name'] as String,
                 myRole: _role(r['role']),
+                amAdmin: r['is_admin'] == true,
+                expenseMode: r['households']['expense_mode'] == 'admins' ? ExpenseMode.admins : ExpenseMode.all,
               ),
         ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
         return result;
@@ -87,7 +110,7 @@ class HouseholdApi {
   Future<List<HouseholdMember>> members(String household) => _guard(() async {
         final rows = await _c
             .from('household_members')
-            .select('user_id, role, joined_at')
+            .select('user_id, role, is_admin, joined_at')
             .eq('household_id', household)
             .order('joined_at');
         final ids = [for (final r in rows) r['user_id'] as String];
@@ -102,12 +125,21 @@ class HouseholdApi {
               name: names[r['user_id']] ?? '',
               role: _role(r['role']),
               isMe: r['user_id'] == _me,
+              admin: r['is_admin'] == true,
             ),
         ];
       });
 
   Future<void> setRole(String household, String user, HouseholdRole role) => _guard(() =>
       _c.rpc('set_member_role', params: {'p_household': household, 'p_user': user, 'p_role': role.name}));
+
+  /// Nur Owner: Mitglied zum Admin machen oder Rechte entziehen.
+  Future<void> setAdmin(String household, String user, bool admin) => _guard(() =>
+      _c.rpc('set_member_admin', params: {'p_household': household, 'p_user': user, 'p_admin': admin}));
+
+  /// Nur Owner: wer Zahler und Aufteilung festlegen darf.
+  Future<void> setExpenseMode(String household, ExpenseMode mode) =>
+      _guard(() => _c.rpc('set_expense_mode', params: {'p_household': household, 'p_mode': mode.name}));
 
   Future<void> remove(String household, String user) =>
       _guard(() => _c.rpc('remove_member', params: {'p_household': household, 'p_user': user}));

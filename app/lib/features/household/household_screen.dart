@@ -219,6 +219,26 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
                   for (final m in members) _memberTile(h, m),
                 ]),
               ),
+            const SizedBox(height: AppSpace.xl),
+            const Text('Ausgaben', style: AppText.section),
+            const SizedBox(height: AppSpace.xs),
+            Card(
+              child: SwitchListTile(
+                key: const Key('expense_mode_admins'),
+                value: h.expenseMode == ExpenseMode.admins,
+                onChanged: !h.isOwner
+                    ? null
+                    : (on) => _guarded(context, () async {
+                          await _api.setExpenseMode(h.id, on ? ExpenseMode.admins : ExpenseMode.all);
+                          await ctrl.refresh();
+                        }),
+                title: const Text('Nur Admins legen fest, wer bezahlt hat'),
+                subtitle: Text(h.expenseMode == ExpenseMode.admins
+                    ? 'Owner und Admins dürfen jeden Bon ändern. Mitglieder tragen nur eigene Bons mit sich als Zahler ein.'
+                    : 'Alle Mitglieder dürfen Zahler und Aufteilung bei jedem Bon festlegen.'
+                        '${h.isOwner ? '' : ' Umschalten kann nur ein Owner.'}'),
+              ),
+            ),
             if (h.isOwner) ...[
               const SizedBox(height: AppSpace.xl),
               const Text('Einladen', style: AppText.section),
@@ -295,7 +315,7 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
     final canManage = h.isOwner && !m.isMe;
     return ListTile(
       title: Text(m.isMe && m.name.isNotEmpty ? '${m.name} (du)' : label),
-      subtitle: Text(m.isOwner ? 'Owner' : 'Mitglied'),
+      subtitle: Text(m.isOwner ? 'Owner' : (m.admin ? 'Admin' : 'Mitglied')),
       trailing: canManage
           ? PopupMenuButton<String>(
               tooltip: 'Mehr',
@@ -306,6 +326,10 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
                       await _api.setRole(h.id, m.userId, HouseholdRole.owner);
                     case 'member':
                       await _api.setRole(h.id, m.userId, HouseholdRole.member);
+                    case 'admin':
+                      await _api.setAdmin(h.id, m.userId, true);
+                    case 'no-admin':
+                      await _api.setAdmin(h.id, m.userId, false);
                     case 'remove':
                       final ok = await confirm(context,
                           title: '$label entfernen?',
@@ -320,8 +344,13 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
               itemBuilder: (_) => [
                 if (m.isOwner)
                   const PopupMenuItem(value: 'member', child: Text('Zum Mitglied machen'))
-                else
+                else ...[
+                  if (m.admin)
+                    const PopupMenuItem(value: 'no-admin', child: Text('Admin-Rechte entziehen'))
+                  else
+                    const PopupMenuItem(value: 'admin', child: Text('Zum Admin machen (Ausgaben festlegen)')),
                   const PopupMenuItem(value: 'owner', child: Text('Gleiche Rechte geben (Owner)')),
+                ],
                 const PopupMenuItem(value: 'remove', child: Text('Entfernen')),
               ],
             )
