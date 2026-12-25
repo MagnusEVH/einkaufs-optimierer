@@ -14,42 +14,28 @@ const storeCategories = [
   'Mehrere an einem Ort',
 ];
 
-/// Gebietswahl für ein ganzes Bundesland: `'$regionPrefix$name'`.
-const regionPrefix = 'Bundesland: ';
-
-String regionArea(String region) => '$regionPrefix$region';
-
-/// Liegt der Laden im gewählten Gebiet? 'Alle', ein Landkreis oder [regionArea].
-bool inArea(Store s, String area) {
-  if (area == 'Alle') return true;
-  if (area.startsWith(regionPrefix)) return s.region == area.substring(regionPrefix.length);
-  return s.district == area;
+/// Gehört der Laden zur Kategorie? ('Alle' = kein Filter.)
+bool matchesCategory(Store s, String chainFilter) {
+  switch (chainFilter) {
+    case 'Mit Preisen':
+      return s.chain.hasPrices;
+    case 'Discounter':
+      return s.chain.isDiscounter;
+    case 'Supermarkt':
+      return s.chain.isSupermarket;
+    case 'Drogerie':
+      return s.chain.isDrugstore;
+    case 'Bio':
+      return s.chain == SupermarketChain.bio;
+    case 'Asia & International':
+      return s.chain.isSpecialty;
+    case 'Mehrere an einem Ort': // verschiedene Ketten in < 500 m (ein Halt)
+      return s.clusterNum != null;
+  }
+  return true;
 }
 
-/// Filtert Filialen nach Gebiet (Landkreis oder Bundesland) und Kategorie ('Alle' = kein Filter).
-List<Store> filterStores(
-  List<Store> stores, {
-  required String district,
-  required String chainFilter,
-}) {
-  return stores.where((s) {
-    if (!inArea(s, district)) return false;
-    switch (chainFilter) {
-      case 'Mit Preisen':
-        return s.chain.hasPrices;
-      case 'Discounter':
-        return s.chain.isDiscounter;
-      case 'Supermarkt':
-        return s.chain.isSupermarket;
-      case 'Drogerie':
-        return s.chain.isDrugstore;
-      case 'Bio':
-        return s.chain == SupermarketChain.bio;
-      case 'Asia & International':
-        return s.chain.isSpecialty;
-      case 'Mehrere an einem Ort': // verschiedene Ketten in < 500 m (ein Halt)
-        return s.clusterNum != null;
-    }
-    return true;
-  }).toList();
-}
+/// Filtert Filialen nach Kategorie ('Alle' = kein Filter). Kein Gebietsfilter:
+/// Die Karte zeigt ganz Deutschland, geladen wird je Ausschnitt.
+List<Store> filterStores(List<Store> stores, {required String chainFilter}) =>
+    chainFilter == 'Alle' ? stores : stores.where((s) => matchesCategory(s, chainFilter)).toList();

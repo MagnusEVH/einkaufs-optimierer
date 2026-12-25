@@ -80,6 +80,10 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
       if (stale()) return;
       _stops ??= saved.maxStops.clamp(1, 3);
       _prefs = saved.copyWith(maxStops: _stops);
+      // Läden im Umkreis laden (kachelweise, ganz Deutschland)
+      final loc = _location!;
+      await StoreDirectory.ensureAround(loc.latitude, loc.longitude, OptimizerService.nearbyRadiusKm(_prefs!));
+      if (stale()) return;
       _results.clear();
       _frame = null;
       _needsPlaces = false;
@@ -95,6 +99,9 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
           });
           return;
         }
+        await StoreDirectory.ensureBetween(
+            from.location.latitude, from.location.longitude, to.location.latitude, to.location.longitude, 10);
+        if (stale()) return;
         final frame = await RouteService.commuteFrame(
           from: from.location,
           to: to.location,

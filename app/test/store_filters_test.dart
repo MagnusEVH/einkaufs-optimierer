@@ -3,87 +3,66 @@ import 'package:einkaufs_optimierer/core/services/store_directory.dart';
 import 'package:einkaufs_optimierer/features/stores_map/store_filters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// Echte Kacheln aus assets/stores/ (ganz Deutschland, OpenStreetMap).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    StoreDirectory.reset();
     await StoreDirectory.load();
+    await StoreDirectory.ensureAround(49.9650, 7.9000, 15); // Bingen (Kleinstadt)
+    await StoreDirectory.ensureAround(52.5200, 13.4050, 10); // Berlin (Großstadt)
+    await StoreDirectory.ensureAround(48.1372, 11.5756, 10); // München (ALDI SÜD)
+    await StoreDirectory.ensureAround(53.5511, 9.9937, 10); // Hamburg (ALDI Nord)
   });
 
   List<Store> all() => StoreDirectory.all;
-  List<Store> f({String district = 'Alle', String chain = 'Alle'}) =>
-      filterStores(all(), district: district, chainFilter: chain);
+  List<Store> f(String chain) => filterStores(all(), chainFilter: chain);
+  List<Store> near(double lat, double lon, double km) => StoreDirectory.storesIn(StoreDirectory.boxAround(lat, lon, km));
 
-  const rlp = 'Rheinland-Pfalz', mv = 'Mecklenburg-Vorpommern', vg = 'Vorpommern-Greifswald';
-
-  test('Ladenliste RLP ist geladen und plausibel', () {
-    final r = all().where((s) => s.region == rlp).toList();
-    expect(r.length, greaterThan(1500), reason: 'ganz RLP aus OSM');
-    expect(StoreDirectory.districtsByRegion[rlp]!.length, greaterThanOrEqualTo(30), reason: '24 Kreise + 12 kreisfreie Städte');
-    // Alle Koordinaten liegen in RLP (grober Rahmen)
-    for (final s in r) {
-      expect(s.latitude, inInclusiveRange(48.9, 51.0), reason: s.id);
-      expect(s.longitude, inInclusiveRange(6.0, 8.6), reason: s.id);
-    }
+  test('Verzeichnis: ganz Deutschland, alle 16 Bundesländer', () {
+    expect(StoreDirectory.ready, isTrue);
+    expect(StoreDirectory.generated, isNotEmpty);
+    final regions = {for (final s in all()) s.region};
+    expect(regions, containsAll(['Rheinland-Pfalz', 'Berlin', 'Bayern', 'Hamburg']));
   });
 
-  test('Landkreis Vorpommern-Greifswald ist da, mit Asia-Läden und ALDI Nord', () {
-    expect(StoreDirectory.districtsByRegion[mv], [vg]);
-    final r = f(district: vg);
-    expect(r.length, greaterThan(80));
-    expect(r.every((s) => s.region == mv), isTrue);
-    // Grober Rahmen: Usedom bis Pasewalk/Anklam
-    for (final s in r) {
-      expect(s.latitude, inInclusiveRange(53.3, 54.3), reason: s.id);
-      expect(s.longitude, inInclusiveRange(12.9, 14.5), reason: s.id);
-    }
-    expect(f(district: vg, chain: 'Asia & International').where((s) => s.chain == SupermarketChain.asia), isNotEmpty);
-    expect(r.where((s) => s.chain == SupermarketChain.aldi_nord), isNotEmpty);
-    expect(r.where((s) => s.chain == SupermarketChain.aldi_sued), isEmpty);
+  test('Großstadt und Kleinstadt haben Läden', () {
+    expect(near(52.5200, 13.4050, 5).length, greaterThan(300), reason: 'Berlin-Mitte');
+    expect(near(49.9650, 7.9000, 3).length, greaterThan(10), reason: 'Bingen');
   });
 
-  test('Ganzes Bundesland wählbar: RLP + MV ergeben alle Läden', () {
-    final a = f(district: regionArea(rlp)), b = f(district: regionArea(mv));
-    expect(a.every((s) => s.region == rlp), isTrue);
-    expect(a.length + b.length, all().length);
-    expect(a.where((s) => s.district == vg), isEmpty);
+  test('ALDI Nord und ALDI SÜD sind getrennt', () {
+    final hh = near(53.5511, 9.9937, 10), muc = near(48.1372, 11.5756, 10);
+    expect(hh.where((s) => s.chain == SupermarketChain.aldi_nord), isNotEmpty);
+    expect(hh.where((s) => s.chain == SupermarketChain.aldi_sued), isEmpty);
+    expect(muc.where((s) => s.chain == SupermarketChain.aldi_sued), isNotEmpty);
+    expect(muc.where((s) => s.chain == SupermarketChain.aldi_nord), isEmpty);
   });
 
-  test('Alle/Alle liefert den kompletten Datensatz', () {
-    expect(f(), hasLength(all().length));
-  });
-
-  test('Landkreis-Filter liefert nur Läden dieses Landkreises', () {
-    for (final d in ['Mainz-Bingen', 'Rhein-Hunsrück-Kreis', 'Mainz']) {
-      final r = f(district: d);
-      expect(r, isNotEmpty, reason: d);
-      expect(r.every((s) => s.district == d), isTrue);
-    }
-    final sum = StoreDirectory.districts.map((d) => f(district: d).length).fold<int>(0, (a, b) => a + b);
-    expect(sum, all().where((s) => s.district != null).length);
+  test('Ladengröße: große Formate sind groß, fehlende Größe bleibt null', () {
+    final kaufland = all().where((s) => s.chain == SupermarketChain.kaufland);
+    expect(kaufland, isNotEmpty);
+    expect(kaufland.every((s) => s.size == StoreSize.large), isTrue);
+    expect(all().where((s) => s.size == null), isNotEmpty, reason: 'ohne Angabe nicht geraten');
   });
 
   test('Kategorien filtern nach Ladentyp', () {
-    expect(f(chain: 'Discounter').every((s) => s.chain.isDiscounter), isTrue);
-    expect(f(chain: 'Supermarkt').every((s) => s.chain.isSupermarket), isTrue);
-    expect(f(chain: 'Drogerie').every((s) => s.chain.isDrugstore), isTrue);
-    expect(f(chain: 'Mit Preisen').every((s) => s.chain.hasPrices), isTrue);
-    final special = f(chain: 'Asia & International');
+    expect(f('Discounter').every((s) => s.chain.isDiscounter), isTrue);
+    expect(f('Supermarkt').every((s) => s.chain.isSupermarket), isTrue);
+    expect(f('Drogerie').every((s) => s.chain.isDrugstore), isTrue);
+    expect(f('Mit Preisen').every((s) => s.chain.hasPrices), isTrue);
+    final special = f('Asia & International');
     expect(special.where((s) => s.chain == SupermarketChain.asia), isNotEmpty);
     expect(special.where((s) => s.chain == SupermarketChain.international), isNotEmpty);
-    expect(f(chain: 'Bio'), isNotEmpty);
+    expect(f('Bio'), isNotEmpty);
+    expect(f('Alle'), hasLength(all().length));
   });
 
   test('Cluster-Filter liefert nur Läden mit Cluster', () {
-    final r = f(chain: 'Mehrere an einem Ort');
+    final r = f('Mehrere an einem Ort');
     expect(r, isNotEmpty);
     expect(r.every((s) => s.clusterNum != null), isTrue);
-  });
-
-  test('Landkreis und Kategorie werden kombiniert', () {
-    final r = f(district: 'Rhein-Hunsrück-Kreis', chain: 'Drogerie');
-    expect(r, isNotEmpty);
-    expect(r.every((s) => s.district == 'Rhein-Hunsrück-Kreis' && s.chain.isDrugstore), isTrue);
   });
 
   test('Laden-IDs sind eindeutig', () {

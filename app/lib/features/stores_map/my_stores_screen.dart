@@ -26,8 +26,11 @@ class _MyStoresScreenState extends State<MyStoresScreen> {
   @override
   void initState() {
     super.initState();
-    LocationService.getCurrentLocation().then((l) {
+    LocationService.getCurrentLocation().then((l) async {
       if (mounted) setState(() => _location = l);
+      // Läden kommen kachelweise: Umkreis laden, dann neu zeichnen.
+      await StoreDirectory.ensureAround(l.latitude, l.longitude, _radiusKm);
+      if (mounted) setState(() {});
     });
   }
 

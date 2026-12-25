@@ -63,7 +63,14 @@ void main() {
   });
 
   test('A2: weit entfernter Standort bekommt keine Route nach Bingen', () async {
-    expect(_run([_free('bananen')], at: _koeln), throwsException);
+    // Deutschlandweit: In Köln plant er mit Kölner Läden, nicht mit Bingen.
+    final r = await _run([_free('bananen')], at: _koeln);
+    for (final stop in r.stops) {
+      final s = StoreDirectory.byId(stop.storeId)!;
+      expect(OptimizerService.haversineMeters(_koeln.latitude, _koeln.longitude, s.latitude, s.longitude), lessThan(20000));
+    }
+    // Ohne Läden in der Nähe (Nordsee): Fehler statt Route ans Ende der Welt.
+    expect(_run([_free('bananen')], at: const UserLocation(latitude: 54.6, longitude: 6.5)), throwsException);
   });
 
   test('A3: Nutzer in Oberwesel bleibt in Oberwesel', () async {
@@ -175,8 +182,9 @@ void main() {
   });
 
   test('A11: Optimierer nutzt die Filialen der Karte', () async {
-    final ids = StoreDirectory.all.map((s) => s.id).toSet();
     final r = await _run([_free('bananen'), _free('vollmilch'), _free('kerrygold')]);
+    final ids = StoreDirectory.all.map((s) => s.id).toSet(); // nach dem Lauf: Umkreis ist geladen
+    expect(ids, isNotEmpty);
     for (final s in r.stops) {
       expect(ids, contains(s.storeId));
     }

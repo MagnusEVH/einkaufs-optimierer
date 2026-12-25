@@ -27,6 +27,15 @@ class UserPreferences {
     this.searchRadiusMeters = 5000,
   });
 
+  /// Ketten, die der Nutzer selbst gewählt hat. Leer, solange er die
+  /// Voreinstellung (alle Ketten mit Preisen) nicht geändert hat: Das ist keine Vorliebe.
+  Set<String> get chosenChains {
+    final mine = preferredChains.map((c) => c.toLowerCase()).toSet();
+    final standard = const UserPreferences().preferredChains.toSet();
+    if (mine.length == standard.length && mine.containsAll(standard)) return const {};
+    return mine;
+  }
+
   UserPreferences copyWith({
     String? brandPreference,
     String? bioPreference,

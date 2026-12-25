@@ -44,7 +44,7 @@ void main() async {
     ObservedPriceService.load(), // echte Bonpreise
     OfferImportService.loadMappings(), // gemerkte Zuordnungen
     MyStoresService.load(),
-    StoreDirectory.load(), // alle Läden in RLP (OpenStreetMap)
+    StoreDirectory.load(), // Verzeichnis der Ladenkacheln (ganz Deutschland, OSM); Läden je Ausschnitt
     MyPlacesService.load(), // Zuhause/Arbeit (nur lokal)
     LoyaltyService.load(),
     Telemetry.init(), // Nutzungsdaten fürs Entwickler-Dashboard (abschaltbar)

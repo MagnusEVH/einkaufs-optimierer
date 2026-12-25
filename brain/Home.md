@@ -1,6 +1,6 @@
 ﻿---
 type: home
-aktualisiert: 2026-11-25
+aktualisiert: 2026-12-25
 ---
 # 🧠 Einkaufs-Optimierer – Zweites Gehirn
 
@@ -53,14 +53,15 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Gemeinschaftspreise: Bonpreise teilen mit Einwilligung, nur gebündelt lesbar, Server-Teil fertig (Branch `claude/loop-gemeinschaftspreise`)
 - Gemeinschaftspreise in der App: Schalter im Profil, Teilen nach dem Bon, Median im Optimierer (PR #81)
 - Offene Preise: täglicher Abgleich mit Open Prices (DE, 30 Tage), Server-Teil (PR #82)
-- Letzte Session: [[2026-12-18 Offene Preise Server]]
+- Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (Branch `claude/karte-deutschland`)
+- Letzte Session: [[2026-12-25 Karte deutschlandweit]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 und 5 A live, 5 C in PR #72)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
-- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
+- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–5 fertig, ganz Deutschland)
 - [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)
 - [[Mobile-Builds]] – niedrig
 

@@ -85,6 +85,7 @@ void main() {
 
   test('Echte Ladenliste: Kimchi in Greifswald findet den Asia-Laden dort', () async {
     await StoreDirectory.load();
+    await StoreDirectory.ensureAround(54.0935, 13.3870, 30);
     final r = rankWhereToBuy(
         query: 'Kimchi', stores: StoreDirectory.all, reports: const [], from: const UserLocation(latitude: 54.0935, longitude: 13.3870), now: now);
     expect(r, isNotEmpty);
@@ -104,7 +105,10 @@ void main() {
   });
 
   testWidgets('Bildschirm ohne Konto: Kimchi in Greifswald zeigt den Asia-Laden als „vermutlich“', (tester) async {
-    await tester.runAsync(() => StoreDirectory.load());
+    await tester.runAsync(() async {
+      await StoreDirectory.load();
+      await StoreDirectory.ensureAround(54.0935, 13.3870, 30);
+    });
     Store? picked;
     await tester.pumpWidget(MaterialApp(
       home: Builder(
