@@ -53,8 +53,9 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Gemeinschaftspreise: Bonpreise teilen mit Einwilligung, nur gebündelt lesbar, Server-Teil fertig (Branch `claude/loop-gemeinschaftspreise`)
 - Gemeinschaftspreise in der App: Schalter im Profil, Teilen nach dem Bon, Median im Optimierer (PR #81)
 - Offene Preise: täglicher Abgleich mit Open Prices (DE, 30 Tage), Server-Teil (PR #82)
-- Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (Branch `claude/karte-deutschland`)
-- Letzte Session: [[2026-12-25 Karte deutschlandweit]]
+- Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (PR #84, gemergt, live)
+- Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1`. iPhone-Test offen (Branch `claude/start-fluessig`)
+- Letzte Session: [[2026-12-25 Start ohne Ruckler]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

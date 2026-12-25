@@ -23,6 +23,17 @@
 
   <title>Einkaufs-Optimierer</title>
   <script>
+    // Messschalter ?messung=1: zeichnet Bildlücken (Ruckler) und Startmarken auf
+    // und zeigt sie nach dem Start unten als Kasten (auch auf dem iPhone).
+    // Ohne den Schalter passiert hier nichts.
+    (function () {
+      if (!/[?&]messung=1/.test(location.search)) return;
+      var P = window.__eoPerf = { frames: [], marks: {} };
+      P.mark = function (n) { if (!(n in P.marks)) P.marks[n] = Math.round(performance.now()); };
+      (function f(t) { P.frames.push(t); if (t < 20000) requestAnimationFrame(f); })(performance.now());
+    })();
+  </script>
+  <script>
     // Startanimation einmal am Tag: schon hier entscheiden, damit das Overlay
     // ab dem ersten Bild in der richtigen Form dasteht (kein Aufblitzen der
     // App oder des alten Startbilds). Nicht bei "Bewegung reduzieren".
@@ -40,6 +51,11 @@
           l.rel = 'modulepreload';
           l.href = 'intro3d.js';
           document.head.appendChild(l);
+          // Szene (Three.js) für den Worker schon mal holen
+          var w = document.createElement('link');
+          w.rel = 'prefetch';
+          w.href = 'intro3d_worker.js';
+          document.head.appendChild(w);
         }
       } catch (e) {}
     })();
@@ -297,16 +313,38 @@
       import('./intro3d.js').then(function (m) {
         if (introFailed || !box.isConnected) return;
         clearTimeout(introTimer);
-        introRun = m.start(box, { onArrive: revealLogo });
-        setTimeout(revealLogo, 3000); // Sicherheitsnetz
+        introRun = m.start(box, {
+          onArrive: revealLogo,
+          // Weder Worker noch Hauptthread können zeichnen: altes Startbild
+          onFail: function () { introRun = null; introFallback(); },
+          onMode: function (mode) { perfMark('intro-' + mode); },
+          onStats: function (st) { if (window.__eoPerf) window.__eoPerf.scene = st; },
+        });
+        setTimeout(revealLogo, 3000); // Sicherheitsnetz (wartet ggf. noch auf die App)
       }).catch(introFallback);
     }
 
-    // Finale: Wappen und Schrift erscheinen, wenn der Wagen abbremst
-    var revealed = false;
-    function revealLogo() {
+    function perfMark(n) { if (window.__eoPerf) window.__eoPerf.mark(n); }
+
+    // Finale: Wappen und Schrift erscheinen, wenn der Wagen abbremst. Aber
+    // nicht, während Flutter sein erstes Bild baut (bis ~0,5 s Rechnen am
+    // Stück): Ist die App noch nicht so weit, rollt der Wagen bis zu 1,5 s
+    // weiter, und das Wappen schwingt erst kurz nach dem ersten Bild ein.
+    var revealed = false, arrivedAt = 0, revealWait = null;
+    var REVEAL_WAIT_MAX_MS = 1500;
+    function revealLogo(force) {
       if (revealed || !box.isConnected) return;
+      if (!arrivedAt) arrivedAt = performance.now();
+      if (!flutterReady && force !== true) {
+        if (!revealWait) {
+          revealWait = setTimeout(function () { revealLogo(true); },
+            Math.max(0, REVEAL_WAIT_MAX_MS - (performance.now() - arrivedAt)));
+        }
+        return;
+      }
+      clearTimeout(revealWait);
       revealed = true;
+      perfMark('reveal');
       root.classList.add('reveal');
       introHoldUntil = performance.now() + 2300;
       tryLeave();
@@ -331,16 +369,60 @@
           introRun.stop();
           el.remove();
           root.classList.remove('intro', 'reveal', 'leave');
+          perfDone();
         }, 1000);
       } else {
         el.style.opacity = '0';
-        setTimeout(function () { el.remove(); root.classList.remove('intro'); }, 400);
+        setTimeout(function () { el.remove(); root.classList.remove('intro'); perfDone(); }, 400);
       }
+    }
+
+    // Messkasten (nur ?messung=1): 4 s nach dem Startbild Lücken auswerten.
+    // Lücke = mehr als 50 ms ohne Bild auf dem Hauptthread.
+    function perfDone() {
+      var P = window.__eoPerf;
+      if (!P) return;
+      P.mark('splashRemoved');
+      setTimeout(function () {
+        var m = P.marks, f = P.frames, gaps = [];
+        for (var i = 1; i < f.length; i++) if (f[i] - f[i - 1] > 50) gaps.push([f[i - 1], f[i] - f[i - 1]]);
+        function part(a, b) {
+          var g = gaps.filter(function (x) { return x[0] >= a && x[0] < b; });
+          var worst = 0, sum = 0;
+          g.forEach(function (x) { worst = Math.max(worst, x[1]); sum += x[1]; });
+          return g.length + ' Lücken, längste ' + Math.round(worst) + ' ms, zusammen ' + Math.round(sum) + ' ms';
+        }
+        var ff = m.firstFrame || 0, end = m.splashRemoved;
+        var lines = [
+          'Startmessung (' + (m['intro-worker'] ? '3D im Worker' : m['intro-main'] ? '3D im Hauptthread' : 'ohne 3D') + ')',
+          'Marken (ms): ' + Object.keys(m).map(function (k) { return k + ' ' + m[k]; }).join(', '),
+          'Vor dem ersten App-Bild: ' + part(0, ff),
+          'Bis Startbild weg: ' + part(ff, end),
+          '4 s danach: ' + part(end, end + 4000),
+        ];
+        if (P.scene) {
+          var sw = 0, ss = 0;
+          P.scene.gaps.forEach(function (x) { sw = Math.max(sw, x[1]); ss += x[1]; });
+          lines.push('3D-Szene (' + (P.scene.where || 'Worker') + '): ' + P.scene.frames + ' Bilder, ' + P.scene.gaps.length + ' Lücken, längste ' + sw + ' ms, zusammen ' + ss + ' ms');
+        }
+        var d = document.createElement('pre');
+        d.textContent = lines.join('\n');
+        d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;margin:0;padding:10px;' +
+          'background:rgba(20,20,20,.88);color:#fff;font:12px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;border-radius:10px';
+        d.onclick = function () { d.remove(); };
+        document.body.appendChild(d);
+        console.log('[messung]', JSON.stringify({ marks: m, gaps: gaps, scene: P.scene || null }));
+      }, 4000);
     }
 
     window.addEventListener('flutter-first-frame', function () {
       started = true;
       flutterReady = true;
+      perfMark('firstFrame');
+      // Wartet das Wappen auf die App: zwei Bilder Luft lassen, dann einschwingen
+      if (arrivedAt && !revealed) {
+        requestAnimationFrame(function () { requestAnimationFrame(function () { revealLogo(true); }); });
+      }
       tryLeave();
     });
   </script>
