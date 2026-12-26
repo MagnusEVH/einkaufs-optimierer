@@ -26,7 +26,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Anmelde-System neu: alles per Code in der App, Mail-Link nur Notnagel, keine Sackgassen (PR #36), live mit Brevo-SMTP: [[Mail-Versand einrichten]]. Admin eingetragen.
 - Zwei Geräte teilen die Liste. Liste zeigt nur das Ding, Menge freiwillig mit Einheit (Branch `claude/menge-einheit`).
 - Suche nach Grundartikeln mit Sorte und Menge (PR #39). Aufräumen: CI-Analyze-Gate, Dependabot, Edge Functions archiviert, Backup-Repo.
-- Logo (Schild mit Eicheln, seit 26.12. ohne Familienwappen), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
+- Logo (Schild mit Eicheln, seit 26.12. auf dem Startbild; das Wappen als Firmenlogo EVH steht unten im Profil), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
 - Einladen in die App (jedes Konto) oder in eine Gruppe, per Link mit geprüftem Code. Bestätigung per Mail-Link („Erfolgreich, Tab schließen“), App meldet selbst an. Benutzername Pflicht, alte Konten werden gefragt. Altes Cockpit entfernt.
 - Angebotsmelder: Produkt merken, Angebote in der Nähe oben im Angebote-Tab (Quelle marktguru, inoffiziell). Live seit 28.11.
 - Alltagsartikel wie bei Bring! (Gurke, Klopapier …), keine roten „Bitte prüfen“ mehr für Artikel ohne Preis.
@@ -56,7 +56,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (PR #84, gemergt, live)
 - Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1` (PR #85, live, läuft gut)
 - Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l (PR #86, live). Dazu Gruppenübersicht mit Ring und Gruppenrechte (Owner schaltet „nur Admins“), PR #87, live. Migrationen eingespielt (25.12.), Praxistest mit zwei Konten offen
-- Liste kennt 788 Alltagsartikel (Klöße, Fleischteile, Wurst, Regionales), Vorschläge genauer, falsche Preise bei ähnlichen Namen weg (Branch `claude/mehr-artikel`)
+- Liste kennt 788 Alltagsartikel (Klöße, Fleischteile, Wurst, Regionales), Vorschläge genauer, falsche Preise bei ähnlichen Namen weg (PR #90, live)
 - Letzte Session: [[2026-12-26 Mehr Artikel in der Liste]]
 
 ## Offene Baustellen
