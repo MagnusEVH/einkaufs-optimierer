@@ -1,0 +1,11 @@
+{
+  "name": "korbster-offene-preise",
+  "private": true,
+  "type": "module",
+  "description": "Tages-Dump von Open Prices (Parquet) in die kompakte Datei für die Funktion offene-preise umwandeln",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "hyparquet": "1.35.3",
+    "hyparquet-compressors": "1.1.5"
+  }
+}
