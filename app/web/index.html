@@ -18,8 +18,8 @@
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
-  <!-- Wappen fuer den Ladebildschirm frueh laden -->
-  <link rel="preload" as="image" href="icons/wappen-512.png">
+  <!-- Schild fuer den Ladebildschirm frueh laden -->
+  <link rel="preload" as="image" href="icons/schild.svg">
 
   <title>Einkaufs-Optimierer</title>
   <script>
@@ -71,9 +71,9 @@
       overflow: hidden;
       -webkit-tap-highlight-color: transparent;
     }
-    /* Ladebildschirm: Wappen exakt in der Mitte des sichtbaren Bereichs.
+    /* Ladebildschirm: Schild exakt in der Mitte des sichtbaren Bereichs.
        inset: 0 statt 100vh, weil 100vh auf dem iPhone die Adressleiste
-       mitzählt und das Wappen dann zu tief sitzt. */
+       mitzählt und das Schild dann zu tief sitzt. */
     #loading-container {
       position: fixed;
       inset: 0;
@@ -85,7 +85,7 @@
       z-index: 9999;
       transition: opacity 0.4s ease-out;
     }
-    /* Wappen und Schriftzug: Nur das Wappen bestimmt die Mitte, der
+    /* Schild und Schriftzug: Nur das Schild bestimmt die Mitte, der
        Schriftzug hängt darunter (absolut), verschiebt also nichts. */
     .splash {
       position: relative;
@@ -145,7 +145,7 @@
        ersten Bild blickdicht über der App, ohne Aufblitzen.
        3D-Szene: app/web/intro3d.js (Quelle app/tool/intro3d/). Der Wagen
        sammelt auf der grünen Route Angebote bei verschiedenen Märkten ein.
-       Das Wappen ist während der Fahrt unsichtbar und schwingt beim Abbremsen
+       Das Schild ist während der Fahrt unsichtbar und schwingt beim Abbremsen
        per GPU-Transform (Neigung, Scherung, Federn) ein. Abschluss: Szene
        zoomt heran, das Overlay blendet weich aus. */
     .intro #loading-container { background: #F3ECE1; overflow: hidden; }
@@ -168,10 +168,10 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .1 0 0 0 0 .08 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       background-size: 180px 180px;
     }
-    /* Wappen und Schrift sitzen zentriert über dem Wagen */
+    /* Schild und Schrift sitzen zentriert über dem Wagen */
     .intro .splash { z-index: 2; transform: translateY(-14vh); transform: translateY(-14svh); }
     .intro #stuck { z-index: 3; }
-    /* Weicher, heller Hof hinter Wappen und Schrift */
+    /* Weicher, heller Hof hinter Schild und Schrift */
     .intro .splash::before {
       content: '';
       position: absolute;
@@ -254,7 +254,7 @@
 <body>
   <div id="loading-container">
     <div class="splash">
-      <img class="crest" src="icons/wappen-512.png" alt="">
+      <img class="crest" src="icons/schild.svg" alt="">
       <div class="loading-text">Einkaufs-Optimierer<span class="sub">Smarte Preise. Optimierte Route.</span></div>
     </div>
     <div id="stuck">
@@ -326,10 +326,10 @@
 
     function perfMark(n) { if (window.__eoPerf) window.__eoPerf.mark(n); }
 
-    // Finale: Wappen und Schrift erscheinen, wenn der Wagen abbremst. Aber
+    // Finale: Schild und Schrift erscheinen, wenn der Wagen abbremst. Aber
     // nicht, während Flutter sein erstes Bild baut (bis ~0,5 s Rechnen am
     // Stück): Ist die App noch nicht so weit, rollt der Wagen bis zu 1,5 s
-    // weiter, und das Wappen schwingt erst kurz nach dem ersten Bild ein.
+    // weiter, und das Schild schwingt erst kurz nach dem ersten Bild ein.
     var revealed = false, arrivedAt = 0, revealWait = null;
     var REVEAL_WAIT_MAX_MS = 1500;
     function revealLogo(force) {
@@ -419,7 +419,7 @@
       started = true;
       flutterReady = true;
       perfMark('firstFrame');
-      // Wartet das Wappen auf die App: zwei Bilder Luft lassen, dann einschwingen
+      // Wartet das Schild auf die App: zwei Bilder Luft lassen, dann einschwingen
       if (arrivedAt && !revealed) {
         requestAnimationFrame(function () { requestAnimationFrame(function () { revealLogo(true); }); });
       }

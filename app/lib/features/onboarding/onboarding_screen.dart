@@ -1,6 +1,6 @@
 // app/lib/features/onboarding/onboarding_screen.dart
 //
-// Startbildschirm beim ersten Öffnen: Wappen in der Mitte, darunter der Weg
+// Startbildschirm beim ersten Öffnen: Schild in der Mitte, darunter der Weg
 // hinein: Konto anlegen, Anmelden oder erst ohne Konto ansehen.
 // Jeder Knopf zählt fürs Entwickler-Dashboard (Registrierungs-Trichter).
 
@@ -55,7 +55,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   @override
   Widget build(BuildContext context) {
-    // Wappen waagerecht mittig, senkrecht im oberen Drittel der freien Fläche,
+    // Schild waagerecht mittig, senkrecht im oberen Drittel der freien Fläche,
     // Höhe 24 % des Bildschirms (140–210 px). Der Ladebildschirm in
     // web/index.html hat dieselbe Größe, steht dort aber genau in der Mitte.
     // Sehr kleine Bildschirme: alles scrollt statt überzulaufen.
@@ -78,10 +78,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         const Spacer(),
                         Center(
                           child: Image.asset(
-                            'assets/branding/wappen.png',
+                            'assets/branding/schild.png',
                             key: const Key('start_crest'),
                             height: crestHeight,
-                            semanticLabel: 'Wappen',
+                            semanticLabel: 'Logo',
                             filterQuality: FilterQuality.medium,
                           ),
                         ),

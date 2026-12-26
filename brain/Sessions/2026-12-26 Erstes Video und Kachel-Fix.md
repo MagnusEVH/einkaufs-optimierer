@@ -12,8 +12,12 @@ tags: [session, content, ui]
 
 ## Offen
 - Impressum fehlt auf der Rechtliches-Seite, vor öffentlicher Werbung klären
-- Startbildschirm zeigt das Wappen mit Familienname, Entscheidung Magnus
+- Startbildschirm: erledigt, siehe Nachtrag
 - Praxistest Gruppen mit zwei Konten
 
 ## PR/Branch
 Branch `claude/bon-text-und-kacheln`
+
+## Nachtrag: Schild statt Wappen
+- Startbildschirm, Ladebildschirm, Profil, Bestätigungsseite und Dashboard zeigen den Schild mit den Eicheln (Entscheidung Magnus). Das Wappen mit Familienname ist nicht mehr in der App, steht aber noch im Git-Verlauf des öffentlichen Repos.
+- Branch `claude/schild-startbild`
