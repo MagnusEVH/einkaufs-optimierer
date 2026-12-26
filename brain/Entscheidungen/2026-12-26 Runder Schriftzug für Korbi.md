@@ -1,6 +1,6 @@
 ---
 type: entscheidung
-status: aktiv
+status: gilt
 datum: 2026-12-26
 ---
 
