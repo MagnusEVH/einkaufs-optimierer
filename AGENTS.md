@@ -1,4 +1,6 @@
-# AGENTS.md – Einkaufs-Optimierer Projekt-Leitfaden
+# AGENTS.md – Korbi (Repo: einkaufs-optimierer) Projekt-Leitfaden
+
+Die App heißt seit 26.12.2026 **Korbi**. In Texten für Nutzer nur noch dieser Name. Repo, Adresse und interne Bezeichner behalten den alten Namen.
 
 Dieser Leitfaden dient als verbindliche Orientierung für alle KI-Agenten (Claude Code, Antigravity/Gemini u. a.), um unnötige Datei-Scans zu vermeiden und Änderungen direkt zielgerichtet umzusetzen.
 
@@ -51,7 +53,7 @@ Wenn ein Prompt **komplex** ist (definiert als: betrifft mehr als 1 Datei, erfor
 Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und Drogeriemarkt** (Lidl, Aldi Süd, Rewe, Netto, DM, Rossmann) mit Multi-Store-Routing, Coupon-Wallet und Supabase/PostGIS-Backend.
 
 ### 1. Flutter Frontend (`app/lib/`)
-*Framework: Flutter 3, State Management: `flutter_riverpod`, Theme: Material 3 Emerald/Slate.*
+*Framework: Flutter 3, State Management: `flutter_riverpod`, Theme: Material 3, Marineblau und Elfenbein (`core/theme/app_theme.dart`).*
 
 | Feature / Ordner | Zuständige Dateien | Zweck & Inhalt |
 | :--- | :--- | :--- |
@@ -132,7 +134,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 * Benutzername = `profiles.display_name`, Pflicht beim Registrieren; alte Konten fragt `app/lib/features/account/username_prompt.dart`.
 * `app/web/dev/` – **Entwickler-Dashboard** (`/einkaufs-optimierer/dev/`, nur Admins): Kacheln, Tagesverlauf, Trichter, Sankey der Nutzerpfade, Ereignisse. Ohne Bibliotheken; `config.js` füllt die CI. Ereignisse sendet `app/lib/core/services/telemetry.dart` (`Telemetry.track/screen/first`).
 * Startanimation (einmal am Tag): `app/web/intro3d.js` (Lader) und `app/web/intro3d_worker.js` (Szene, läuft im Web Worker auf OffscreenCanvas, sonst Rückfall auf den Hauptthread) sind gebaut, nicht von Hand ändern. Quelle `app/tool/intro3d/` (`intro3d.js`, `scene.js`, `worker.js`), bauen mit `cd app/tool/intro3d && npm ci && npm run build`. Testen mit `?intro=1`, Hauptthread erzwingen mit `?intro3d=main`. Startmessung mit `?messung=1` (Kasten mit Bildlücken, auch auf dem iPhone).
-* Logo: `app/assets/branding/` (`schild.svg` ist die Vorlage, `schild.png` in 1x/2x/3x und alle Icons daraus per Chrome headless, Web: `app/web/icons/schild.svg`). Das Wappen (`wappen.png`) ist das Firmenlogo (EVH) und steht nur ganz unten im Profil-Tab. Logos nie ohne ausdrücklichen Auftrag ändern.
+* Logo Korbi (zwinkernder Korb) und Schriftzug: einzige Vorlage ist `app/tool/branding/bauen.js`, `node app/tool/branding/bauen.js` baut daraus `app/assets/branding/korbi*`, Favicon und alle App-Icons. Erzeugte Dateien nicht von Hand ändern. Das Wappen (`wappen.png`) ist das Firmenlogo (EVH) und steht nur ganz unten im Profil-Tab. Logos nie ohne ausdrücklichen Auftrag ändern.
 * `web_dashboard/index.html` – altes statisches Dashboard mit Fantasiezahlen (V36); `generator_seed_250.js` – erzeugt `app/assets/products_seed_250.json`.
 * `.github/workflows/deploy_gh_pages.yml` – Flutter-Web-Build & Deploy auf GitHub Pages (Push auf `main`/`master`).
 * `app/assets/` ist die **einzige** Quelle für JSON-Daten (Seed, Stores, Offers); Flutter und die Backend-Tests lesen dieselben Dateien. Es gibt kein `test_data/` mehr.

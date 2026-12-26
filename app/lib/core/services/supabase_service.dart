@@ -365,7 +365,7 @@ class InviteInfo {
     final who = from == null ? 'Du wirst' : '$from lädt dich';
     final verb = from == null ? 'eingeladen' : 'ein';
     return isApp
-        ? '$who in den Einkaufs-Optimierer $verb. Du bekommst deine eigene Liste.'
+        ? '$who zu Korbi $verb. Du bekommst deine eigene Liste.'
         : '$who in die Gruppe „$household“${owner ? ' (mit gleichen Rechten)' : ''} $verb.';
   }
 }

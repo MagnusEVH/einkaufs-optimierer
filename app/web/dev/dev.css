@@ -7,8 +7,8 @@
   --ink-muted: #5E554A;
   --ink-subtle: #8A8075;
   --line: rgba(31, 27, 22, 0.09);
-  --primary: #047857;      /* Datenfarbe (eine Reihe) */
-  --primary-soft: #D7EDE4;
+  --primary: #14233F;      /* Datenfarbe (eine Reihe) */
+  --primary-soft: #E0E6F0;
   --rest: #B8AFA2;         /* neutral: Rest/Abbruch, immer beschriftet */
   --danger: #B42318;
   --radius: 12px;
@@ -82,7 +82,7 @@ textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-siz
 .axis text, .chart text { fill: var(--ink-muted); font-size: 11px; }
 .grid line { stroke: var(--line); }
 .bar { fill: var(--primary); }
-.bar:hover, .bar.hot { fill: #03664a; }
+.bar:hover, .bar.hot { fill: #0C172B; }
 .hit { fill: transparent; }
 .empty { padding: 28px; text-align: center; color: var(--ink-subtle); }
 

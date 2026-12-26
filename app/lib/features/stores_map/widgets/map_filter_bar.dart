@@ -104,7 +104,7 @@ class _SearchPill extends StatelessWidget {
   }
 }
 
-/// Runder Chip wie in Karten-Apps: weiß mit Rand, ausgewählt grün.
+/// Runder Chip wie in Karten-Apps: weiß mit Rand, ausgewählt marineblau.
 class _Pill extends StatelessWidget {
   const _Pill({required this.selected, required this.onTap, required this.child});
   final bool selected;

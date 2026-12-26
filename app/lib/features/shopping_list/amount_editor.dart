@@ -156,7 +156,7 @@ class _StepButton extends StatelessWidget {
 }
 
 /// Kompakter Auswahlknopf. Sichtbar 36 px hoch, antippbar 44 px.
-/// Gewählt: grüner Grund, Rahmen und fette Schrift (nicht nur Farbe).
+/// Gewählt: blauer Grund, Rahmen und fette Schrift (nicht nur Farbe).
 class _Pill extends StatelessWidget {
   final String label;
   final bool selected;

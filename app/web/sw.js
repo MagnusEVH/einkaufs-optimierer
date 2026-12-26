@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const CACHE = 'eo-v3';
+const CACHE = 'eo-v4';
 const SHELL_TIMEOUT_MS = 3000;
 // Flutter-Engine und Schriften kommen von Google-CDNs, URLs enthalten die Version
 const CDN_HOSTS = ['www.gstatic.com', 'fonts.gstatic.com', 'fonts.googleapis.com', 'cdn.jsdelivr.net'];

@@ -8,12 +8,12 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Akzent: Grün der Marke, dunkel genug für weiße Schrift (5,5 zu 1).
+  // Akzent: Marineblau der Marke Korbi (weiße Schrift 15 zu 1).
   // Selten einsetzen: Hauptaktion, Auswahl, die eine Zahl, die zählt.
-  static const primary = Color(0xFF047857);
-  static const primaryDark = Color(0xFF065F46);
-  static const primarySoft = Color(0xFFDCEFE6);
-  static const primaryFaint = Color(0xFFEFF6F1);
+  static const primary = Color(0xFF14233F);
+  static const primaryDark = Color(0xFF0C172B);
+  static const primarySoft = Color(0xFFE0E6F0);
+  static const primaryFaint = Color(0xFFF1F3F8);
 
   // Neutral, leicht warm (Welt: Kassenbon und Einkaufszettel).
   // Drei Textrollen: ink (primär), inkMuted (sekundär), inkSubtle (leise).

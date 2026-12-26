@@ -265,9 +265,9 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     final needsCode = (s == AuthStep.verifySignup && codeMode) || s == AuthStep.resetCode;
     final needsPassword = s == AuthStep.signIn || s == AuthStep.signUp || s == AuthStep.resetCode;
     return [
-      // Logo (Schild aus dem Wappen) über Anmelden und Registrieren
+      // Logo über Anmelden und Registrieren
       if (s == AuthStep.signIn || s == AuthStep.signUp) ...[
-        Center(child: Image.asset('assets/branding/schild_512.png', height: 72, semanticLabel: 'Logo')),
+        Center(child: Image.asset('assets/branding/korbi.png', height: 72, semanticLabel: 'Logo')),
         const SizedBox(height: AppSpace.l),
       ],
       if (_intro(s) case final intro?) ...[

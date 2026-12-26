@@ -184,7 +184,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 }
 
-/// Monatssumme groß auf ruhiger grüner Fläche, Trend zum Vormonat als Chip.
+/// Monatssumme groß auf ruhiger blauer Fläche, Trend zum Vormonat als Chip.
 class _Hero extends StatelessWidget {
   final int total;
   final int? diff;
