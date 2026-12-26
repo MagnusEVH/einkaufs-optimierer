@@ -1,6 +1,6 @@
 ﻿---
 type: home
-aktualisiert: 2026-12-25
+aktualisiert: 2026-12-26
 ---
 # 🧠 Einkaufs-Optimierer – Zweites Gehirn
 
@@ -55,8 +55,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Offene Preise: täglicher Abgleich mit Open Prices (DE, 30 Tage), Server-Teil (PR #82)
 - Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (PR #84, gemergt, live)
 - Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1` (PR #85, live, läuft gut)
-- Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l (PR #86, live). Dazu Gruppenübersicht mit Ring und Gruppenrechte (Owner schaltet „nur Admins“), Branch `claude/gruppen-rechte-uebersicht`. Migrationen einspielen offen
-- Letzte Session: [[2026-12-25 Bons in Gruppen aufteilen]]
+- Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l (PR #86, live). Dazu Gruppenübersicht mit Ring und Gruppenrechte (Owner schaltet „nur Admins“), PR #87, live. Migrationen eingespielt (25.12.), Praxistest mit zwei Konten offen
+- Letzte Session: [[2026-12-26 Erstes Video und Kachel-Fix]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)

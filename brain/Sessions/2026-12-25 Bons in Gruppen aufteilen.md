@@ -31,3 +31,6 @@ tags: [session, ausgaben, gruppen]
 - Rechte: Owner schaltet „nur Admins legen fest, wer bezahlt hat“, macht Mitglieder zu Admins; Ausgleiche nur Beteiligte/Admins: [[Gruppenrechte bei Ausgaben]]. Server per Trigger (Unteragent), App graut aus.
 - Tests: 369 Flutter, Backend, 63 RLS. Ring als Testbild geprüft (echte Gruppe braucht Konto).
 - Offen: beide Migrationen (`…000001_aufteilen`, `…000002_gruppenrechte`) einspielen, Praxistest mit zwei Konten.
+
+## Nachtrag 26.12.
+- Beide Migrationen sind seit 25.12. eingespielt und geprüft (PR #87 live). Offen nur noch der Praxistest mit zwei Konten.

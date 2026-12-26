@@ -70,7 +70,8 @@ class ItemTile extends StatelessWidget {
               children: [
                 // Breite Kachel (Reihe nicht voll): Icon links, Name rechts
                 LayoutBuilder(builder: (context, c) {
-                  final wide = c.maxWidth > 150;
+                  // Auch auf schmalen Handys: In der niedrigen Reihe (68 px) passt der Name nicht unter das Icon.
+                  final wide = c.maxWidth > 150 || c.maxHeight < 60;
                   final iconText = Opacity(
                     opacity: done ? 0.4 : 1,
                     child: Text(icon, style: TextStyle(fontSize: wide ? 30 : 34, height: 1.15)),
