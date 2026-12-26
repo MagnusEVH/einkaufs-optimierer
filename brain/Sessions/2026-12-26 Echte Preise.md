@@ -2,7 +2,7 @@
 type: session
 datum: 2026-12-26
 agent: Claude Code
-prs: []
+prs: [99]
 tags: [session]
 ---
 # 2026-12-26 – Echte Preise
