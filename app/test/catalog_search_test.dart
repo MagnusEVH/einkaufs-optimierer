@@ -1,6 +1,7 @@
 // Suche beim Hinzufügen zur Liste: Reihenfolge nach Treffergüte und Tippfehler.
 
 import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
+import 'package:einkaufs_optimierer/features/shopping_list/shopping_list_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -153,5 +154,50 @@ void main() {
   test('Umlaut weggelassen: kase = käse = kaese', () {
     expect(names('kase'), names('käse'));
     expect(names('kase'), contains('Butterkäse Scheiben 400g'));
+  });
+
+  // Vertauschte Buchstaben → richtig geschrieben.
+  const swapped = {
+    'bannaen': 'bananen', 'tomtaen': 'tomaten', 'buttre': 'butter', //
+    'btuter': 'butter', 'butetr': 'butter', 'tomaetn': 'tomaten', 'mlich': 'milch', 'milhc': 'milch',
+    'joghrut': 'joghurt', 'käes': 'käse', 'gurkne': 'gurken', 'gukren': 'gurken', 'karotetn': 'karotten',
+    'kratoffeln': 'kartoffeln', 'zweibeln': 'zwiebeln', 'paprkia': 'paprika', 'schokoalde': 'schokolade',
+    'zukcer': 'zucker', 'mhel': 'mehl', 'kafefe': 'kaffee', 'brto': 'brot', 'salta': 'salat', 'lahcs': 'lachs',
+    'äpfle': 'äpfel', 'eire': 'eier', 'qaurk': 'quark', 'sahen': 'sahne', 'spahgetti': 'spaghetti',
+    'beir': 'bier', 'zitornen': 'zitronen',
+  };
+
+  test('Buchstabendreher: vorn steht dasselbe wie bei richtiger Schreibung', () {
+    expect(names('bannaen').first, 'Bananen');
+    expect(names('tomtaen').first, 'Rispentomaten');
+    expect(names('buttre').first, 'Deutsche Markenbutter 250g');
+    final wrong = {
+      for (final MapEntry(key: typed, value: right) in swapped.entries)
+        if (names(typed).firstOrNull != names(right).first) typed: names(typed).firstOrNull,
+    };
+    expect(wrong, isEmpty);
+  });
+
+  test('Buchstabendreher: auch die Vorschläge unter dem Eingabefeld beginnen richtig', () {
+    const cases = {
+      'bannaen': 'Bananen', 'tomtaen': 'Tomaten', 'buttre': 'Butter', 'milhc': 'Milch', //
+      'schinkne': 'Schinken', 'salta': 'Salat', 'kafefe': 'Kaffee', 'sahen': 'Sahne', 'eire': 'Eier', 'lahcs': 'Lachs',
+    };
+    final wrong = <String, String?>{};
+    cases.forEach((typed, wanted) {
+      final s = suggestItems(typed);
+      final shown = [
+        if (s.basicsFirst) ...s.basics.map((a) => a.name),
+        ...s.groups.map((g) => g.name),
+        if (!s.basicsFirst) ...s.basics.map((a) => a.name),
+      ];
+      if (shown.firstOrNull != wanted) wrong[typed] = shown.firstOrNull;
+    });
+    expect(wrong, isEmpty);
+  });
+
+  test('Genauer Tippfehler im ganzen Wort schlägt den Wortanfang', () {
+    final r = names('buttre', limit: 10);
+    expect(r.indexOf('Deutsche Markenbutter 250g'), lessThan(r.indexOf('Butterkeks 400g')));
   });
 }

@@ -113,6 +113,7 @@ class CatalogService {
   static List<Product> getSuggestions(String query, {int limit = 5, DateTime? now}) {
     final today = now ?? DateTime.now();
     final terms = _searchWords(query);
+    final typedTerms = _searchWords(query, digraphs: false);
     if (terms.isEmpty) return [];
 
     final scored = <(Product, int)>[];
@@ -125,11 +126,15 @@ class CatalogService {
       ];
       var total = 0;
       var allStrong = true;
-      for (final t in terms) {
+      for (var i = 0; i < terms.length; i++) {
         var best = 0;
         for (final f in fields) {
           final words = _searchWords(f);
-          final s = _termScore(t, words.join(' '), words);
+          var s = _termScore(terms[i], words.join(' '), words);
+          // "bannaen": Das "ae" ist ein Dreher, kein "ä". Dann zählt die Eingabe, wie sie dasteht.
+          if (s < _strongScore && typedTerms[i] != terms[i]) {
+            s = math.max(s, _typoScore(typedTerms[i], _searchWords(f, digraphs: false)));
+          }
           if (s > best) best = s;
         }
         if (best == 0) {
@@ -167,16 +172,13 @@ class CatalogService {
 
   /// Umlaute auf den Grundbuchstaben: "käse", "kaese" und "kase" sind gleich,
   /// "apfel" findet auch "Äpfel". Beide Seiten werden gleich behandelt.
-  static String _fold(String s) => s
-      .replaceAll('ä', 'a')
-      .replaceAll('ö', 'o')
-      .replaceAll('ü', 'u')
-      .replaceAll('ae', 'a')
-      .replaceAll('oe', 'o')
-      .replaceAll('ue', 'u')
-      .replaceAll('ß', 'ss');
+  /// Mit [digraphs] = false bleiben "ae", "oe" und "ue" stehen.
+  static String _fold(String s, {bool digraphs = true}) {
+    final t = s.replaceAll('ä', 'a').replaceAll('ö', 'o').replaceAll('ü', 'u').replaceAll('ß', 'ss');
+    return digraphs ? t.replaceAll('ae', 'a').replaceAll('oe', 'o').replaceAll('ue', 'u') : t;
+  }
 
-  static List<String> _searchWords(String text) => _fold(text.toLowerCase())
+  static List<String> _searchWords(String text, {bool digraphs = true}) => _fold(text.toLowerCase(), digraphs: digraphs)
       .split(RegExp(r'[^a-z0-9]+'))
       .where((w) => w.isNotEmpty && w != 'eigenmarke')
       .toList();
@@ -208,18 +210,46 @@ class CatalogService {
   /// Tippfehler wie bei Typesense: ab 4 Zeichen einer, ab 8 zwei. Auch gegen
   /// den Wortanfang, damit halb getippte Wörter passen ("joghr" → "joghurt").
   /// Ein falscher erster Buchstabe zählt doppelt (wie bei Algolia).
+  /// Bei gleich vielen Fehlern zählt das ganze Wort mehr als der Wortanfang
+  /// ("buttre" → Butter vor Butterkeks), am meisten, wenn sonst nichts dasteht.
   static int _typoScore(String term, List<String> words) {
     if (term.length < 4) return 0;
-    final allowed = term.length >= 8 ? 2 : 1;
-    var best = allowed + 1;
+    final allowed = _allowedTypos(term);
+    var best = 0;
     for (final w in words) {
-      final whole = _editDistance(term, w);
+      final whole = _wordDistance(term, w);
       final prefix = w.length > term.length ? _editDistance(term, w.substring(0, term.length)) : whole;
-      var d = whole < prefix ? whole : prefix;
-      if (w.isNotEmpty && w[0] != term[0]) d += 1;
-      if (d < best) best = d;
+      final d = math.min(whole, prefix) + (w[0] != term[0] ? 1 : 0);
+      if (d > allowed) continue;
+      final bonus = whole > prefix ? 0 : (words.length == 1 ? 6 : 3);
+      best = math.max(best, 30 - d * 10 + bonus);
     }
-    return best <= allowed ? 30 - best * 10 : 0;
+    return best;
+  }
+
+  static int _allowedTypos(String term) => term.length < 4 ? 0 : (term.length >= 8 ? 2 : 1);
+
+  /// Fehler zum ganzen Wort. Die Mehrzahl auf -n steht oft nicht im Katalog
+  /// ("gukren" → Gurke). Sie zählt nur bei reinen Drehern, sonst wird
+  /// "Feigen" zu "Feine".
+  static int _wordDistance(String term, String word) {
+    final d = _editDistance(term, word);
+    if (!word.endsWith('e') || !_sameLetters(term, '${word}n')) return d;
+    return math.min(d, _editDistance(term, '${word}n'));
+  }
+
+  static bool _sameLetters(String a, String b) =>
+      a.length == b.length && (a.split('')..sort()).join() == (b.split('')..sort()).join();
+
+  /// true, wenn [query] bis auf kleine Tippfehler das ganze Wort [word] ist.
+  static bool isTypoOf(String query, String word) {
+    for (final digraphs in [true, false]) {
+      final q = _searchWords(query, digraphs: digraphs);
+      final w = _searchWords(word, digraphs: digraphs);
+      if (q.length != 1 || w.length != 1) continue;
+      if (_wordDistance(q.first, w.first) + (q.first[0] != w.first[0] ? 1 : 0) <= _allowedTypos(q.first)) return true;
+    }
+    return false;
   }
 
   /// Editierdistanz mit Vertauschung benachbarter Zeichen ("jgohurt").
