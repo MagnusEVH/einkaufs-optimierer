@@ -20,4 +20,4 @@ status: erledigt
 - Open-Prices-Namen sind uneinheitlich; Wortzuordnung allein trifft zu oft die falsche Sorte
 
 ## PR
-- Branch `claude/loop-offene-preise-app`
+- PR #83, Branch `claude/loop-offene-preise-app`, am 26.12. auf den Stand von main gebracht und gemergt (382 Tests grün)
