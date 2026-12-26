@@ -1,52 +1,93 @@
 name: Angebotsmelder (täglich)
 
-# Stößt den täglichen Abgleich der Supabase-Funktion "angebotsmelder" an.
-# Die Funktion läuft höchstens einmal in 20 Stunden, weitere Aufrufe tun
-# nichts. Darum reichen die öffentlichen Repo-Variablen (kein Geheimnis).
+# 1. Job "preisdaten": baut aus dem offiziellen Tages-Dump von Open Prices die
+#    kompakte Datei und legt sie auf den Branch preisdaten (ein Commit).
+# 2. Job "run": stößt die drei Supabase-Funktionen an. Nach einem erfolgreichen
+#    Lauf tun sie 20 Stunden nichts, darum reichen die öffentlichen
+#    Repo-Variablen (kein Geheimnis). Die zwei späteren Zeitpunkte wiederholen
+#    nur, was am Morgen nicht geklappt hat.
 
 on:
   schedule:
     - cron: '15 5 * * *' # 06:15 Winterzeit / 07:15 Sommerzeit
+    - cron: '45 6 * * *' # Wiederholung
+    - cron: '45 8 * * *' # Wiederholung
   workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+  group: angebotsmelder
+
 jobs:
-  run:
+  preisdaten:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # nur dieser Job: Branch preisdaten ersetzen
     steps:
-      - name: Abgleich anstoßen
-        env:
-          URL: ${{ vars.SUPABASE_URL }}
-          KEY: ${{ vars.SUPABASE_KEY }}
-        run: |
-          set -e
-          if [ -z "$URL" ]; then echo "SUPABASE_URL fehlt"; exit 1; fi
-          code=$(curl -s -o out.json -w '%{http_code}' -X POST "$URL/functions/v1/angebotsmelder" \
-            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"daily"}')
-          cat out.json; echo
-          test "$code" = "200"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      # Kettenangebote (PrijsProfeet): höchstens 1× in 20 h, darum ohne Geheimnis
-      - name: Kettenangebote holen
-        env:
-          URL: ${{ vars.SUPABASE_URL }}
-          KEY: ${{ vars.SUPABASE_KEY }}
+      # Wiederholung: Datei von heute schon da? Dann nicht noch einmal laden
+      - name: Stand prüfen
+        id: stand
         run: |
-          set -e
-          code=$(curl -s -o out2.json -w '%{http_code}' -X POST "$URL/functions/v1/kettenangebote" \
-            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"sync"}')
-          cat out2.json; echo
-          test "$code" = "200"
+          url="https://github.com/${GITHUB_REPOSITORY}.git"
+          at=0
+          if git fetch -q --depth 1 "$url" refs/heads/preisdaten; then at=$(git log -1 --format=%ct FETCH_HEAD); fi
+          if [ $(( $(date +%s) - at )) -lt 72000 ]; then echo "aktuell=ja" >> "$GITHUB_OUTPUT"; fi
 
-      # Offene Preise (Open Prices, ODbL): höchstens 1× in 20 h, darum ohne Geheimnis
-      - name: Offene Preise holen
-        env:
-          URL: ${{ vars.SUPABASE_URL }}
-          KEY: ${{ vars.SUPABASE_KEY }}
+      - uses: actions/setup-node@v7
+        if: steps.stand.outputs.aktuell != 'ja'
+        with:
+          node-version: '24'
+
+      - name: Dump laden und umwandeln
+        if: steps.stand.outputs.aktuell != 'ja'
         run: |
           set -e
-          code=$(curl -s -o out3.json -w '%{http_code}' -X POST "$URL/functions/v1/offene-preise" \
-            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"mode":"sync"}')
-          cat out3.json; echo
-          test "$code" = "200"
+          (cd tools/offene-preise && npm ci --ignore-scripts --no-audit --no-fund)
+          curl -sSfL --retry 3 --max-time 300 --max-filesize 1000000000 -o "$RUNNER_TEMP/prices.parquet" \
+            https://huggingface.co/datasets/openfoodfacts/open-prices/resolve/main/prices.parquet
+          node tools/offene-preise/umwandeln.mjs "$RUNNER_TEMP/prices.parquet" "$RUNNER_TEMP/preisdaten"
+
+      - name: Veröffentlichen
+        if: steps.stand.outputs.aktuell != 'ja'
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: node tools/offene-preise/veroeffentlichen.mjs "$RUNNER_TEMP/preisdaten"
+
+  run:
+    needs: preisdaten
+    if: ${{ !cancelled() }} # auch wenn die Tagesdatei nicht gebaut werden konnte
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      URL: ${{ vars.SUPABASE_URL }}
+      KEY: ${{ vars.SUPABASE_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Angebotsmelder
+        if: ${{ !cancelled() }}
+        run: node tools/anstoss.mjs angebotsmelder daily
+
+      # PrijsProfeet
+      - name: Kettenangebote
+        if: ${{ !cancelled() }}
+        run: node tools/anstoss.mjs kettenangebote sync
+
+      # Open Prices (ODbL), liest die Datei vom Branch preisdaten
+      - name: Offene Preise
+        if: ${{ !cancelled() }}
+        run: node tools/anstoss.mjs offene-preise sync

@@ -34,6 +34,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/products_seed_250.json
+    - assets/known_prices.json # Regalpreise aus Händlermeldungen
     - assets/sample_stores_germany.json
     - assets/sample_offers_and_wallet.json
     - assets/live_scraped_offers_rlp.json

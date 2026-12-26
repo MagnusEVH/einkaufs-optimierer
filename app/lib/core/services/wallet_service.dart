@@ -245,6 +245,7 @@ class WalletService {
     }
 
     try {
+      final revision = offersRevision.value;
       final jsonStr = await rootBundle.loadString('assets/live_scraped_offers_rlp.json');
       final Map<String, dynamic> data = json.decode(jsonStr);
       final List<dynamic>? rawOffers = data['offers'];
@@ -272,10 +273,13 @@ class WalletService {
         }).toList();
 
         if (parsed.isNotEmpty) {
+          final saved = await OfferImportService.loadImported();
+          // Währenddessen übernommen? Dann gilt der Stand der Sitzung.
+          final imported = offersRevision.value == revision ? saved : _weeklyOffers.where((o) => o.id.startsWith('imp-')).toList();
           _weeklyOffers
             ..clear()
             ..addAll(parsed)
-            ..addAll(await OfferImportService.loadImported());
+            ..addAll(imported);
           _offersLoaded = true;
           return _weeklyOffers;
         }

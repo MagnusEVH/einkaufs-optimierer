@@ -10,9 +10,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 final now = DateTime(2026, 12, 18, 12);
 OpenPriceRow row(String? name, String? qty, int cents,
-        {String chain = 'lidl', bool discounted = false, DateTime? day}) =>
+        {String? brand = 'Milbona', String chain = 'lidl', bool discounted = false, DateTime? day}) =>
     OpenPriceRow(
         name: name,
+        brand: brand,
         quantity: qty,
         chain: chain,
         priceCents: cents,
@@ -39,6 +40,10 @@ void main() {
 
   test('sichere Zuordnung: Name, Bio und Größe müssen passen', () {
     expect(sureMatch(row('Skyr Natur', '500 g', 129))?.name, 'Skyr Natur 500g');
+    expect(sureMatch(row('Skyr Natur', '500 g', 129, brand: null)), isNull,
+        reason: 'ohne Marke: könnte teure Markenware sein');
+    expect(sureMatch(row('Skyr Natur', '500 g', 199, brand: 'Arla')), isNull,
+        reason: 'fremde Marke ist nicht die Eigenmarke');
     expect(sureMatch(row('Skyr Natur', '1 kg', 229)), isNull,
         reason: 'andere Größe');
     expect(sureMatch(row('Skyr Natur', null, 129)), isNull,
@@ -67,7 +72,7 @@ void main() {
       row('Skyr Natur', '500 g', 139),
       row('Skyr Natur', '500 g', 149),
       row('Skyr Natur', '500 g', 99, discounted: true),
-      row('Skyr Natur', '500 g', 10, day: DateTime(2026, 10, 1)),
+      row('Skyr Natur', '500 g', 10, day: DateTime(2026, 5, 1)),
       row('Skyr Natur', '500 g', 159, chain: 'rewe'),
     ], now);
     expect(agg['${skyr.id}|lidl']?.medianCents, 139);

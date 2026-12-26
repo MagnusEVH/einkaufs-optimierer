@@ -39,6 +39,11 @@ assert.strictEqual(by['JA! H-MILCH 1,5%'].price_cents, 99, 'Stückpreis aus Meng
 assert.strictEqual(by['JA! H-MILCH 1,5%'].quantity, 2);
 assert.strictEqual(by['RISTORANTE SALAME'].price_cents, 157, 'l,77 als 1,77 gelesen, Rabatt 0,20 abgezogen');
 assert.ok(/Rabatt/.test(by['RISTORANTE SALAME'].unit_info));
+// Für die App: Kilopreis und Rabatt sind kein normaler Packungspreis
+assert.strictEqual(by['BANANE CHIQUITA'].price_per, 'kg');
+assert.strictEqual(by['RISTORANTE SALAME'].discounted, true);
+assert.strictEqual(by['KINDER COUNTRY 9ER'].price_per, undefined);
+assert.strictEqual(by['KINDER COUNTRY 9ER'].discounted, undefined);
 assert.strictEqual(rewe.items_sum_cents + 25, rewe.total_cents, 'Artikel + Pfand = Summe');
 
 // Lidl-Stil: Menge in derselben Zeile, Steuerklasse am Ende, Datum zweistellig

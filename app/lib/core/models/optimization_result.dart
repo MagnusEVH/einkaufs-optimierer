@@ -1,5 +1,6 @@
 // app/lib/core/models/optimization_result.dart
 
+import 'price_info.dart';
 import 'store.dart';
 
 class AllocatedItem {
@@ -12,6 +13,10 @@ class AllocatedItem {
   final double quantity;
   final int unitPriceCents;
   final int totalPriceCents;
+  final PriceInfo? _price;
+
+  /// Stückpreis samt Herkunft; ohne Angabe gilt er als geschätzt.
+  PriceInfo get price => _price ?? PriceInfo.estimate(unitPriceCents);
 
   const AllocatedItem({
     this.listItemId,
@@ -22,7 +27,8 @@ class AllocatedItem {
     required this.quantity,
     required this.unitPriceCents,
     required this.totalPriceCents,
-  });
+    PriceInfo? price,
+  }) : _price = price;
 
   factory AllocatedItem.fromJson(Map<String, dynamic> json) {
     return AllocatedItem(
@@ -150,6 +156,42 @@ class OptimizationResult {
     this.isCommute = false,
     this.distanceEstimated = true,
   });
+
+  Iterable<AllocatedItem> get allItems => stops.expand((s) => s.items);
+  int get pricedCount => allItems.length;
+  int get realPriceCount => allItems.where((i) => i.price.isReal).length;
+
+  /// "4 von 12 Preisen sind echt, der Rest ist geschätzt."
+  String get priceQualityText {
+    final all = pricedCount, real = realPriceCount;
+    if (real == 0) return all == 1 ? 'Der Preis ist geschätzt.' : 'Alle Preise sind geschätzt.';
+    if (real == all) return all == 1 ? 'Der Preis ist echt.' : 'Alle $all Preise sind echt.';
+    return '$real von $all Preisen ${real == 1 ? 'ist' : 'sind'} echt, der Rest ist geschätzt.';
+  }
+
+  /// Wie viel teurer dieser Vorschlag als [other] ist, inklusive Fahrt. Zählt nur
+  /// Artikel, deren Preis auf beiden Seiten echt ist (Regel siehe
+  /// OptimizerService). [compared]: so viele Artikel mit verschiedenen Ketten
+  /// waren vergleichbar, [unknown]: bei so vielen war ein Preis geschätzt.
+  ({int cents, int compared, int unknown}) provenExtraCost(OptimizationResult other) {
+    Map<String, (SupermarketChain, AllocatedItem)> index(OptimizationResult r) => {
+          for (final s in r.stops)
+            for (final i in s.items) i.listItemId ?? i.rawText: (s.chain, i),
+        };
+    final theirs = index(other);
+    var cents = summary.totalTravelCents - other.summary.totalTravelCents, compared = 0, unknown = 0;
+    index(this).forEach((key, mine) {
+      final their = theirs[key];
+      if (their == null || their.$1 == mine.$1) return;
+      if (mine.$2.price.isReal && their.$2.price.isReal) {
+        cents += mine.$2.totalPriceCents - their.$2.totalPriceCents;
+        compared++;
+      } else {
+        unknown++;
+      }
+    });
+    return (cents: cents, compared: compared, unknown: unknown);
+  }
 
   bool get isMultiStore => recommendationMode == 'MULTI_STORE';
 

@@ -152,7 +152,7 @@
     }
     var info = String(q).replace('.', ',') + ' ' + u;
     if (mills !== null) info += ' à ' + priceStr.replace('.', ',') + ' €/' + (pu || u);
-    return { quantity: q, unit: u, mills: mills, info: info };
+    return { quantity: q, unit: u, mills: mills, per: mills !== null ? pu || u : null, info: info };
   }
   function applyQty(it, q) {
     it.quantity = q.quantity;
@@ -160,6 +160,7 @@
     if (q.mills !== null) {
       it.unit_price_mills = q.mills;
       it.price_cents = Math.round(q.mills / 10);
+      it.price_per = q.per; // price_cents gilt je kg oder l, nicht je Packung
     }
     it.unit_info = q.info;
   }
@@ -339,6 +340,7 @@
           prev.price_cents = Math.max(1, prev.price_cents + perUnit);
           if (prev.unit_price_mills) prev.unit_price_mills = Math.max(10, prev.unit_price_mills + perUnit * 10);
           prev.line_cents += lineCents;
+          prev.discounted = true; // kein Normalpreis mehr
           prev.unit_info = (prev.unit_info ? prev.unit_info + ', ' : '') + 'mit Rabatt';
         } else {
           extras.push({ title: title || 'Rabatt', line_cents: lineCents, kind: 'rabatt' });

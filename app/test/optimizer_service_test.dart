@@ -2,6 +2,7 @@ import 'package:einkaufs_optimierer/core/models/list_item.dart';
 import 'package:einkaufs_optimierer/core/models/product.dart';
 import 'package:einkaufs_optimierer/core/models/store.dart';
 import 'package:einkaufs_optimierer/core/models/user_preferences.dart';
+import 'package:einkaufs_optimierer/core/services/known_price_service.dart';
 import 'package:einkaufs_optimierer/core/services/location_service.dart';
 import 'package:einkaufs_optimierer/core/services/optimizer_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,7 +44,30 @@ const _user = UserLocation(latitude: 49.9667, longitude: 7.9000);
 ShoppingListItem _item(String id, Product p, {double qty = 1}) =>
     ShoppingListItem(id: id, listId: 'l', rawText: p.name, matchedProduct: p, quantity: qty);
 
+/// Katalogpreise der Testprodukte als echte Preise hinterlegen.
+void _realPrices() => KnownPriceService.setForTest([
+      for (final p in [_prodA, _prodB])
+        for (final e in p.prices.entries)
+          KnownPrice(p.id, SupermarketChain.values.byName(e.key), e.value,
+              DateTime.now().subtract(const Duration(days: 2)), 'https://example.org'),
+    ]);
+
 void main() {
+  setUp(_realPrices);
+
+  test('nur Schätzwerte: kein zweiter Stopp und keine behauptete Ersparnis', () async {
+    KnownPriceService.setForTest(const []);
+    final r = await OptimizerService.optimizeShoppingList(
+      userLocation: _user,
+      items: [_item('1', _prodA), _item('2', _prodB)],
+      preferences: const UserPreferences(),
+      availableStores: const [_lidl, _rewe],
+    );
+    expect(r.isMultiStore, isFalse);
+    expect(r.summary.netSavingsCents, 0);
+    expect(r.priceQualityText, 'Alle Preise sind geschätzt.');
+  });
+
   test('leere Liste wirft eine Exception', () {
     expect(
       OptimizerService.optimizeShoppingList(

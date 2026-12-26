@@ -88,6 +88,14 @@ void main() {
       expect(packsNeeded(const ItemAmount(100, AmountUnit.g), schale), 1);
       expect(packsNeeded(const ItemAmount(2.5, AmountUnit.l), milch), 3);
     });
+    test('Eier zählen einzeln, Toilettenpapier als Packung', () {
+      final eier = _p('Frische Eier Bodenhaltung Gr. M/L 10er', amount: 10, unit: 'piece');
+      final rollen = _p('Toilettenpapier 3-lagig 10x220 Blatt', amount: 10, unit: 'piece');
+      expect(packsNeeded(const ItemAmount(6, AmountUnit.stk), eier), 1);
+      expect(packsNeeded(const ItemAmount(12, AmountUnit.stk), eier), 2);
+      expect(packsNeeded(const ItemAmount(2, AmountUnit.pck), eier), 2);
+      expect(packsNeeded(const ItemAmount(2, AmountUnit.stk), rollen), 2);
+    });
     test('Stück, Packung, keine Angabe und unpassende Einheit', () {
       expect(packsNeeded(ItemAmount.none, schale), 1);
       expect(packsNeeded(const ItemAmount(3, AmountUnit.stk), schale), 3);

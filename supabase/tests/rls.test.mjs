@@ -1332,7 +1332,7 @@ await test('Gemeinschaftspreise: nur mit Einwilligung, gelesen nur gebündelt ab
   assert.equal(rows.length, 1);
   assert.deepEqual({ ...rows[0], last_seen: undefined }, { product_id: 'milch-1', chain: 'rewe', median_cents: 134, samples: 2, contributors: 2, last_seen: undefined });
   assert.ok(!('user_id' in rows[0]), 'ohne Konto');
-  assert.equal((await q(`select * from public.community_prices('10')`)).length, 0, 'andere Region');
+  assert.deepEqual(await q(`select * from public.community_prices('10')`), rows, 'andere Region: bundesweiter Preis');
 
   // Ab 3 anderen Konten: Ausreißer (Faktor > 3) fliegt raus
   await as(c);
@@ -1383,6 +1383,219 @@ await test('Offene Preise: lesen nur angemeldet und nur 30 Tage, schreiben nur d
   await db.query(`delete from public.open_price_runs`);
 });
 
+const OBS = { product_code: '4280001939547', product_name: 'Skyr Natur', brand: 'Milbona', quantity: '500 g', chain: 'lidl', discounted: false };
+/** Beobachtung für ingest_open_prices, ago = Tage zurück. */
+async function obs(id, price_cents, ago, extra = {}) {
+  const { d } = await one(`select (current_date - $1::int)::text as d`, [ago]);
+  return { ...OBS, id, price_cents, observed_on: d, ...extra };
+}
+async function ingest(rows) {
+  await asSuper();
+  await db.exec(`set role service_role;`);
+  const { r } = await one(`select public.ingest_open_prices($1::jsonb) as r`, [JSON.stringify(rows)]);
+  await asSuper();
+  return r;
+}
+async function currentPrices(user, have = null) {
+  await as(user);
+  const { r } = await one(`select public.current_prices($1) as r`, [have]);
+  await asSuper();
+  return r;
+}
+const cleanPrices = () => db.exec(`truncate open_data.price_history, open_data.current_prices, open_data.products, open_data.chains restart identity cascade;
+  delete from public.open_prices; select open_data.refresh_version();`);
+
+await test('Kompakte Preise: Tabellen für niemanden offen, Einspielen nur service_role, Lesen nur angemeldet', async () => {
+  const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
+  await ingest([await obs(1, 169, 2)]);
+  const tables = ['products', 'chains', 'current_prices', 'price_history', 'state'];
+  const names = (await q(`select tablename from pg_tables where schemaname = 'open_data' and rowsecurity`)).map((r) => r.tablename);
+  assert.deepEqual(names.sort(), [...tables].sort(), 'alle Tabellen mit RLS');
+
+  for (const [who, login] of [['Konto', () => as(a)], ['anon', asAnon], ['service_role', async () => { await asSuper(); await db.exec(`set role service_role;`); }]]) {
+    await login();
+    for (const t of tables) {
+      await fails(`select * from open_data.${t}`, [], /permission denied/, `${who} liest ${t}`);
+      await fails(`delete from open_data.${t}`, [], /permission denied/, `${who} löscht ${t}`);
+    }
+    await fails(`insert into open_data.chains (key) values ('fake')`, [], /permission denied/, `${who} schreibt`);
+    await fails(`select open_data.payload()`, [], /permission denied/, `${who} payload`);
+    await fails(`select open_data.refresh_version()`, [], /permission denied/, `${who} Version`);
+  }
+  // Auch wer das Schema sehen dürfte, kommt nicht an die Tabellen
+  await asSuper();
+  await db.exec(`grant usage on schema open_data to authenticated;`);
+  await as(a);
+  for (const t of tables) await fails(`select * from open_data.${t}`, [], /permission denied/, `${t} mit Schema-Recht`);
+  await asSuper();
+  await db.exec(`revoke usage on schema open_data from authenticated;`);
+
+  const rows = JSON.stringify([await obs(2, 1, 0)]);
+  await as(a);
+  await fails(`select public.ingest_open_prices($1::jsonb)`, [rows], /permission denied/, 'Konto spielt ein');
+  await asAnon();
+  await fails(`select public.ingest_open_prices($1::jsonb)`, [rows], /permission denied/, 'anon spielt ein');
+  await fails(`select public.current_prices()`, [], /permission denied/, 'anon liest');
+  await asSuper();
+  await cleanPrices();
+});
+
+await test('Kompakte Preise: Migration übernimmt vorhandene offene Preise', async () => {
+  const fresh = new PGlite();
+  await fresh.exec(readFileSync(join(here, 'supabase_shim.sql'), 'utf8'));
+  for (const f of readdirSync(migrations).filter((f) => f.endsWith('.sql')).sort()) {
+    if (f.startsWith('20261227000002')) {
+      await fresh.exec(`insert into public.open_prices (id, product_code, product_name, chain, postcode, price_cents, observed_on) values
+        (1, '4280001939547', 'Skyr Natur', 'lidl', '55411', 169, current_date - 2), (2, '4280001939547', null, 'lidl', null, 171, current_date - 3)`);
+    }
+    await fresh.exec(readFileSync(join(migrations, f), 'utf8'));
+  }
+  const { r } = (await fresh.query(`select public.current_prices() as r`)).rows[0];
+  assert.deepEqual(r.p.map((p) => [p[0], p[4][0].slice(0, 3)]), [['4280001939547', [0, 169, 1]]], 'nur mit Namen');
+  const old = (await fresh.query(`select id::int, postcode from public.open_prices order by id`)).rows;
+  assert.deepEqual(old, [{ id: 1, postcode: '55411' }, { id: 2, postcode: null }], 'Rohpreise unangetastet');
+  await fresh.close();
+});
+
+await test('Kompakte Preise: Antwortformat, Version nur bei neuem Inhalt', async () => {
+  const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
+  const empty = await currentPrices(a);
+  assert.deepEqual({ ...empty, v: '' }, { v: '', chains: [], p: [] });
+
+  const rows = [
+    await obs(1, 169, 2), await obs(2, 175, 5, { chain: 'aldi_sued' }),
+    await obs(3, 99, 1, { product_code: '0011210002173', product_name: 'Möhren', brand: null, quantity: null }),
+  ];
+  await ingest(rows);
+  const full = await currentPrices(a);
+  assert.deepEqual(Object.keys(full).sort(), ['chains', 'p', 'v']);
+  assert.deepEqual(full.chains, ['aldi_sued', 'lidl']);
+  assert.deepEqual(full.p, [
+    ['0011210002173', 'Möhren', null, null, [[1, 99, 1, rows[2].observed_on]]],
+    ['4280001939547', 'Skyr Natur', 'Milbona', '500 g', [[0, 175, 1, rows[1].observed_on], [1, 169, 1, rows[0].observed_on]]],
+  ], 'führende Null bleibt');
+  assert.notEqual(full.v, empty.v);
+  assert.deepEqual(await currentPrices(a, full.v), { v: full.v, same: true });
+  assert.equal((await currentPrices(a, 'veraltet')).p.length, 2);
+
+  // Gleicher Bestand noch einmal: keine Zeile neu geschrieben, Version gleich
+  const stamp = `select (select string_agg(xmin::text || ctid::text, ',') from open_data.current_prices) || (select string_agg(xmin::text || ctid::text, ',') from open_data.products)
+    || (select string_agg(xmin::text || ctid::text, ',') from open_data.state) || (select string_agg(xmin::text || ctid::text, ',') from public.open_prices) as s`;
+  const before = (await one(stamp)).s;
+  const again = await ingest(rows);
+  assert.deepEqual([again.added, again.updated, again.removed, again.history, again.products], [0, 0, 0, 0, 0]);
+  assert.equal((await one(stamp)).s, before, 'keine leeren Updates');
+  assert.equal(again.version, full.v);
+
+  // Neuer Name ändert die Version, zurück ergibt wieder die alte
+  assert.notEqual((await ingest([{ ...rows[0], product_name: 'Skyr' }, rows[1], rows[2]])).version, full.v);
+  assert.equal((await ingest(rows)).version, full.v);
+  await cleanPrices();
+});
+
+await test('Kompakte Preise: Medianregel, Verlauf nur bei Änderung, Entfallenes weg', async () => {
+  const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
+  const price = async () => (await currentPrices(a)).p[0]?.[4][0].slice(1, 3);
+  const history = async () => (await q(`select price_cents from open_data.price_history order by changed_on`)).map((r) => r.price_cents);
+
+  // Letzte 30 Tage bis zur jüngsten Beobachtung schlagen Älteres, Rabatt zählt nie
+  const old = [await obs(1, 100, 100), await obs(2, 100, 99), await obs(3, 100, 98)];
+  const fresh = [await obs(4, 150, 10), await obs(5, 161, 12), await obs(6, 200, 39)];
+  await ingest([...old, ...fresh, await obs(7, 50, 1, { discounted: true })]);
+  assert.deepEqual(await price(), [161, 3], 'Tag 10 bis 39 sind 30 Tage');
+  await ingest([...old, fresh[0], fresh[1], await obs(6, 200, 40)]);
+  assert.deepEqual(await price(), [156, 2], 'Tag 40 zählt nicht mehr, halbe Cent aufrunden');
+  // Nichts aus dem letzten Monat: jüngster verfügbarer Zeitraum
+  await ingest([...old, await obs(8, 300, 170)]);
+  assert.deepEqual(await price(), [100, 3]);
+  assert.deepEqual(await history(), [100], 'mehrere Änderungen am selben Tag = eine Zeile');
+
+  // Verlauf an einem späteren Tag
+  await db.query(`update open_data.price_history set changed_on = changed_on - 10`);
+  await ingest([...old, await obs(9, 100, 97)]);
+  assert.deepEqual(await price(), [100, 4]);
+  assert.deepEqual(await history(), [100], 'gleicher Preis: kein Eintrag');
+  await ingest([await obs(9, 120, 1)]);
+  assert.deepEqual(await history(), [100, 120]);
+
+  // Nur noch rabattiert: kein aktueller Preis, Verlauf bleibt, Rückkehr ohne neuen Eintrag
+  await ingest([await obs(9, 120, 1, { discounted: true })]);
+  assert.deepEqual((await currentPrices(a)).p, []);
+  await ingest([await obs(9, 120, 1)]);
+  assert.deepEqual(await history(), [100, 120]);
+
+  // Zu alt, in der Zukunft oder leer: nie den Bestand leeren
+  const v = (await currentPrices(a)).v;
+  await db.exec(`set role service_role;`);
+  await fails(`select public.ingest_open_prices('[]'::jsonb)`, [], /bad rows/, 'leer');
+  await fails(`select public.ingest_open_prices(null)`, [], /bad rows/, 'null');
+  await fails(`select public.ingest_open_prices($1::jsonb)`, [JSON.stringify([await obs(1, 1, 181), await obs(2, 1, -2)])], /no current rows/, 'außerhalb der 180 Tage');
+  // Eine unzulässige Zeile verwirft alles (atomar)
+  await fails(`select public.ingest_open_prices($1::jsonb)`, [JSON.stringify([await obs(20, 77, 1), await obs(21, 0, 1)])], /check constraint/, 'Preis 0');
+  assert.equal((await currentPrices(a)).v, v);
+
+  // Ältere App-Stände: nur die letzten 30 Tage in open_prices, Rabatt markiert
+  await ingest([await obs(30, 100, 30), await obs(31, 100, 31), await obs(32, 90, 1, { discounted: true })]);
+  assert.deepEqual((await q(`select id::int, discounted from public.open_prices order by id`)), [{ id: 30, discounted: false }, { id: 32, discounted: true }]);
+  await cleanPrices();
+});
+
+await test('Gemeinschaftspreise: Region bevorzugt, sonst bundesweit, kein Rückschluss durch Abziehen', async () => {
+  await asSuper();
+  await db.exec(`set session_replication_role = replica;`);
+  await db.query(`insert into auth.users (email, email_confirmed_at) select 'region' || n || '@example.org', now() from generate_series(1, 6) n`);
+  await db.exec(`set session_replication_role = origin;`);
+  const u = (await q(`select id from auth.users where email like 'region%' order by email`)).map((r) => r.id);
+  // [Konto, Region, Preis]
+  const setup = async (list) => {
+    await asSuper();
+    await db.query(`delete from public.community_prices`);
+    for (const [n, region, cents] of list) {
+      await db.query(`insert into public.community_prices (user_id, product_id, chain, region, price_cents, observed_on) values ($1, 'milch-1', 'rewe', $2, $3, current_date)`, [u[n], region, cents]);
+    }
+    await as(u[0]);
+  };
+  const get = async (region) => {
+    const rows = await q(`select median_cents, contributors from public.community_prices($1)`, [region]);
+    return rows.map((r) => [r.median_cents, r.contributors]);
+  };
+
+  // Je zwei Konten in zwei Regionen: jede sieht ihren Preis, andere bundesweit
+  await setup([[0, '55', 100], [1, '55', 110], [2, '10', 200], [3, '10', 210]]);
+  assert.deepEqual(await get('55'), [[105, 2]]);
+  assert.deepEqual(await get('10'), [[205, 2]]);
+  assert.deepEqual(await get('80'), [[155, 4]], 'Region ohne Meldung');
+  assert.deepEqual(await get(null), [[155, 4]]);
+
+  // Ein Konto in der Region: bundesweit, genauso wie eine leere Region
+  await setup([[0, '55', 100], [1, '10', 200]]);
+  assert.deepEqual(await get('55'), [[150, 2]]);
+  assert.deepEqual(await get('80'), await get('55'), 'nicht zu unterscheiden');
+
+  // Zwei in der Region, genau einer außerhalb: Abziehen ergäbe dessen Preis
+  await setup([[0, '55', 100], [1, '55', 110], [2, '10', 999]]);
+  for (const r of ['55', '10', '80', null]) assert.deepEqual(await get(r), [[110, 3]], `Region ${r}`);
+  // ebenso über mehrere Regionen (55 und 10 zeigbar, übrig bliebe einer ohne Region)
+  await setup([[0, '55', 100], [1, '55', 110], [2, '10', 200], [3, '10', 210], [4, null, 999]]);
+  for (const r of ['55', '10', '80', null]) assert.deepEqual(await get(r), [[200, 5]], `Region ${r}`);
+  // zwei übrig: Regionswerte wieder erlaubt
+  await setup([[0, '55', 100], [1, '55', 110], [2, '10', 999], [3, null, 999]]);
+  assert.deepEqual(await get('55'), [[105, 2]]);
+
+  // Nur ein Konto (auch mit mehreren Meldungen): nirgends etwas
+  await setup([[0, '55', 100]]);
+  await asSuper();
+  await db.query(`insert into public.community_prices (user_id, product_id, chain, region, price_cents, observed_on) values ($1, 'milch-1', 'rewe', '55', 120, current_date - 1)`, [u[0]]);
+  await as(u[1]);
+  for (const r of ['55', '80', null]) assert.deepEqual(await get(r), []);
+  await asAnon();
+  await fails(`select * from public.community_prices('55')`, [], /permission denied/, 'anon');
+
+  await asSuper();
+  await db.query(`delete from public.community_prices`);
+  await db.query(`delete from auth.users where email like 'region%'`);
+});
+
 await test('Löschfristen: nur Abgelaufenes weg, niemand ruft sie von außen auf', async () => {
   await asSuper();
   const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
@@ -1398,7 +1611,20 @@ await test('Löschfristen: nur Abgelaufenes weg, niemand ruft sie von außen auf
   await db.query(`insert into public.offer_melder_runs (kind, user_id, at) values ('search', $1, now() - interval '31 days'), ('search', $1, now() - interval '29 days')`, [a]);
   const runs = (await one(`select count(*)::int as n from public.offer_melder_runs`)).n;
   await db.query(`insert into private.invite_attempts (user_id, attempted_at) values ($1, now() - interval '2 days')`, [a]);
+  await ingest([await obs(1, 100, 2), await obs(2, 200, 2, { chain: 'rewe' })]);
+  await db.query(`update open_data.current_prices set last_seen = current_date - 181 where price_cents = 200`);
+  await db.query(`update open_data.price_history set changed_on = current_date - 731 where price_cents = 200`);
+  await db.query(`insert into open_data.products (ean, name) values ('99999999', 'ohne Preis')`);
+  await db.query(`insert into public.open_price_runs (at) values (now() - interval '91 days'), (now() - interval '89 days')`);
+  await db.query(`insert into public.chain_offer_runs (at) values (now() - interval '91 days'), (now() - interval '89 days')`);
+  await db.query(`insert into public.chain_offers (id, retailer, name, fetched_at) values ('neu', 'aldi_sued', 'X', now() - interval '23 hours'), ('alt', 'aldi_sued', 'X', now() - interval '25 hours')`);
+  const version = (await currentPrices(a)).v;
   const r = (await one(`select private.cleanup_old_data() as r`)).r;
+  assert.deepEqual([r.price_history, r.current_prices, r.price_products, r.open_prices, r.open_price_runs, r.chain_offer_runs, r.chain_offers], [1, 1, 1, 0, 1, 1, 1]);
+  const left = await currentPrices(a, version);
+  assert.deepEqual(left.p.map((p) => p[4].map((x) => x[1])), [[100]], 'neue Version ohne den abgelaufenen Preis');
+  await cleanPrices();
+  await db.exec(`delete from public.open_price_runs; delete from public.chain_offer_runs; delete from public.chain_offers;`);
   assert.equal(r.offer_melder_runs, 1);
   assert.equal((await one(`select count(*)::int as n from public.offer_melder_runs`)).n, runs - 1);
   assert.equal(r.invite_attempts, 1);
