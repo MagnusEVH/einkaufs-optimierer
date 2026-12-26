@@ -510,8 +510,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 16),
 
-          // App Version Footer, mit dem Wappen
-          Center(child: Image.asset('assets/branding/wappen.png', height: 88, semanticLabel: 'Wappen')),
+          // App Version Footer, mit dem Logo
+          Center(child: Image.asset('assets/branding/schild.png', height: 88, semanticLabel: 'Logo')),
           const SizedBox(height: 8),
           Center(
             child: Text(

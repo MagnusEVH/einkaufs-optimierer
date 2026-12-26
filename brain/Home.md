@@ -26,7 +26,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Anmelde-System neu: alles per Code in der App, Mail-Link nur Notnagel, keine Sackgassen (PR #36), live mit Brevo-SMTP: [[Mail-Versand einrichten]]. Admin eingetragen.
 - Zwei Geräte teilen die Liste. Liste zeigt nur das Ding, Menge freiwillig mit Einheit (Branch `claude/menge-einheit`).
 - Suche nach Grundartikeln mit Sorte und Menge (PR #39). Aufräumen: CI-Analyze-Gate, Dependabot, Edge Functions archiviert, Backup-Repo.
-- Logo (Familienwappen), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
+- Logo (Schild mit Eicheln, seit 26.12. ohne Familienwappen), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
 - Einladen in die App (jedes Konto) oder in eine Gruppe, per Link mit geprüftem Code. Bestätigung per Mail-Link („Erfolgreich, Tab schließen“), App meldet selbst an. Benutzername Pflicht, alte Konten werden gefragt. Altes Cockpit entfernt.
 - Angebotsmelder: Produkt merken, Angebote in der Nähe oben im Angebote-Tab (Quelle marktguru, inoffiziell). Live seit 28.11.
 - Alltagsartikel wie bei Bring! (Gurke, Klopapier …), keine roten „Bitte prüfen“ mehr für Artikel ohne Preis.
