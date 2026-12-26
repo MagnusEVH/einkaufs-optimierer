@@ -11,6 +11,7 @@ import '../../core/services/app_links.dart';
 import '../../core/services/loyalty_service.dart';
 import '../../core/services/my_stores_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/item_tile.dart';
 import '../stores_map/chain_style.dart';
 import '../stores_map/my_stores_screen.dart';
 import '../stores_map/widgets/report_sheet.dart';
@@ -305,7 +306,7 @@ class _TripItemRow extends StatelessWidget {
                 color: done ? AppColors.primary : (missing ? AppColors.warning : AppColors.inkSubtle),
               ),
               const SizedBox(width: AppSpace.m),
-              Opacity(opacity: done ? 0.45 : 1, child: Text(item.icon, style: const TextStyle(fontSize: 30))),
+              Opacity(opacity: done ? 0.45 : 1, child: ItemIcon(item.icon, size: 30)),
               const SizedBox(width: AppSpace.m),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

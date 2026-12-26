@@ -5,6 +5,28 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+/// Icon eines Artikels: Emoji oder eigenes Bild. Eigene Bilder heißen
+/// `nudel:<name>` und liegen in `assets/item_icons/` (gebaut von `app/tool/icons/`).
+class ItemIcon extends StatelessWidget {
+  final String icon;
+  final double size;
+  final double? height;
+  const ItemIcon(this.icon, {super.key, required this.size, this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!icon.startsWith('nudel:')) return Text(icon, style: TextStyle(fontSize: size, height: height));
+    final box = MediaQuery.textScalerOf(context).scale(size) * 1.2;
+    return Image.asset(
+      'assets/item_icons/${icon.substring(6)}.png',
+      width: box,
+      height: box,
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+    );
+  }
+}
+
 class ItemIconBox extends StatelessWidget {
   final String icon;
   final double size;
@@ -20,7 +42,7 @@ class ItemIconBox extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: AppColors.primaryFaint, borderRadius: BorderRadius.circular(size * 0.28)),
-        child: Text(icon, style: TextStyle(fontSize: size * 0.56, height: 1.1)),
+        child: ItemIcon(icon, size: size * 0.56, height: 1.1),
       ),
     );
   }
@@ -74,7 +96,7 @@ class ItemTile extends StatelessWidget {
                   final wide = c.maxWidth > 150 || c.maxHeight < 60;
                   final iconText = Opacity(
                     opacity: done ? 0.4 : 1,
-                    child: Text(icon, style: TextStyle(fontSize: wide ? 30 : 34, height: 1.15)),
+                    child: ItemIcon(icon, size: wide ? 30 : 34, height: 1.15),
                   );
                   final label = Text(
                     name,

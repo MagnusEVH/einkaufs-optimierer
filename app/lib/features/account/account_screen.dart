@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/korbi_logo.dart';
 import 'auth_flow.dart';
 
 export 'auth_flow.dart' show AccountApi, AuthStep;
@@ -267,7 +268,7 @@ class _AccountScreenState extends State<AccountScreen> with WidgetsBindingObserv
     return [
       // Logo über Anmelden und Registrieren
       if (s == AuthStep.signIn || s == AuthStep.signUp) ...[
-        Center(child: Image.asset('assets/branding/korbi.png', height: 72, semanticLabel: 'Logo')),
+        Center(child: const KorbiLogo(height: 72)),
         const SizedBox(height: AppSpace.l),
       ],
       if (_intro(s) case final intro?) ...[

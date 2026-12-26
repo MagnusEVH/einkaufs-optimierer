@@ -13,6 +13,7 @@ import '../../core/services/list_paste.dart';
 import '../../core/services/telemetry.dart';
 import '../../core/services/zettel_scanner.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/item_tile.dart';
 
 /// Foto wählen und Text erkennen. Null = abgebrochen.
 typedef PhotoTextReader = Future<String?> Function(ImageSource source);
@@ -225,7 +226,7 @@ class _PasteListSheetState extends State<PasteListSheet> {
                       dense: true,
                       value: on,
                       onChanged: (v) => setState(() => v == true ? _off.remove(i) : _off.add(i)),
-                      secondary: Text(ItemIcons.iconFor(it.name), style: const TextStyle(fontSize: 22)),
+                      secondary: ItemIcon(ItemIcons.iconFor(it.name), size: 22),
                       title: Text(it.name, style: const TextStyle(fontWeight: FontWeight.w500)),
                       subtitle: (it.amount.isDefault && !it.duplicate)
                           ? null

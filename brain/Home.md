@@ -58,7 +58,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l (PR #86, live). Dazu Gruppenübersicht mit Ring und Gruppenrechte (Owner schaltet „nur Admins“), PR #87, live. Migrationen eingespielt (25.12.), Praxistest mit zwei Konten offen
 - Liste kennt 788 Alltagsartikel (Klöße, Fleischteile, Wurst, Regionales), Vorschläge genauer, falsche Preise bei ähnlichen Namen weg (PR #90, live)
 - **Die App heißt Korbi:** neues Logo (zwinkernder Korb), Icons, Startbild, Farben Marineblau und Elfenbein statt Grün (Branch `claude/korbi`): [[2026-12-26 App heißt Korbi]]
-- Letzte Session: [[2026-12-26 Umbenennung in Korbi]]
+- Korbi springt beim Start aus dem Wagen und zwinkert, runder Schriftzug, glatte Kanten, eigene Icons für Nudelsorten (Branch `claude/korbi-einzug`)
+- Letzte Session: [[2026-12-26 Korbis Auftritt und Nudel-Icons]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
