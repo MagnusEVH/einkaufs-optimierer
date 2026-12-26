@@ -11,6 +11,7 @@ import '../../core/services/app_links.dart';
 import '../../core/services/loyalty_service.dart';
 import '../../core/services/my_stores_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/price_origin_label.dart';
 import '../../core/widgets/item_tile.dart';
 import '../stores_map/chain_style.dart';
 import '../stores_map/my_stores_screen.dart';
@@ -319,7 +320,13 @@ class _TripItemRow extends StatelessWidget {
                       decoration: done ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  Text(missing ? 'Nicht da, bleibt auf der Liste' : euro((item.priceCents * item.quantity).round()), style: AppText.small),
+                  if (missing)
+                    const Text('Nicht da, bleibt auf der Liste', style: AppText.small)
+                  else
+                    Wrap(spacing: AppSpace.s, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      Text(euro((item.priceCents * item.quantity).round()), style: AppText.small),
+                      if (item.price != null) PriceOriginLabel(item.price!),
+                    ]),
                 ]),
               ),
               if (!done && !missing)

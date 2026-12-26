@@ -7,10 +7,14 @@ import 'store_directory.dart';
 import '../models/item_amount.dart';
 import '../models/list_item.dart';
 import '../models/optimization_result.dart';
+import '../models/price_info.dart';
 import '../models/product.dart';
 import '../models/store.dart';
 import '../models/user_preferences.dart';
 import 'catalog_service.dart';
+import 'chain_offer_service.dart';
+import 'known_price_service.dart';
+import 'leaflet_price_service.dart';
 import 'location_service.dart';
 import 'my_stores_service.dart';
 import 'observed_price_service.dart';
@@ -107,8 +111,14 @@ class TripFrame {
 ///   Umkreis um den echten Standort und nach bevorzugten Ketten gefiltert.
 /// * Fahrtkosten gelten für jede Route ab dem Standort. Nur der Fußweg
 ///   zwischen zwei Nachbarmärkten (≤ [walkableMeters]) ist kostenfrei.
-/// * Ersparnis = günstigster einzelner erreichbarer Markt minus Route,
-///   jeweils inklusive Fahrtkosten.
+/// * Ersparnis = bester einzelner erreichbarer Markt minus Route, jeweils
+///   inklusive Fahrtkosten.
+/// * Nur echte Preise begründen etwas ([PriceInfo.isReal]). Ein Artikel zählt
+///   für die Ersparnis und für einen weiteren Stopp nur, wenn sein Preis in
+///   beiden verglichenen Märkten echt ist; sonst gilt der Unterschied als 0.
+///   Bei der Wahl des Markts zählt ein Schätzwert so viel wie der Median der
+///   echten Preise dieses Artikels, also weder günstig noch teuer. Kennt die App
+///   gar keinen echten Preis, entscheiden Abdeckung und Weg.
 class OptimizerService {
   /// Abstand, bis zu dem zwei Märkte zu Fuß verbunden werden (Auto bleibt stehen).
   static const double walkableMeters = 800;
@@ -202,25 +212,77 @@ class OptimizerService {
     return r * c;
   }
 
-  /// Stückpreis eines Produkts in einer Kette inkl. gültiger Angebote, oder
-  /// null, wenn die Kette keinen Preis dafür hat. Ein echter Bonpreis ersetzt
-  /// den Katalogpreis. Angebote greifen nur bei exakter Produkt-ID und im
-  /// Gültigkeitszeitraum.
-  static int? unitPrice(Product? prod, SupermarketChain chain, DateTime now) {
+  /// Kurzform von [priceOf]: nur der Betrag.
+  static int? unitPrice(Product? prod, SupermarketChain chain, DateTime now) => priceOf(prod, chain, now)?.cents;
+
+  /// Stückpreis samt Herkunft, oder null, wenn die Kette keinen Preis dafür hat.
+  ///
+  /// Regalpreis: eigener Bon > Gemeinschaft > Open Prices > Händlermeldung >
+  /// Schätzwert; eine neuere Händlermeldung schlägt Bon und Open Prices.
+  /// Angebote und Prospekte (nur sicher zugeordnet und im Zeitraum) gelten, wenn
+  /// sie günstiger sind als ein echter Regalpreis. Einen Schätzwert ersetzen sie
+  /// immer.
+  static PriceInfo? priceOf(Product? prod, SupermarketChain chain, DateTime now) {
     if (prod == null) return null;
-    // Reihenfolge: eigener Bonpreis > Gemeinschaftspreis (Median) > Open Prices > Katalog
-    int? price = ObservedPriceService.latest(prod.id, chain, now)?.priceCents ??
-        CommunityPriceService.of(prod.id, chain)?.medianCents ??
-        OpenPriceService.of(prod.id, chain)?.medianCents ??
-        prod.getPriceForChain(chain.name);
-    for (final offer in WalletService.weeklyOffers) {
-      if (offer.chain != chain || offer.productId != prod.id) continue;
-      if (!offer.isValidAt(now) || offer.discountPriceCents <= 0) continue;
-      if (price == null || offer.discountPriceCents < price) {
-        price = offer.discountPriceCents;
-      }
+    var price = _shelfPrice(prod, chain, now) ?? _estimate(prod, chain, now);
+    void consider(PriceInfo offer) {
+      final p = price;
+      if (offer.cents > 0 && (p == null || !p.isReal || offer.cents < p.cents)) price = offer;
+    }
+
+    for (final o in WalletService.weeklyOffers) {
+      if (o.chain != chain || o.productId != prod.id || !o.isValidAt(now)) continue;
+      consider(PriceInfo(o.discountPriceCents, PriceOrigin.offer, validUntil: o.validTo));
+    }
+    final leaflet = LeafletPriceService.of(prod.id, chain, now);
+    if (leaflet != null) {
+      consider(PriceInfo(leaflet.cents, PriceOrigin.leaflet, validUntil: leaflet.until, sourceUrl: ChainOffer.attributionUrl));
     }
     return price;
+  }
+
+  /// Echter Regalpreis dieser Kette ohne Angebote, sonst null.
+  static PriceInfo? _shelfPrice(Product prod, SupermarketChain chain, DateTime now) {
+    final known = KnownPriceService.of(prod.id, chain);
+    final notice = known != null && known.isCurrent(now)
+        ? PriceInfo(known.priceCents, PriceOrigin.notice, date: known.validFrom, sourceUrl: known.sourceUrl)
+        : null;
+    PriceInfo newer(PriceInfo p) => notice != null && notice.date!.isAfter(p.date!) ? notice : p;
+
+    final bon = ObservedPriceService.latest(prod.id, chain, now);
+    if (bon != null) return newer(PriceInfo(bon.priceCents, PriceOrigin.receipt, date: bon.date));
+    final community = CommunityPriceService.of(prod.id, chain);
+    if (community != null) return PriceInfo(community.medianCents, PriceOrigin.community, date: community.lastSeen);
+    final open = _openPrice(prod, chain, now);
+    return open == null ? notice : newer(open);
+  }
+
+  static PriceInfo? _openPrice(Product prod, SupermarketChain chain, DateTime now) {
+    final open = OpenPriceService.of(prod.id, chain);
+    if (open == null || now.difference(open.lastSeen) > OpenPriceService.maxAge) return null;
+    return PriceInfo(open.medianCents, PriceOrigin.openPrices, date: open.lastSeen);
+  }
+
+  /// Schätzwert: abgelaufene Händlermeldung dieser Kette, sonst Median der
+  /// echten Preise anderer Ketten (Händlermeldung, Open Prices), sonst der
+  /// Katalogwert. Führt die Kette den Artikel laut Katalog nicht: null.
+  static PriceInfo? _estimate(Product prod, SupermarketChain chain, DateTime now) {
+    final old = KnownPriceService.of(prod.id, chain);
+    if (old != null && !old.validFrom.isAfter(now)) return PriceInfo.estimate(old.priceCents);
+    final catalog = prod.getPriceForChain(chain.name);
+    if (catalog == null) return null;
+    final others = <int>[];
+    for (final c in SupermarketChain.pricedChains) {
+      if (c == chain) continue;
+      final known = KnownPriceService.of(prod.id, c);
+      final open = _openPrice(prod, c, now);
+      if (known != null && known.isCurrent(now) && (open == null || known.validFrom.isAfter(open.date!))) {
+        others.add(known.priceCents);
+      } else if (open != null) {
+        others.add(open.cents);
+      }
+    }
+    return PriceInfo.estimate(others.isEmpty ? catalog : median(others));
   }
 
   /// Filialen, die für die Optimierung in Frage kommen.
@@ -325,11 +387,8 @@ class OptimizerService {
                 bioPreference: preferences.bioPreference,
               ) ??
               chosen;
-      final prices = <String, int>{};
-      for (final s in candidates) {
-        final p = unitPrice(prod, s.chain, now);
-        if (p != null) prices[s.id] = p;
-      }
+      final byChain = {for (final c in candidates.map((s) => s.chain).toSet()) c: priceOf(prod, c, now)};
+      final real = [for (final p in byChain.values) if (p != null && p.isReal) p.cents];
       return _ResolvedItem(
         listItemId: it.id,
         rawText: it.rawText,
@@ -337,7 +396,8 @@ class OptimizerService {
         // Packungen: "750 g" bei 500-g-Schalen = 2, "3 Stück" = 3
         quantity: packsNeeded(it.amount, prod).toDouble(),
         category: _categoryKey(prod, it.rawText),
-        pricesByStore: prices,
+        pricesByStore: {for (final s in candidates) if (byChain[s.chain] case final p?) s.id: p},
+        neutralCents: real.isEmpty ? 0 : median(real),
       );
     }).toList();
 
@@ -366,8 +426,9 @@ class OptimizerService {
         int rank(Store x, Store y) {
           final a = single[x.id]!, b = single[y.id]!;
           if (a.coveredCount != b.coveredCount) return b.coveredCount.compareTo(a.coveredCount);
-          return a.totalCostCents.compareTo(b.totalCostCents);
+          return a.neutralCostCents.compareTo(b.neutralCostCents);
         }
+
         final ranked = [...candidates]..sort(rank);
         pool = ranked.take(maxPoolForThreeStops).toList();
         if (anchorStore != null && !pool.any((c) => c.id == anchorId)) {
@@ -379,17 +440,18 @@ class OptimizerService {
       for (final route in _routes(pool, k, ordered: ordered || k >= 3, anchorId: anchorId)) {
         final plan = _evaluate(route, resolved, trip, preferences);
         if (plan.allocations.values.any((l) => l.isEmpty)) continue;
-        if (best == null || _better(plan, best) == plan) best = plan;
+        if (best == null || _betterRoute(plan, best, bestSingle)) best = plan;
       }
       if (best != null) bestByStops[k] = best;
     }
-    // Ein weiterer Stopp lohnt nur, wenn er mehr Artikel abdeckt oder spürbar spart.
+    // Ein weiterer Stopp lohnt nur, wenn er mehr Artikel abdeckt oder mit echten
+    // Preisen spürbar spart.
     _Plan choice = bestSingle;
     for (var k = 2; k <= maxStops; k++) {
       final p = bestByStops[k];
       if (p == null) continue;
       if (p.coveredCount > choice.coveredCount ||
-          (p.coveredCount == choice.coveredCount && choice.totalCostCents - p.totalCostCents > minMultiStopBenefitCents)) {
+          (p.coveredCount == choice.coveredCount && p.provenNetSaving(choice) > minMultiStopBenefitCents)) {
         choice = p;
       }
     }
@@ -432,7 +494,7 @@ class OptimizerService {
     }
 
     final differs = !identical(chosen, bestSingle);
-    final grossSavings = differs && comparable ? bestSingle.basketCents - chosen.basketCents : 0;
+    final grossSavings = differs && comparable ? chosen.provenSaving(bestSingle) : 0;
     final extraTravel = differs && comparable ? chosen.travelCents - bestSingle.travelCents : 0;
 
     return OptimizationResult(
@@ -490,10 +552,22 @@ class OptimizerService {
     yield* rec(0);
   }
 
-  /// Mehr abgedeckte Artikel gewinnen, danach die geringeren Gesamtkosten.
+  /// Mehr abgedeckte Artikel gewinnen, danach die geringeren Kosten inkl. Fahrt
+  /// (Schätzwerte neutral).
   static _Plan _better(_Plan a, _Plan b) {
     if (a.coveredCount != b.coveredCount) return a.coveredCount > b.coveredCount ? a : b;
-    return a.totalCostCents <= b.totalCostCents ? a : b;
+    return a.neutralCostCents <= b.neutralCostCents ? a : b;
+  }
+
+  /// Ist Route [a] besser als [b]? Decken sie nicht mehr ab als der beste
+  /// Einzelmarkt, zählt die belegte Ersparnis ihm gegenüber.
+  static bool _betterRoute(_Plan a, _Plan b, _Plan single) {
+    if (a.coveredCount != b.coveredCount) return a.coveredCount > b.coveredCount;
+    if (a.coveredCount == single.coveredCount) {
+      final sa = a.provenNetSaving(single), sb = b.provenNetSaving(single);
+      if (sa != sb) return sa > sb;
+    }
+    return a.neutralCostCents < b.neutralCostCents;
   }
 
   static _Plan _evaluate(
@@ -504,22 +578,30 @@ class OptimizerService {
   ) {
     final allocations = {for (final s in route) s.id: <AllocatedItem>[]};
     final missing = <String>[];
+    final picks = <({PriceInfo price, double quantity})?>[];
     int basket = 0;
+    int neutral = 0;
     int covered = 0;
 
     for (final it in items) {
+      // Ein Schätzwert gilt nie als günstiger als ein echter Preis auf der Route:
+      // gleichauf mit dem günstigsten echten, bei Gleichstand gewinnt der echte.
+      // Ganz ohne echte Preise entscheidet die Schätzung, das löst aber nie
+      // einen Stopp aus (siehe provenNetSaving).
+      final real = [for (final s in route) if (it.pricesByStore[s.id] case final p? when p.isReal) p.cents];
+      final cheapestReal = real.isEmpty ? null : real.reduce(min);
       Store? bestStore;
       int? bestScore;
-      int? bestPrice;
+      PriceInfo? bestPrice;
       for (final s in route) {
         final p = it.pricesByStore[s.id];
         if (p == null) continue;
-        var score = p;
+        var score = p.isReal ? p.cents : cheapestReal ?? p.cents;
         final pref = prefs.categoryStorePreferences[it.category];
         if (route.length > 1 && pref != null && s.chain.name.contains(pref.toLowerCase())) {
           score -= categoryPreferenceBonusCents;
         }
-        if (bestScore == null || score < bestScore) {
+        if (bestScore == null || score < bestScore || (score == bestScore && p.isReal && !bestPrice!.isReal)) {
           bestScore = score;
           bestStore = s;
           bestPrice = p;
@@ -527,9 +609,11 @@ class OptimizerService {
       }
       if (bestStore == null || bestPrice == null) {
         missing.add(it.product?.name ?? it.rawText);
+        picks.add(null);
         continue;
       }
-      final total = (bestPrice * it.quantity).round();
+      final total = (bestPrice.cents * it.quantity).round();
+      picks.add((price: bestPrice, quantity: it.quantity));
       allocations[bestStore.id]!.add(AllocatedItem(
         listItemId: it.listItemId,
         productId: it.product?.id,
@@ -537,10 +621,12 @@ class OptimizerService {
         rawText: it.rawText,
         brand: it.product?.brand,
         quantity: it.quantity,
-        unitPriceCents: bestPrice,
+        unitPriceCents: bestPrice.cents,
         totalPriceCents: total,
+        price: bestPrice,
       ));
       basket += total;
+      neutral += bestPrice.isReal ? total : (it.neutralCents * it.quantity).round();
       covered++;
     }
 
@@ -564,7 +650,9 @@ class OptimizerService {
       stores: route,
       allocations: allocations,
       missing: missing,
+      picks: picks,
       basketCents: basket,
+      neutralBasketCents: neutral,
       travelCents: travel,
       distanceMeters: distance,
       coveredCount: covered,
@@ -578,7 +666,11 @@ class _ResolvedItem {
   final Product? product;
   final double quantity;
   final String category;
-  final Map<String, int> pricesByStore;
+  final Map<String, PriceInfo> pricesByStore;
+
+  /// Median der echten Preise der erreichbaren Ketten; so viel zählt ein
+  /// Schätzwert beim Vergleich der Märkte (0 = keiner bekannt).
+  final int neutralCents;
 
   const _ResolvedItem({
     required this.listItemId,
@@ -587,6 +679,7 @@ class _ResolvedItem {
     required this.quantity,
     required this.category,
     required this.pricesByStore,
+    required this.neutralCents,
   });
 }
 
@@ -594,7 +687,13 @@ class _Plan {
   final List<Store> stores;
   final Map<String, List<AllocatedItem>> allocations;
   final List<String> missing;
+
+  /// Je Artikel (Reihenfolge der Liste) der gewählte Preis, null = ohne Preis.
+  final List<({PriceInfo price, double quantity})?> picks;
   final int basketCents;
+
+  /// Warenkorb mit neutral gezählten Schätzwerten, nur zum Vergleichen.
+  final int neutralBasketCents;
   final int travelCents;
   final double distanceMeters;
   final int coveredCount;
@@ -603,11 +702,27 @@ class _Plan {
     required this.stores,
     required this.allocations,
     required this.missing,
+    required this.picks,
     required this.basketCents,
+    required this.neutralBasketCents,
     required this.travelCents,
     required this.distanceMeters,
     required this.coveredCount,
   });
 
-  int get totalCostCents => basketCents + travelCents;
+  int get neutralCostCents => neutralBasketCents + travelCents;
+
+  /// Belegte Ersparnis bei den Waren gegenüber [other]: nur Artikel, deren Preis
+  /// in beiden Plänen echt ist.
+  int provenSaving(_Plan other) {
+    var sum = 0;
+    for (var i = 0; i < picks.length; i++) {
+      final a = picks[i], b = other.picks[i];
+      if (a == null || b == null || !a.price.isReal || !b.price.isReal) continue;
+      sum += ((b.price.cents - a.price.cents) * a.quantity).round();
+    }
+    return sum;
+  }
+
+  int provenNetSaving(_Plan other) => provenSaving(other) - (travelCents - other.travelCents);
 }

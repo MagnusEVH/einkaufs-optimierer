@@ -1,0 +1,471 @@
+{
+ "_": "Regalpreise aus öffentlichen Meldungen, einzeln an der Quelle geprüft. Preis gilt ab dem Datum, kein Angebot. Pflege: nur mit Quelle eintragen.",
+ "sources": [
+  "https://www.presseportal.de/pm/112096/6397283",
+  "https://www.presseportal.de/pm/58227/6397277",
+  "https://www.presseportal.de/pm/72216/6411402",
+  "https://www.markendetektive.de/2026/11/17/eierpreise-plaetzchen-backen-kosten/",
+  "https://www.agrarheute.com/markt/tiere/aldi-senkt-fleischpreise-erneut-druck-tierhalter-steigt-642299",
+  "https://www.presseportal.de/pm/112096/6366247",
+  "https://www.presseportal.de/pm/112096/6371352",
+  "https://www.presseportal.de/pm/112096/6404732",
+  "https://www.presseportal.de/pm/72216/6405080",
+  "https://www.presseportal.de/pm/112096/6381958",
+  "https://www.presseportal.de/pm/112096/6362545",
+  "https://www.presseportal.de/pm/112096/6358002",
+  "https://www.presseportal.de/pm/58227/6400985",
+  "https://www.presseportal.de/pm/112096/6399580",
+  "https://www.presseportal.de/pm/58227/6399571",
+  "https://www.aldi-sued.de/newsroom/alle-pressemitteilungen/marke-und-produkte/2026/ganz-ohne-bonus-app-aldi-sued-reduziert-die-preise-fuer-saefte-nuesse-und-haushaltsartikel-fuer-alle"
+ ],
+ "prices": [
+  {
+   "product_id": "22222222-0000-0000-0000-00000000002d",
+   "chain": "aldi_nord",
+   "price_cents": 99,
+   "valid_from": "2026-11-25",
+   "source": 0
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000002d",
+   "chain": "aldi_sued",
+   "price_cents": 99,
+   "valid_from": "2026-11-25",
+   "source": 0
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000002d",
+   "chain": "lidl",
+   "price_cents": 99,
+   "valid_from": "2026-11-25",
+   "source": 1
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000002d",
+   "chain": "netto",
+   "price_cents": 99,
+   "valid_from": "2026-12-16",
+   "source": 2
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000002f",
+   "chain": "rewe",
+   "price_cents": 329,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000048",
+   "chain": "aldi_nord",
+   "price_cents": 249,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000048",
+   "chain": "rewe",
+   "price_cents": 249,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000049",
+   "chain": "aldi_nord",
+   "price_cents": 299,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000049",
+   "chain": "aldi_sued",
+   "price_cents": 299,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000005a",
+   "chain": "aldi_nord",
+   "price_cents": 59,
+   "valid_from": "2026-11-02",
+   "source": 9
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000005a",
+   "chain": "aldi_sued",
+   "price_cents": 59,
+   "valid_from": "2026-11-02",
+   "source": 9
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000064",
+   "chain": "aldi_nord",
+   "price_cents": 59,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000064",
+   "chain": "aldi_sued",
+   "price_cents": 59,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000064",
+   "chain": "rewe",
+   "price_cents": 59,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000066",
+   "chain": "aldi_nord",
+   "price_cents": 99,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000066",
+   "chain": "rewe",
+   "price_cents": 99,
+   "valid_from": "2026-11-17",
+   "source": 3
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000068",
+   "chain": "aldi_nord",
+   "price_cents": 45,
+   "valid_from": "2026-11-02",
+   "source": 9
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000068",
+   "chain": "aldi_sued",
+   "price_cents": 45,
+   "valid_from": "2026-11-02",
+   "source": 9
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000006a",
+   "chain": "aldi_nord",
+   "price_cents": 499,
+   "valid_from": "2026-08-13",
+   "source": 4
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000006a",
+   "chain": "aldi_sued",
+   "price_cents": 499,
+   "valid_from": "2026-08-13",
+   "source": 4
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000072",
+   "chain": "aldi_nord",
+   "price_cents": 289,
+   "valid_from": "2026-10-07",
+   "source": 5
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000072",
+   "chain": "aldi_sued",
+   "price_cents": 289,
+   "valid_from": "2026-10-07",
+   "source": 5
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000078",
+   "chain": "aldi_nord",
+   "price_cents": 199,
+   "valid_from": "2026-10-07",
+   "source": 5
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000078",
+   "chain": "aldi_sued",
+   "price_cents": 199,
+   "valid_from": "2026-10-07",
+   "source": 5
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000087",
+   "chain": "aldi_nord",
+   "price_cents": 79,
+   "valid_from": "2026-10-15",
+   "source": 6
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000087",
+   "chain": "aldi_sued",
+   "price_cents": 79,
+   "valid_from": "2026-10-15",
+   "source": 6
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000088",
+   "chain": "aldi_nord",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000088",
+   "chain": "aldi_sued",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000088",
+   "chain": "netto",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 8
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000089",
+   "chain": "aldi_nord",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000089",
+   "chain": "aldi_sued",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-000000000089",
+   "chain": "netto",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 8
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000008a",
+   "chain": "aldi_nord",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000008a",
+   "chain": "aldi_sued",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000008a",
+   "chain": "netto",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 8
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000009c",
+   "chain": "aldi_nord",
+   "price_cents": 549,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-00000000009c",
+   "chain": "aldi_sued",
+   "price_cents": 549,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000a0",
+   "chain": "aldi_nord",
+   "price_cents": 149,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000a0",
+   "chain": "aldi_sued",
+   "price_cents": 149,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000a0",
+   "chain": "netto",
+   "price_cents": 149,
+   "valid_from": "2026-12-07",
+   "source": 8
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000a6",
+   "chain": "aldi_nord",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000a6",
+   "chain": "aldi_sued",
+   "price_cents": 59,
+   "valid_from": "2026-12-07",
+   "source": 7
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c0",
+   "chain": "aldi_nord",
+   "price_cents": 79,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c0",
+   "chain": "aldi_sued",
+   "price_cents": 79,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c1",
+   "chain": "aldi_nord",
+   "price_cents": 79,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c1",
+   "chain": "aldi_sued",
+   "price_cents": 79,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c2",
+   "chain": "aldi_nord",
+   "price_cents": 169,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c2",
+   "chain": "aldi_sued",
+   "price_cents": 169,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c5",
+   "chain": "aldi_nord",
+   "price_cents": 179,
+   "valid_from": "2026-09-24",
+   "source": 11
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c5",
+   "chain": "aldi_sued",
+   "price_cents": 179,
+   "valid_from": "2026-09-24",
+   "source": 11
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c7",
+   "chain": "aldi_nord",
+   "price_cents": 169,
+   "valid_from": "2026-09-24",
+   "source": 11
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000c7",
+   "chain": "aldi_sued",
+   "price_cents": 169,
+   "valid_from": "2026-09-24",
+   "source": 11
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000d5",
+   "chain": "lidl",
+   "price_cents": 219,
+   "valid_from": "2026-12-01",
+   "source": 12
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000d8",
+   "chain": "aldi_nord",
+   "price_cents": 49,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000d8",
+   "chain": "aldi_sued",
+   "price_cents": 49,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000d9",
+   "chain": "aldi_nord",
+   "price_cents": 49,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000d9",
+   "chain": "aldi_sued",
+   "price_cents": 49,
+   "valid_from": "2026-10-01",
+   "source": 10
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000e2",
+   "chain": "aldi_nord",
+   "price_cents": 799,
+   "valid_from": "2026-11-28",
+   "source": 13
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000e2",
+   "chain": "aldi_sued",
+   "price_cents": 799,
+   "valid_from": "2026-11-28",
+   "source": 13
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000e2",
+   "chain": "lidl",
+   "price_cents": 799,
+   "valid_from": "2026-11-28",
+   "source": 14
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000e5",
+   "chain": "aldi_nord",
+   "price_cents": 499,
+   "valid_from": "2026-11-28",
+   "source": 13
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000e5",
+   "chain": "aldi_sued",
+   "price_cents": 499,
+   "valid_from": "2026-11-28",
+   "source": 13
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000e5",
+   "chain": "lidl",
+   "price_cents": 499,
+   "valid_from": "2026-11-28",
+   "source": 14
+  },
+  {
+   "product_id": "22222222-0000-0000-0000-0000000000f4",
+   "chain": "aldi_sued",
+   "price_cents": 85,
+   "valid_from": "2026-08-24",
+   "source": 15
+  }
+ ]
+}

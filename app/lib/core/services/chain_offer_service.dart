@@ -23,6 +23,9 @@ class ChainOffer {
   final DateTime? validUntil;
   final String? productUrl;
 
+  /// Abruf durch den Server (Daten höchstens 24 h halten).
+  final DateTime? fetchedAt;
+
   static const attributionUrl = 'https://www.prijsprofeet.de';
   static const attributionText = 'Angebote via PrijsProfeet';
 
@@ -40,6 +43,7 @@ class ChainOffer {
     this.validFrom,
     this.validUntil,
     this.productUrl,
+    this.fetchedAt,
   });
 
   static DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
@@ -66,6 +70,7 @@ class ChainOffer {
       validUntil: _date(j['valid_until']),
       // nur https-Links öffnen
       productUrl: url != null && url.startsWith('https://') ? url : null,
+      fetchedAt: _date(j['fetched_at']),
     );
   }
 
@@ -114,16 +119,27 @@ List<ChainOffer> visibleChainOffers(List<ChainOffer> all, DateTime now, {String?
 class ChainOfferApi {
   const ChainOfferApi();
 
+  static const _pageSize = 1000;
+  static const _columns = 'id, retailer, name, brand, quantity, price_cents, original_price_cents, unit_price_cents, '
+      'unit, category, valid_from, valid_until, product_url, fetched_at';
+
   bool get available => !SupabaseService.isDemoMode && SupabaseService.isSignedIn;
 
   /// Alle frischen Angebote. Fehlt die Tabelle noch (Migration nicht
-  /// eingespielt) oder klappt es nicht, gibt es einfach keine.
-  Future<List<ChainOffer>> load() async {
+  /// eingespielt) oder klappt es nicht, gibt es einfach keine. Nur benötigte
+  /// Spalten; seitenweise, weil Supabase bei 1000 Zeilen kappt.
+  Future<List<ChainOffer>> load({List<String>? retailers}) async {
     final c = SupabaseService.client;
     if (c == null) return const [];
     try {
-      final rows = await c.from('chain_offers').select().order('price_cents').limit(5000);
-      return [for (final r in rows) if (ChainOffer.fromJson(r) case final o?) o];
+      final out = <ChainOffer>[];
+      for (var from = 0;; from += _pageSize) {
+        var query = c.from('chain_offers').select(_columns);
+        if (retailers != null) query = query.inFilter('retailer', retailers);
+        final rows = await query.order('id').range(from, from + _pageSize - 1);
+        out.addAll([for (final r in rows) if (ChainOffer.fromJson(r) case final o?) o]);
+        if (rows.length < _pageSize) return out;
+      }
     } catch (e) {
       debugPrint('Kettenangebote nicht geladen: $e');
       return const [];

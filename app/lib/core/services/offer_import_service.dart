@@ -18,6 +18,7 @@ import 'loyalty_service.dart';
 import 'community_price_service.dart';
 import 'observed_price_service.dart';
 import 'preferences_storage.dart';
+import 'price_match.dart' show parseQuantity, sameSize;
 
 /// Ein erkanntes Angebot mit Vorschlag für das Katalogprodukt.
 class ImportCandidate {
@@ -31,6 +32,12 @@ class ImportCandidate {
 
   /// Pflichtangabe "Niedrigster Preis der letzten 30 Tage" (null = nicht angegeben).
   final int? lowest30Cents;
+
+  /// Nur Bon: [priceCents] gilt je 'kg' oder 'l', nicht je Packung.
+  final String? pricePer;
+
+  /// Nur Bon: durch eine Rabattzeile gesenkt, also kein Normalpreis.
+  final bool discounted;
   Product? product;
   bool selected;
 
@@ -42,9 +49,38 @@ class ImportCandidate {
     this.unitInfo,
     this.sourceId,
     this.lowest30Cents,
+    this.pricePer,
+    this.discounted = false,
     this.product,
     required this.selected,
   });
+
+  /// Bonpreis umgerechnet auf die Katalogpackung. null, wenn er sich nicht als
+  /// Normalpreis eignet: Rabatt, oder Gewicht und Packung passen nicht zusammen.
+  /// Der bezahlte Betrag fürs Ausgabenbuch hängt davon nicht ab.
+  int? get learnableCents {
+    final p = product;
+    if (p == null || discounted) return null;
+    if (pricePer != null) {
+      final pack = parseQuantity('${p.quantityAmount} ${p.quantityUnit}');
+      if (pack == null || pack.base != (pricePer == 'kg' ? 'g' : pricePer == 'l' ? 'ml' : null)) return null;
+      final cents = (priceCents * pack.amount / 1000).round();
+      return cents > 0 ? cents : null;
+    }
+    // Nur eine Menge ohne Grundpreis ("452 g"): muss die Packungsgröße sein
+    if (parseQuantity(unitInfo) != null && !sameSize(p, unitInfo)) return null;
+    return priceCents;
+  }
+
+  /// Warum oder wie der Bonpreis gemerkt wird (null = unverändert).
+  String? get learnNote {
+    final p = product, cents = learnableCents;
+    if (p == null) return null;
+    if (discounted) return 'Mit Rabatt gekauft, wird nicht als Normalpreis gemerkt';
+    if (cents == null) return 'Menge passt nicht zur Packung, wird nicht als Preis gemerkt';
+    if (cents == priceCents) return null;
+    return 'Gemerkt als ${(cents / 100).toStringAsFixed(2).replaceAll('.', ',')} € je Packung';
+  }
 
   /// Kein echter Tiefpreis: in den letzten 30 Tagen war es schon so günstig
   /// oder günstiger.
@@ -160,7 +196,8 @@ class OfferImportService {
     await PreferencesStorage.saveJson(_keyLog, log);
   }
 
-  /// Bon übernehmen: ausgewählte, zugeordnete Zeilen werden zu echten Preisen.
+  /// Bon übernehmen: ausgewählte, zugeordnete Zeilen werden zu echten Preisen,
+  /// sofern sie als Normalpreis taugen ([ImportCandidate.learnableCents]).
   static Future<int> saveReceipt(ImportBatch batch) async {
     if (!batch.learnsPrices) {
       await _writeLog(batch, 0);
@@ -169,11 +206,11 @@ class OfferImportService {
     final d = batch.validFrom;
     final label = 'Kassenbon ${batch.chain.displayName} ${_pad(d.day)}.${_pad(d.month)}.';
     final prices = batch.candidates
-        .where((c) => c.selected && c.product != null)
+        .where((c) => c.selected && c.learnableCents != null)
         .map((c) => ObservedPrice(
               productId: c.product!.id,
               chain: batch.chain,
-              priceCents: c.priceCents,
+              priceCents: c.learnableCents!,
               date: d,
               source: label,
               rawText: c.title,
@@ -243,6 +280,7 @@ class OfferImportService {
         final price = (o['price_cents'] as num?)?.toInt() ?? 0;
         if (title.isEmpty || price <= 0 || price > 100000) continue;
         final remembered = _remembered(title);
+        final info = o['unit_info']?.toString() ?? '';
         final product = remembered ?? CatalogService.matchRawText(title, brandPreference: 'neutral');
         candidates.add(ImportCandidate(
           title: title,
@@ -252,6 +290,9 @@ class OfferImportService {
           unitInfo: o['unit_info']?.toString(),
           sourceId: o['source_id']?.toString(),
           lowest30Cents: (o['lowest_30_cents'] as num?)?.toInt(),
+          // Ältere Bon-Seiten liefern beides nur als Text ("0,452 kg à 2,99 €/kg, mit Rabatt")
+          pricePer: isReceipt ? o['price_per']?.toString() ?? RegExp(r'€/(kg|l|g|ml)').firstMatch(info)?.group(1) : null,
+          discounted: isReceipt && (o['discounted'] == true || info.contains('mit Rabatt')),
           product: product,
           // Ohne Katalogtreffer standardmäßig abgewählt (könnte Seitenrauschen sein)
           selected: product != null,
