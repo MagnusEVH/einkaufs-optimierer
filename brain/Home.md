@@ -64,7 +64,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Datenschutz: Nutzungsmessung nur mit Zustimmung, keine Dateien mehr von Google oder jsDelivr, Löschfristen nach Zeitplan. Neu: Ausgaben-Auszug (PDF, Tabelle) und „Meine Daten herunterladen“ (PR #96, live, Migration eingespielt)
 - **Neuer Name Korbster** statt Korbi: Schriftzug, Startbild, alle Texte (Branch `claude/korbster`): [[2026-12-26 App heißt Korbster]]
 - Impressum und Datenschutz als eigene Seiten, sichtbar sobald die Angaben als Repo-Secrets gesetzt sind (Branch `claude/impressum-datenschutz`): [[2026-12-26 Impressum und Datenschutz]]
-- Letzte Session: [[2026-12-26 Impressum und Datenschutz]]
+- Echte Preise: kompakter Preisspeicher und verlässlicher Tageslauf fertig, App-Teil offen (Branch `claude/echte-preise`, nicht live)
+- Letzte Session: [[2026-12-26 Echte Preise]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – mittel, in Arbeit (live, offen nur noch das Backup)
