@@ -21,3 +21,8 @@ Branch `claude/bon-text-und-kacheln`
 ## Nachtrag: Schild statt Wappen
 - Startbildschirm, Ladebildschirm, Profil, Bestätigungsseite und Dashboard zeigen den Schild mit den Eicheln (Entscheidung Magnus). Das Wappen mit Familienname ist nicht mehr in der App, steht aber noch im Git-Verlauf des öffentlichen Repos.
 - Branch `claude/schild-startbild`
+
+## Nachtrag: Wappen zurück im Profil
+- Magnus: Das Wappen ist das Firmenlogo (EVH) und gehört wieder ganz unten in den Profil-Tab. Die App bekommt einen eigenen Namen und ein eigenes Logo, bis dahin bleibt sonst der Schild.
+- Logos nie ohne ausdrücklichen Auftrag ändern.
+- Branch `claude/wappen-im-profil`
