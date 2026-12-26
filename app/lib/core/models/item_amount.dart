@@ -207,10 +207,13 @@ String genericName(Product p) {
   return s.isEmpty ? p.name : s;
 }
 
+/// Dinge, die man einzeln zählt, obwohl sie im Pack verkauft werden. Bewusst
+/// kurz: "2× Toilettenpapier" meint zwei Packungen, "6 Eier" sechs Stück.
+final _countedSingly = RegExp(r'(eier|brötchen)(?![a-zäöüß])', caseSensitive: false);
+
 /// Wie viele Packungen des Produkts für die Menge nötig sind (mindestens 1).
-/// Gewicht/Volumen wird mit der Packungsgröße verrechnet. Stück ebenso, wenn der
-/// Katalog die Packung in Stück zählt: "6 Eier" sind eine 10er-Packung, nicht
-/// sechs. Bei allem anderen heißt "3 Stück" drei Packungen. Wer mehrere
+/// Gewicht/Volumen wird mit der Packungsgröße verrechnet. Stück nur bei einzeln
+/// Gezähltem ([_countedSingly]): "6 Eier" sind eine 10er-Packung, nicht sechs. Bei allem anderen heißt "3 Stück" drei Packungen. Wer mehrere
 /// Packungen will, wählt die Einheit Packung ("2 Packungen Eier").
 int packsNeeded(ItemAmount a, Product? p) {
   final u = a.effectiveUnit;
@@ -222,7 +225,9 @@ int packsNeeded(ItemAmount a, Product? p) {
     }
     return 1; // kein Produkt oder Einheit passt nicht: eine Packung
   }
-  final perPack = u == AmountUnit.stk && p?.quantityUnit == 'piece' ? math.max(1.0, p!.quantityAmount) : 1.0;
+  final perPack = u == AmountUnit.stk && p != null && p.quantityUnit == 'piece' && _countedSingly.hasMatch(p.name)
+      ? math.max(1.0, p.quantityAmount)
+      : 1.0;
   return math.max(1, (a.quantity / perPack - 1e-9).ceil());
 }
 
