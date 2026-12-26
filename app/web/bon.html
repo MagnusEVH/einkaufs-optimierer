@@ -317,7 +317,10 @@
             balance_points: parsed.loyalty.balance_points
           } : { detected: false },
           offers: parsed.items.map(function (it) {
-            return { title: it.title, price_cents: it.price_cents, unit_info: it.unit_info };
+            var offer = { title: it.title, price_cents: it.price_cents, unit_info: it.unit_info };
+            if (it.price_per) offer.price_per = it.price_per;
+            if (it.discounted) offer.discounted = true;
+            return offer;
           }),
           // Ab Version 2 (Ausgabenbuch): der ganze Bon. Ältere Apps lesen nur
           // die Felder oben und ignorieren diesen Teil.

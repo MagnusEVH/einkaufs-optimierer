@@ -33,7 +33,8 @@ class FakeChainApi extends ChainOfferApi {
   @override
   bool get available => on;
   @override
-  Future<List<ChainOffer>> load() async => offers;
+  Future<List<ChainOffer>> load({List<String>? retailers}) async =>
+      retailers == null ? offers : offers.where((o) => retailers.contains(o.retailer)).toList();
 }
 
 Future<void> pump(WidgetTester t, ChainOfferApi api) async {

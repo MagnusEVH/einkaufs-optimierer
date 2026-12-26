@@ -18,6 +18,7 @@ import '../../core/services/optimizer_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/item_tile.dart';
+import '../../core/widgets/price_origin_label.dart';
 import '../shopping_list/shopping_list_controller.dart';
 import '../stores_map/chain_style.dart';
 import '../../core/services/store_directory.dart';
@@ -308,6 +309,10 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
                             : 'Route · ${_km(res.summary.totalRouteDistanceMeters)}',
                         style: AppText.section,
                       ),
+                      if (res.pricedCount > 0) ...[
+                        const SizedBox(height: 2),
+                        Text(res.priceQualityText, style: AppText.small),
+                      ],
                       const SizedBox(height: AppSpace.s),
                       for (var i = 0; i < res.stops.length; i++) ...[
                         _StopCard(stop: res.stops[i]),
@@ -367,8 +372,6 @@ class _OptionCard extends StatelessWidget {
 
   const _OptionCard({required this.title, required this.result, this.reference, required this.selected, required this.onTap});
 
-  static int _cost(OptimizationResult r) => r.summary.totalBasketPriceCents + r.summary.totalTravelCents;
-
   @override
   Widget build(BuildContext context) {
     final s = result.summary;
@@ -378,12 +381,18 @@ class _OptionCard extends StatelessWidget {
     if (ref != null) {
       // Vergleich mit dem Vorschlag inkl. Fahrtkosten, nur bei gleicher Abdeckung sinnvoll
       if (ref.unpricedItems.length == result.unpricedItems.length) {
-        final diff = _cost(result) - _cost(ref);
-        note = diff > 0
-            ? '${euro(diff)} teurer als empfohlen (inkl. Fahrt)'
-            : diff < 0
-                ? '${euro(-diff)} günstiger als empfohlen (inkl. Fahrt)'
-                : 'gleich teuer wie empfohlen';
+        final d = result.provenExtraCost(ref);
+        if (d.compared == 0 && d.unknown > 0) {
+          note = 'Preise geschätzt, kein sicherer Vergleich';
+        } else {
+          final diff = d.cents;
+          note = diff > 0
+              ? '${euro(diff)} teurer als empfohlen (inkl. Fahrt)'
+              : diff < 0
+                  ? '${euro(-diff)} günstiger als empfohlen (inkl. Fahrt)'
+                  : 'gleich teuer wie empfohlen';
+          if (d.unknown > 0) note = '$note, soweit Preise bekannt sind';
+        }
       } else {
         note = '${result.unpricedItems.length} statt ${ref.unpricedItems.length} Artikel ohne Preis';
       }
@@ -412,7 +421,7 @@ class _OptionCard extends StatelessWidget {
                 Text('$chains · ${_km(s.totalRouteDistanceMeters)}', style: AppText.small),
                 if (note != null) ...[
                   const SizedBox(height: 2),
-                  Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: note.contains('teurer') || note.contains('ohne Preis') ? AppColors.inkMuted : AppColors.primaryDark)),
+                  Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: note.contains('teurer') || note.contains('ohne Preis') || note.contains('geschätzt') ? AppColors.inkMuted : AppColors.primaryDark)),
                 ],
               ]),
             ),
@@ -457,7 +466,12 @@ class _StopCard extends StatelessWidget {
               child: Row(children: [
                 ItemIconBox(_icon(it), size: 30),
                 const SizedBox(width: AppSpace.s),
-                Expanded(child: Text('${it.quantity.toInt()}× ${it.itemName}', style: AppText.body.copyWith(fontSize: 14))),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${it.quantity.toInt()}× ${it.itemName}', style: AppText.body.copyWith(fontSize: 14)),
+                    PriceOriginLabel(it.price),
+                  ]),
+                ),
                 Text(euro(it.totalPriceCents), style: AppText.price.copyWith(fontSize: 14)),
               ]),
             ),

@@ -14,8 +14,8 @@ import 'core/services/my_stores_service.dart';
 import 'core/services/catalog_service.dart';
 import 'core/services/household_service.dart';
 import 'core/services/observed_price_service.dart';
-import 'core/services/community_price_service.dart';
-import 'core/services/open_price_service.dart';
+import 'core/services/known_price_service.dart';
+import 'core/services/price_loader.dart';
 import 'core/services/offer_import_service.dart';
 import 'core/services/preferences_storage.dart';
 import 'core/services/supabase_service.dart';
@@ -43,6 +43,7 @@ void main() async {
   await Future.wait([
     SupabaseService.initialize(), // ohne Server im Build: alles lokal
     CatalogService.loadCatalog(),
+    KnownPriceService.load(), // Regalpreise aus Händlermeldungen
     ObservedPriceService.load(), // echte Bonpreise
     OfferImportService.loadMappings(), // gemerkte Zuordnungen
     MyStoresService.load(),
@@ -59,10 +60,9 @@ void main() async {
   // "Aktiv heute" fürs Cockpit (nur Datum), wenn angemeldet
   SupabaseService.touchLastSeen();
 
-  // Gemeinschaftspreise (Median aller Konten, nur angemeldet; ohne Server leer)
-  unawaited(CommunityPriceService.load());
-  // Offene Preise (Open Prices, ODbL), nur sichere Zuordnungen zum Katalog
-  unawaited(OpenPriceService.load());
+  // Angebote, Gemeinschafts-, offene und Prospektpreise: im Hintergrund, auch
+  // nach einer späteren Anmeldung
+  PriceLoader.start();
 
   // Neuere Version auf dem Server? (Hinweis oben in der App)
   AppVersion.watch();

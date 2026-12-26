@@ -7,6 +7,7 @@ import '../../core/services/telemetry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../core/models/optimization_result.dart';
+import '../../core/models/price_info.dart';
 import '../../core/models/store.dart';
 import '../../core/services/catalog_service.dart';
 import '../../core/services/item_icons.dart';
@@ -24,6 +25,9 @@ class TripItem {
   final String? productId;
   final double quantity;
   final int priceCents;
+
+  /// Herkunft des Preises; null bei Einkäufen aus älteren Versionen.
+  final PriceInfo? price;
   final TripItemStatus status;
 
   const TripItem({
@@ -33,16 +37,18 @@ class TripItem {
     this.productId,
     required this.quantity,
     required this.priceCents,
+    this.price,
     this.status = TripItemStatus.open,
   });
 
-  TripItem copyWith({TripItemStatus? status, int? priceCents}) => TripItem(
+  TripItem copyWith({TripItemStatus? status, PriceInfo? price}) => TripItem(
         listItemId: listItemId,
         name: name,
         rawText: rawText,
         productId: productId,
         quantity: quantity,
-        priceCents: priceCents ?? this.priceCents,
+        priceCents: price?.cents ?? priceCents,
+        price: price ?? this.price,
         status: status ?? this.status,
       );
 
@@ -64,6 +70,7 @@ class TripItem {
         'product_id': productId,
         'quantity': quantity,
         'price_cents': priceCents,
+        if (price != null) 'price': price!.toJson(),
         'status': status.name,
       };
 
@@ -74,6 +81,7 @@ class TripItem {
         productId: j['product_id']?.toString(),
         quantity: (j['quantity'] as num?)?.toDouble() ?? 1,
         priceCents: (j['price_cents'] as num?)?.toInt() ?? 0,
+        price: PriceInfo.tryParse(j['price']),
         status: TripItemStatus.values.firstWhere((s) => s.name == j['status'], orElse: () => TripItemStatus.open),
       );
 }
@@ -202,6 +210,7 @@ class ShoppingTrip {
                             productId: a.productId,
                             quantity: a.quantity,
                             priceCents: a.unitPriceCents,
+                            price: a.price,
                           ))
                       .toList(),
                 ))
@@ -294,12 +303,12 @@ class TripController extends StateNotifier<ShoppingTrip?> {
     if (stopIndex + 1 < stops.length) {
       stops[stopIndex] = stop.withItems(stop.items.where((i) => i.listItemId != listItemId).toList());
       final next = stops[stopIndex + 1];
-      // Preis der nächsten Kette, falls bekannt (sonst bleibt der geplante)
+      // Preis der nächsten Kette; kennt die App keinen, ist der geplante nur noch geschätzt
       final listItem = _ref.read(shoppingListProvider).items.where((i) => i.id == item.listItemId).firstOrNull;
       final product = listItem?.matchedProduct ??
           (item.productId == null ? null : CatalogService.products.where((p) => p.id == item.productId).firstOrNull);
-      final price = OptimizerService.unitPrice(product, next.chain, DateTime.now());
-      stops[stopIndex + 1] = next.withItems([...next.items, item.copyWith(status: TripItemStatus.open, priceCents: price)]);
+      final price = OptimizerService.priceOf(product, next.chain, DateTime.now()) ?? PriceInfo.estimate(item.priceCents);
+      stops[stopIndex + 1] = next.withItems([...next.items, item.copyWith(status: TripItemStatus.open, price: price)]);
     } else {
       stops[stopIndex] = stop.withItems(
         stop.items.map((i) => i.listItemId == listItemId ? i.copyWith(status: TripItemStatus.missing) : i).toList(),

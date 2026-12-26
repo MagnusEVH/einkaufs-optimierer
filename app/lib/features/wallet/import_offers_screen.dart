@@ -268,7 +268,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                     else
                       Text(
                         '${batch.candidates.length} erkannt, $matched dem Katalog zugeordnet. '
-                        '${batch.isReceipt ? 'Zugeordnete Bonpreise ersetzen 60 Tage lang den Beispielpreis dieser Kette. ' : 'Nur zugeordnete Angebote fließen in die Optimierung ein. '
+                        '${batch.isReceipt ? 'Zugeordnete Bonpreise gelten 60 Tage lang für diese Kette, Rabattpreise nicht. ' : 'Nur zugeordnete Angebote fließen in die Optimierung ein. '
                             'Frühere Übernahmen von ${batch.chain.displayName} für diesen Zeitraum werden ersetzt. '}'
                         'Deine Zuordnungen merkt sich die App für das nächste Mal. '
                         '${batch.isReceipt ? 'Die Bonpreise bleiben auf diesem Gerät.' : 'Die Daten bleiben auf diesem Gerät.'}',
@@ -326,6 +326,11 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                               padding: const EdgeInsets.only(top: 2),
                               child: Text('⚠ ${c.warning(batch.chain)}',
                                   style: const TextStyle(fontSize: 13, color: AppColors.danger, fontWeight: FontWeight.w500)),
+                            ),
+                          if (batch.isReceipt && c.learnNote != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(c.learnNote!, style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
                             ),
                           const SizedBox(height: 4),
                           InkWell(
