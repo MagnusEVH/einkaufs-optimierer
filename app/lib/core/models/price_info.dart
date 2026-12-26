@@ -14,7 +14,8 @@ enum PriceOrigin {
   /// Open Prices (Open Food Facts).
   openPrices,
 
-  /// Preis aus einer öffentlichen Meldung des Händlers (assets/known_prices.json).
+  /// Preis aus einer Meldung des Händlers oder einem Pressebericht
+  /// (assets/known_prices.json).
   notice,
 
   /// Übernommenes Angebot.
@@ -50,6 +51,11 @@ class PriceInfo {
 
   bool get isReal => origin != PriceOrigin.estimate;
 
+  /// Pressemitteilung des Händlers selbst (presseportal.de, eigene Seite) oder
+  /// ein Bericht darüber.
+  bool get _fromRetailer =>
+      RegExp(r'(^|\.)(presseportal|aldi-sued|aldi-nord|lidl|netto-online|rewe)\.de$').hasMatch(Uri.tryParse(sourceUrl ?? '')?.host ?? '');
+
   static String _day(DateTime d) => '${d.day}.${d.month}.';
 
   /// Kurzer Hinweis neben dem Preis. Das Jahr fehlt, weil kein echter Preis
@@ -61,7 +67,7 @@ class PriceInfo {
       PriceOrigin.receipt => 'Bon$seen',
       PriceOrigin.community => 'Gemeinschaft$seen',
       PriceOrigin.openPrices => 'Open Prices$seen',
-      PriceOrigin.notice => 'Händlermeldung$seen',
+      PriceOrigin.notice => '${_fromRetailer ? 'Händlermeldung' : 'Pressebericht'}$seen',
       PriceOrigin.offer => 'Angebot$until',
       PriceOrigin.leaflet => 'Prospekt (PrijsProfeet)$until',
       PriceOrigin.estimate => 'geschätzt',

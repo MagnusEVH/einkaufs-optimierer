@@ -27,7 +27,7 @@ final now = DateTime(2026, 12, 26, 12);
 const lidl = SupermarketChain.lidl, rewe = SupermarketChain.rewe, sued = SupermarketChain.aldi_sued;
 
 Product product(String name) => CatalogService.products.firstWhere((p) => p.name == name);
-KnownPrice notice(Product p, SupermarketChain c, int cents, DateTime from) => KnownPrice(p.id, c, cents, from, 'https://example.org/m');
+KnownPrice notice(Product p, SupermarketChain c, int cents, DateTime from) => KnownPrice(p.id, c, cents, from, 'https://www.presseportal.de/pm/1');
 ObservedPrice bon(Product p, SupermarketChain c, int cents, DateTime day) =>
     ObservedPrice(productId: p.id, chain: c, priceCents: cents, date: day, source: 'Bon', rawText: p.name);
 
@@ -99,6 +99,13 @@ void main() {
       expect(find.widgetWithText(InkWell, 'Prospekt (PrijsProfeet) bis 31.12.'), findsOneWidget);
       expect(find.widgetWithText(InkWell, 'geschätzt'), findsNothing);
     });
+  });
+
+  test('Medienberichte heißen nicht Händlermeldung', () {
+    PriceInfo from(String url) => PriceInfo(99, PriceOrigin.notice, date: DateTime(2026, 11, 17), sourceUrl: url);
+    expect(from('https://www.agrarheute.com/x').label, 'Pressebericht 17.11.');
+    expect(from('https://www.aldi-sued.de/newsroom').label, 'Händlermeldung 17.11.');
+    expect(from('https://presseportal.de.example.org/x').label, 'Pressebericht 17.11.');
   });
 
   group('Prospekte', () {
