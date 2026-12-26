@@ -1383,4 +1383,50 @@ await test('Offene Preise: lesen nur angemeldet und nur 30 Tage, schreiben nur d
   await db.query(`delete from public.open_price_runs`);
 });
 
+await test('Löschfristen: nur Abgelaufenes weg, niemand ruft sie von außen auf', async () => {
+  await asSuper();
+  const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
+  const uu = '00000000-0000-4000-8000-0000000000';
+  await db.query(`insert into public.app_events (at, install_id, session_id, user_id, name) values
+    (now() - interval '181 days', '${uu}01', '${uu}01', $1, 'alt_event'), (now() - interval '10 days', '${uu}01', '${uu}01', $1, 'neu_event')`, [a]);
+  await db.query(`insert into public.purchases (id, owner_user, bought_on, chain, total_cents, source, deleted_at) values
+    ('${uu}11', $1, current_date, 'rewe', 100, 'bon', now() - interval '91 days'),
+    ('${uu}12', $1, current_date, 'rewe', 100, 'bon', now() - interval '5 days'),
+    ('${uu}13', $1, date '2021-01-01', 'rewe', 100, 'bon', null)`, [a]);
+  await db.query(`insert into public.community_prices (user_id, product_id, chain, price_cents, observed_on) values
+    ($1, 'alt', 'lidl', 100, current_date - 91), ($1, 'neu', 'lidl', 100, current_date - 5)`, [a]);
+  const r = (await one(`select private.cleanup_old_data() as r`)).r;
+  assert.equal(r.app_events, 1);
+  assert.equal(r.purchases, 1);
+  assert.equal(r.community_prices, 1);
+  assert.deepEqual((await q(`select id from public.purchases where id::text like '${uu}%' order by id`)).map((x) => x.id), [`${uu}12`, `${uu}13`], 'alte, nicht gelöschte Belege bleiben');
+  await as(a);
+  await fails(`select private.cleanup_old_data()`, [], /permission denied/, 'Konto räumt auf');
+  await asAnon();
+  await fails(`select private.cleanup_old_data()`, [], /permission denied/, 'anon räumt auf');
+});
+
+await test('Datenauszug: eigene Daten vollständig, fremde nie, nur angemeldet', async () => {
+  await asSuper();
+  const uu = '00000000-0000-4000-8000-0000000000';
+  const [a, b] = (await q(`select id from auth.users order by created_at limit 2`)).map((r) => r.id);
+  await db.query(`insert into public.purchases (id, owner_user, bought_on, chain, total_cents, source) values ('${uu}21', $1, current_date, 'lidl', 777, 'bon')`, [b]);
+  await as(a);
+  const x = (await one(`select public.my_data_export() as x`)).x;
+  assert.ok(x.konto.email.includes('@'));
+  assert.equal(x.profil.id, a);
+  assert.ok(x.ausgaben.some((p) => p.id === `${uu}13`));
+  assert.ok(!x.ausgaben.some((p) => p.id === `${uu}12`), 'Gelöschtes nicht');
+  assert.ok(x.geteilte_preise.some((p) => p.product_id === 'neu'));
+  assert.ok(x.nutzungsdaten.some((e) => e.name === 'neu_event'));
+  assert.ok(!JSON.stringify(x).includes(`${uu}21`), 'persönliche Ausgabe eines anderen Kontos');
+  assert.ok(x.ausgaben.every((p) => p.owner_user === a || x.gruppen.some((g) => g.id === p.household_id)));
+  await asAnon();
+  await fails(`select public.my_data_export()`, [], /permission denied/, 'anon');
+  await asSuper();
+  await db.query(`delete from public.purchases where id::text like '${uu}%'`);
+  await db.query(`delete from public.app_events where name = 'neu_event'`);
+  await db.query(`delete from public.community_prices where product_id = 'neu'`);
+});
+
 console.log(`\n✅ rls.test: ${passed} Tests grün`);

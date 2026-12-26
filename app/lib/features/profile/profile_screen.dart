@@ -13,6 +13,7 @@ import '../../core/services/telemetry.dart';
 import '../../core/services/app_links.dart';
 import '../stores_map/my_stores_screen.dart';
 import '../../core/theme/app_theme.dart';
+import '../export/export_sheet.dart';
 import 'legal_screen.dart';
 import '../my_apps/my_apps_screen.dart';
 import 'price_sharing_tile.dart';
@@ -443,7 +444,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Row(
             children: [
                             Text(
-                'Datenschutz & DSGVO (Art. 17)',
+                'Datenschutz',
                 style: AppText.bodyStrong,
               ),
             ],
@@ -460,10 +461,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: Text('GPS-Koordinaten werden nur flüchtig während aktiver Nutzung abgefragt.'),
                 ),
                 const Divider(),
-                const ListTile(
-                  leading: Icon(Icons.lock_outline, color: AppColors.inkMuted),
-                  title: Text('App-Verknüpfungen'),
-                  subtitle: Text('Demo: Verknüpfungen sind simuliert, es werden keine Zugangsdaten gespeichert.'),
+                ListTile(
+                  key: const Key('my_data'),
+                  leading: const Icon(Icons.download_rounded, color: AppColors.inkMuted),
+                  title: const Text('Meine Daten herunterladen'),
+                  subtitle: const Text('Alles, was die App über dich gespeichert hat, als PDF oder Datei'),
+                  onTap: () => showDataExportSheet(context),
                 ),
                 const Divider(),
                 SwitchListTile.adaptive(
@@ -474,10 +477,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     await Telemetry.setEnabled(on);
                     if (mounted) setState(() {});
                   },
-                  title: const Text('Nutzung anonym mitzählen'),
+                  title: const Text('Nutzung mitzählen'),
                   subtitle: const Text(
                     'Welche Bildschirme und Schritte genutzt werden, ohne Artikelnamen, '
-                    'nur auf unserem eigenen Server. Hilft, Abbrüche zu finden.',
+                    'nur auf unserem eigenen Server. Freiwillig, aus heißt aus.',
                   ),
                 ),
                 const Divider(),

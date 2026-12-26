@@ -115,6 +115,36 @@ class PreferencesStorage {
 
   static Future<void> saveJson(String key, Object value) => _write(key, json.encode(value));
 
+  static Future<void> remove(String key) async {
+    try {
+      await (await _store).remove(key);
+    } catch (e) {
+      debugPrint('[PreferencesStorage] Error removing $key: $e');
+    }
+  }
+
+  /// Alle App-Daten dieses Geräts für den Datenauszug. Nur Schlüssel im Muster
+  /// der App (…_v1, …_v1_<konto>): Das Anmelde-Token von Supabase und Daten
+  /// anderer Konten auf demselben Gerät bleiben draußen.
+  static Future<Map<String, dynamic>> exportAll({String? userId}) async {
+    final prefs = await _store;
+    final own = RegExp(r'^[a-z_]+_v\d+(?:_(.+))?$');
+    final out = <String, dynamic>{};
+    for (final key in prefs.getKeys().toList()..sort()) {
+      final m = own.firstMatch(key);
+      if (m == null) continue;
+      final suffix = m.group(1);
+      if (suffix != null && suffix != 'local' && suffix != userId) continue;
+      final raw = prefs.get(key);
+      try {
+        out[key] = raw is String ? json.decode(raw) : raw;
+      } catch (_) {
+        out[key] = raw;
+      }
+    }
+    return out;
+  }
+
   /// Nur für Tests: simuliert ein Neuladen der Seite (Speicher bleibt erhalten).
   /// Leeren Speicher vorher mit `SharedPreferences.setMockInitialValues({})` setzen.
   @visibleForTesting

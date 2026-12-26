@@ -1,6 +1,7 @@
 // Nutzungsdaten: Warteschlange, Bildschirmwechsel, "erstes Mal", Abschalten,
 // Senden in Stapeln. Startbildschirm mit Wappen und Trichter-Ereignissen.
 
+import 'package:einkaufs_optimierer/core/services/preferences_storage.dart';
 import 'package:einkaufs_optimierer/core/services/supabase_service.dart';
 import 'package:einkaufs_optimierer/core/services/telemetry.dart';
 import 'package:einkaufs_optimierer/features/account/auth_flow.dart';
@@ -40,6 +41,25 @@ void main() {
     Telemetry.track('c_d');
     expect(Telemetry.pending, isEmpty);
     await Telemetry.setEnabled(true);
+  });
+
+  test('Ohne Antwort: nichts sammeln, keine Geräte-ID, alte Kennung weg', () async {
+    SharedPreferences.setMockInitialValues({'telemetry_install_id_v1': '"alt"', 'telemetry_enabled_v1': 'true'});
+    PreferencesStorage.simulateReload();
+    await Telemetry.init();
+    Telemetry.track('a_b');
+    expect(Telemetry.needsDecision, isTrue);
+    expect(Telemetry.pending, isEmpty);
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+
+    await Telemetry.setEnabled(true);
+    Telemetry.track('a_b');
+    expect(names(), ['a_b']);
+    expect((await SharedPreferences.getInstance()).getKeys(), contains('telemetry_install_id_v1'));
+
+    await Telemetry.setEnabled(false);
+    expect(Telemetry.needsDecision, isFalse, reason: 'nicht noch einmal fragen');
+    expect((await SharedPreferences.getInstance()).getKeys(), {'telemetry_consent_v1'});
   });
 
   test('Senden in Stapeln bis 50; bei Fehler bleibt alles liegen', () async {

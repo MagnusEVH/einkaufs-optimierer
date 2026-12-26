@@ -96,8 +96,9 @@
   <script>
     (function () {
       'use strict';
-      // Fest auf eine Version gepinnt; die Sprachdaten lädt tesseract.js selbst.
-      var TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      // Texterkennung und PDF-Leser liegen auf dem eigenen Server (vendor/), nichts kommt von Dritten.
+      var VENDOR = new URL('vendor/', document.baseURI).href;
+      var TESSERACT_URL = VENDOR + 'tesseract/tesseract.min.js';
       var $ = function (id) { return document.getElementById(id); };
       var parsed = null;
 
@@ -163,8 +164,8 @@
       }
 
       // eBon-PDF: echter Text, keine Texterkennung nötig (pdf.js, fest gepinnt)
-      var PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
-      var PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      var PDFJS_URL = VENDOR + 'pdfjs/pdf.min.js';
+      var PDFJS_WORKER_URL = VENDOR + 'pdfjs/pdf.worker.min.js';
 
       function loadPdfJs() {
         if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -261,6 +262,7 @@
           var T = await loadTesseract();
           var canvas = await prepare(file);
           var worker = await T.createWorker('deu', 1, {
+            workerPath: VENDOR + 'tesseract/worker.min.js', corePath: VENDOR + 'tesseract', langPath: VENDOR + 'tesseract',
             logger: function (m) {
               if (m.status === 'recognizing text') {
                 $('ocrStatus').textContent = 'Lese Text …';
