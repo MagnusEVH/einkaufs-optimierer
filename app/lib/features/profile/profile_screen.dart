@@ -14,6 +14,7 @@ import '../../core/services/app_links.dart';
 import '../stores_map/my_stores_screen.dart';
 import '../../core/theme/app_theme.dart';
 import '../export/export_sheet.dart';
+import '../../core/widgets/legal_links.dart';
 import 'legal_screen.dart';
 import '../my_apps/my_apps_screen.dart';
 import 'price_sharing_tile.dart';
@@ -511,6 +512,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalScreen())),
             ),
           ),
+          const LegalLinks(),
           const SizedBox(height: 16),
 
           // App Version Footer, mit dem Wappen (Firmenlogo EVH, bleibt hier)

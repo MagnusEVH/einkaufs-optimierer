@@ -11,6 +11,7 @@ import '../../core/services/supabase_service.dart';
 import '../../core/services/telemetry.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/korbster_logo.dart';
+import '../../core/widgets/legal_links.dart';
 import '../../main.dart';
 import '../account/account_screen.dart';
 
@@ -135,6 +136,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           textAlign: TextAlign.center,
           style: AppText.tiny,
         ),
+        const LegalLinks(),
         const SizedBox(height: AppSpace.l),
       ],
     );

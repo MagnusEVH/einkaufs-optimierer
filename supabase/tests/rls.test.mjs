@@ -1395,7 +1395,13 @@ await test('Löschfristen: nur Abgelaufenes weg, niemand ruft sie von außen auf
     ('${uu}13', $1, date '2021-01-01', 'rewe', 100, 'bon', null)`, [a]);
   await db.query(`insert into public.community_prices (user_id, product_id, chain, price_cents, observed_on) values
     ($1, 'alt', 'lidl', 100, current_date - 91), ($1, 'neu', 'lidl', 100, current_date - 5)`, [a]);
+  await db.query(`insert into public.offer_melder_runs (kind, user_id, at) values ('search', $1, now() - interval '31 days'), ('search', $1, now() - interval '29 days')`, [a]);
+  const runs = (await one(`select count(*)::int as n from public.offer_melder_runs`)).n;
+  await db.query(`insert into private.invite_attempts (user_id, attempted_at) values ($1, now() - interval '2 days')`, [a]);
   const r = (await one(`select private.cleanup_old_data() as r`)).r;
+  assert.equal(r.offer_melder_runs, 1);
+  assert.equal((await one(`select count(*)::int as n from public.offer_melder_runs`)).n, runs - 1);
+  assert.equal(r.invite_attempts, 1);
   assert.equal(r.app_events, 1);
   assert.equal(r.purchases, 1);
   assert.equal(r.community_prices, 1);
