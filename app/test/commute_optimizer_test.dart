@@ -3,6 +3,7 @@ import 'package:einkaufs_optimierer/core/models/list_item.dart';
 import 'package:einkaufs_optimierer/core/models/product.dart';
 import 'package:einkaufs_optimierer/core/models/store.dart';
 import 'package:einkaufs_optimierer/core/models/user_preferences.dart';
+import 'package:einkaufs_optimierer/core/services/known_price_service.dart';
 import 'package:einkaufs_optimierer/core/services/location_service.dart';
 import 'package:einkaufs_optimierer/core/services/optimizer_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +58,13 @@ Future<dynamic> run(
     );
 
 void main() {
+  // Nur echte Preise lösen einen weiteren Stopp aus: Testpreise als Händlermeldung
+  setUpAll(() => KnownPriceService.setForTest([
+        for (final p in [a, b, c])
+          for (final e in p.prices.entries)
+            KnownPrice(p.id, SupermarketChain.values.byName(e.key), e.value, DateTime(2026, 11, 1), 'https://example.org'),
+      ]));
+
   group('G1 Umweg statt Hin-und-zurück', () {
     test('Start = Ziel rechnet wie bisher (ohne Rahmen)', () async {
       final stores = [lidl, rewe];
