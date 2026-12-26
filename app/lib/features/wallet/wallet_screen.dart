@@ -227,7 +227,7 @@ class _WalletScreenState extends State<WalletScreen> {
             child: ListTile(
               leading: const Icon(Icons.receipt_long_outlined, color: AppColors.inkMuted),
               title: const Text('Kassenbon einlesen', style: AppText.bodyStrong),
-              subtitle: const Text('Papierbon fotografieren oder eBon aus der REWE-App (PDF) wählen: echte Preise deiner Filiale. Alles bleibt auf dem Gerät.'),
+              subtitle: const Text('Papierbon fotografieren oder eBon aus der REWE-App (PDF) wählen: echte Preise deiner Filiale. Das Foto bleibt auf dem Gerät.'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => launchUrl(Uri.base.resolve('bon.html'), webOnlyWindowName: '_self'),
             ),

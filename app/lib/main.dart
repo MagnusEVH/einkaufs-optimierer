@@ -45,7 +45,7 @@ void main() async {
     ObservedPriceService.load(), // echte Bonpreise
     OfferImportService.loadMappings(), // gemerkte Zuordnungen
     MyStoresService.load(),
-    StoreDirectory.load(), // alle Läden in RLP (OpenStreetMap)
+    StoreDirectory.load(), // Verzeichnis der Ladenkacheln (ganz Deutschland, OSM); Läden je Ausschnitt
     MyPlacesService.load(), // Zuhause/Arbeit (nur lokal)
     LoyaltyService.load(),
     Telemetry.init(), // Nutzungsdaten fürs Entwickler-Dashboard (abschaltbar)
@@ -224,7 +224,7 @@ class _EinkaufsOptimiererAppState extends State<EinkaufsOptimiererApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigator,
-      title: 'Einkaufs-Optimierer',
+      title: 'Korbi',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       navigatorObservers: [Telemetry.observer],

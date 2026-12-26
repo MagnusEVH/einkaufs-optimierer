@@ -31,7 +31,8 @@ void main() {
       'Katzenfutter': 'Katzenfutter',
       'Spülmaschinentabs': 'Spülmaschinentabs',
       'Rote Bete': 'Rote Bete',
-      'Orangensaft': 'Saft',
+      'Orangensaft': 'Orangensaft',
+      'Pfirsichsaft': 'Saft',
       'Erdnussbutter': 'Erdnussbutter',
       'Kokosmilch': 'Kokosmilch',
       'Monster': 'Energydrink',
@@ -97,5 +98,40 @@ void main() {
     expect(find.text('Toilettenpapier'), findsWidgets);
     expect(find.textContaining('Bitte prüfen'), findsNothing);
     expect(find.text('Drogerie & Haushalt'), findsOneWidget);
+  });
+
+  test('jeder Name und jedes Synonym führt zum eigenen Artikel, nichts doppelt', () {
+    for (final a in Grundartikel.all) {
+      for (final k in [a.name, ...a.synonyms]) {
+        expect(Grundartikel.find(k)?.name, a.name, reason: k);
+      }
+    }
+  });
+
+  test('Klöße, Fleisch und Regionales stehen als eigene Artikel in der Liste', () {
+    const cases = {
+      'Klöße': 'Klöße',
+      'Klösse': 'Klöße',
+      'Knödel': 'Klöße',
+      'Semmelknödel': 'Semmelknödel',
+      'Gulasch': 'Gulasch',
+      'Rouladen': 'Rouladen',
+      'Schnitzel': 'Schnitzel',
+      'Kassler': 'Kasseler',
+      'Schweinshaxe': 'Eisbein',
+      'Hähnchenbrust': 'Hähnchenbrust',
+      'Faschiertes': 'Hackfleisch',
+      'Topfen': 'Quark',
+      'Bratensoße': 'Bratensauce',
+    };
+    cases.forEach((typed, name) {
+      expect(Grundartikel.find(typed)?.name, name, reason: typed);
+      expect(Grundartikel.search(typed).first.name, name, reason: typed);
+    });
+    expect(Grundartikel.search('Klöse').first.name, 'Klöße', reason: 'Tippfehler');
+    // Wortende führt nicht in die Irre
+    expect(Grundartikel.find('Leberkäse')?.category, Warengruppe.fleisch);
+    expect(Grundartikel.find('Kartoffelsalat')?.name, 'Kartoffelsalat');
+    expect(Grundartikel.find('Seezunge')?.name, 'Scholle');
   });
 }

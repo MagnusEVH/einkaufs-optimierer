@@ -5,7 +5,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/models/purchase.dart';
 import '../../core/services/expense_service.dart';
+import '../../core/services/expense_rights.dart';
+import '../../core/services/household_service.dart';
+import '../../core/services/participant_service.dart';
+import '../expenses/split_screen.dart';
 import '../../core/services/offer_import_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/wallet_service.dart';
@@ -27,6 +32,13 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
   /// Bon zusätzlich als Ausgabe speichern (Schalter E7, Standard an).
   bool _asExpense = true;
   bool _touched = false;
+
+  /// Buch der Ausgabe: null = persönlich, sonst die Gruppe (nur mit Konto).
+  String? _book;
+  String? _paidBy;
+
+  /// Aufteilung aus der Aufteilen-Seite (null = alle gleich).
+  Purchase? _split;
 
   @override
   void initState() {
@@ -68,12 +80,29 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
         if (count > 0) '$count Bonpreise',
       ];
       if (_asExpense) {
-        final purchase = PurchaseBuilder.fromReceipt(batch, owner: SupabaseService.currentUser?.id);
+        var purchase = PurchaseBuilder.fromReceipt(batch, owner: SupabaseService.currentUser?.id);
+        final book = _book;
+        if (book != null) {
+          final parts = ref.read(participantsProvider(book)).value ?? const <Participant>[];
+          final payer = _payer(parts);
+          if (payer == null) {
+            if (!mounted) return;
+            setState(() => _saving = false);
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Die Gruppe ist noch nicht geladen. Bitte kurz warten.')));
+            return;
+          }
+          purchase = applySplit(
+            (_split ?? purchase).copyWith(householdId: book),
+            participants: parts,
+            paidBy: payer,
+            weights: _split?.weights,
+          );
+        }
         await ref.read(expensesProvider.notifier).save(purchase);
         parts.add('Ausgabe ${euro(purchase.totalCents)}');
         count = count > 0 ? count : 1;
       }
-      message = parts.isEmpty ? 'Nichts übernommen' : '${parts.join(' und ')} von ${batch.chain.displayName} gespeichert';
+      message = parts.isEmpty ? 'Nichts übernommen' : '${parts.join(' und ')} von $_shop gespeichert';
     } else {
       // Ersetzt frühere Übernahmen derselben Kette und Woche (korrigiert alte Fehler)
       final kept = await OfferImportService.saveOffers(batch);
@@ -85,6 +114,117 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     Navigator.pop(context, count);
+  }
+
+  String get _shop => batch.receiptMerchant ?? batch.chain.displayName;
+
+  Household? get _household {
+    for (final h in ref.read(householdProvider).households) {
+      if (h.id == _book) return h;
+    }
+    return null;
+  }
+
+  bool get _canChoosePayer => _household == null || ExpenseRights.canChoosePayer(_household!);
+
+  /// Zahler: gewählt, sonst ich. Legen nur Admins den Zahler fest, bin ich es.
+  String? _payer(List<Participant> parts) {
+    if (_canChoosePayer && _paidBy != null && parts.any((p) => p.id == _paidBy && !p.isFormer)) return _paidBy;
+    return parts.where((p) => p.isMe).firstOrNull?.id;
+  }
+
+  Future<void> _openSplit(Purchase base, List<Participant> parts) async {
+    final payer = _payer(parts);
+    if (payer == null) return;
+    final draft = _split ?? base.copyWith(householdId: _book);
+    final result = await Navigator.push<Purchase>(
+      context,
+      MaterialPageRoute(builder: (_) => SplitScreen(purchase: draft, participants: parts, paidBy: payer, canChoosePayer: _canChoosePayer)),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _split = result;
+        _paidBy = result.paidBy;
+      });
+    }
+  }
+
+  /// Karte „Persönlich oder Gruppe“, darunter Zahler und Aufteilung.
+  Widget _bookCard(Purchase expense) {
+    if (!SupabaseService.isSignedIn) {
+      return const Card(
+        child: ListTile(
+          key: Key('split-needs-account'),
+          leading: Icon(Icons.group_outlined),
+          title: Text('In einer Gruppe aufteilen'),
+          subtitle: Text('Mit Konto kannst du den Bon mit deiner Gruppe teilen: Positionen auf einzelne Personen ziehen oder auf mehrere verteilen.'),
+        ),
+      );
+    }
+    final households = ref.watch(householdProvider).households;
+    if (households.isEmpty) return const SizedBox.shrink();
+    final book = _book;
+    final parts = book == null ? null : ref.watch(participantsProvider(book));
+    final list = parts?.value ?? const <Participant>[];
+    final payer = _payer(list);
+    final payerName = list.where((p) => p.id == payer).firstOrNull?.name;
+    final assigned = (_split?.lines ?? const <PurchaseLine>[]).where((l) => l.isAssigned).length;
+    final shares = book == null || list.isEmpty || payer == null
+        ? null
+        : applySplit((_split ?? expense).copyWith(householdId: book), participants: list, paidBy: payer, weights: _split?.weights).shares;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Wessen Ausgabe?', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            ChoiceChip(
+              key: const Key('book-personal'),
+              label: const Text('Nur meine'),
+              selected: book == null,
+              onSelected: (_) => setState(() {
+                _book = null;
+                _split = null;
+                _paidBy = null;
+              }),
+            ),
+            for (final h in households)
+              ChoiceChip(
+                key: Key('book-${h.id}'),
+                label: Text(h.name),
+                selected: book == h.id,
+                onSelected: (_) => setState(() {
+                  _book = h.id;
+                  _split = null;
+                  _paidBy = null;
+                }),
+              ),
+          ]),
+          if (book != null) ...[
+            const SizedBox(height: 8),
+            if (parts == null || parts.isLoading)
+              const LinearProgressIndicator()
+            else if (parts.hasError)
+              const Text('Gruppe konnte nicht geladen werden. Bitte Verbindung prüfen.', style: TextStyle(color: AppColors.danger))
+            else ...[
+              ListTile(
+                key: const Key('open-split'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.call_split_rounded),
+                title: Text('Bezahlt von ${payerName ?? '–'}'),
+                subtitle: Text(
+                  '${assigned == 0 ? 'Alles gemeinsam' : '$assigned ${assigned == 1 ? 'Position' : 'Positionen'} zugeordnet'}'
+                  '${shares == null ? '' : ' · ${[for (final p in list) if ((shares[p.id] ?? 0) != 0) '${p.name} ${euro(shares[p.id]!)}'].join(', ')}'}',
+                ),
+                trailing: const Text('Aufteilen', style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                onTap: () => _openSplit(expense, list),
+              ),
+            ],
+          ],
+        ]),
+      ),
+    );
   }
 
   @override
@@ -111,7 +251,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${batch.chain.displayName} · ${batch.host}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    Text('$_shop · ${batch.host}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                     const SizedBox(height: 4),
                     Text(
                       batch.isReceipt
@@ -122,7 +262,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                     const SizedBox(height: 4),
                     if (pricesOnly)
                       Text(
-                        'Für ${batch.chain.displayName} kennt die App noch keine Preise. Der Bon zählt nur als Ausgabe.',
+                        'Für $_shop kennt die App keine Preise. Der Bon zählt nur als Ausgabe.',
                         style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
                       )
                     else
@@ -157,6 +297,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                   ),
                 ),
               ),
+            if (expense != null && _asExpense) _bookCard(expense),
             const SizedBox(height: 8),
             if (batch.candidates.isEmpty && !pricesOnly)
               const ListTile(

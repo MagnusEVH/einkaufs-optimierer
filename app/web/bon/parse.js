@@ -26,10 +26,35 @@
     [/\bm(ü|u|ue)ller\b/i, 'mueller']
   ];
 
+  // Tankstellen (Marke -> Anzeigename). ambiguous = nur mit Tankstellen-Kontext
+  var FUEL_BRANDS = [
+    [/\baral\b/i, 'Aral'],
+    [/\bshell\b/i, 'Shell'],
+    [/\besso\b/i, 'Esso'],
+    [/\bJET\b|\bjet\s+tank/i, 'JET', true],
+    [/total\s*energies\b|^\s*total(?:\s+(?:tank|station|service)\w*)?\s*$/im, 'TotalEnergies'],
+    [/\bavia\b/i, 'Avia'],
+    [/\borlen\b|\bstar\s+(?:tank|station)\w*|^\s*star\s*$/im, 'Star', true],
+    [/\bhem\b/i, 'HEM', true],
+    [/\bomv\b/i, 'OMV'],
+    [/\bbft\b/i, 'bft'],
+    [/\bagip\b|\beni\b/i, 'Agip'],
+    [/\bwestfalen\b/i, 'Westfalen', true],
+    [/\braiffeisen\b/i, 'Raiffeisen', true],
+    [/\bq1\b/i, 'Q1', true],
+    [/\bhoyer\b/i, 'Hoyer', true],
+    [/\bclassic\b/i, 'Classic', true],
+    [/\btamoil\b/i, 'Tamoil'],
+    [/\bcalpam\b/i, 'Calpam'],
+    [/\bsprint\b/i, 'Sprint', true]
+  ];
+  var FUEL_PRODUCT_RE = /\b(super\s*e\s*(10|5)|super\s*plus|superplus|super\s*95|diesel|v-?\s*power|ultimate|ad\s*blue|lpg|autogas|e10|e5)\b/i;
+  var FUEL_CONTEXT_RE = /tank|zapf|s(ä|a|ae)ule|kraftstoff|\bpumpe\b/i;
+
   // Ende der Artikelliste
   var STOP_RE = /^(summe|zu zahlen|total|gesamt(betrag)?|zwischensumme|betrag|endsumme)\b/i;
   // Zeilen ohne Artikel
-  var SKIP_RE = /(pfand|leergut|mwst|ust\b|steuer|netto\s+brutto|brutto|rückgeld|rueckgeld|gegeben|kartenzahlung|ec-?karte|girocard|visa|mastercard|payback|bonus|coupon|punkte|kundenkarte|lidl plus|^bar\b|geg(\.|eben)?\s*bar\b|^eur\b|^kasse|^bon\b|^beleg|^datum|^uhrzeit|^filiale|^tel|^ust-?id|^st\.?-?nr)/i;
+  var SKIP_RE = /(pfand|leergut|mwst|ust\b|steuer|netto\s+brutto|brutto|rückgeld|rueckgeld|gegeben|kartenzahlung|ec-?karte|girocard|visa|mastercard|payback|bonus|coupon|punkte|kundenkarte|lidl plus|^bar\b|geg(\.|eben)?\s*bar\b|^eur\b|^kasse|^bon\b|^beleg|^datum|^uhrzeit|^filiale|^tel|^ust-?id|^st\.?-?nr|zapfs|s(ä|a|ae)ule\b|pumpe\b|bon-?\s?nr|ta-?\s?nr|terminal|steuer-?nr|ust-?id|\bnetto\b)/i;
   // Pfand und Leergut: kein Artikel, zählt aber zum Endpreis (Ausgabenbuch)
   var PFAND_RE = /pfand/i;
   // Rabattzeile, auch wenn die Texterkennung das Minus verschluckt hat
@@ -45,7 +70,8 @@
 
   // OCR verwechselt in Preisen gern Buchstaben mit Ziffern: "l,99", "O,99"
   function fixDigits(s) {
-    return s.replace(/(^|[\s-])([0-9lIO|]{1,3})[.,]([0-9lIO|]{2})(?=\s|$|[A-Z*])/g, function (m, pre, a, b) {
+    return s.replace(/(^|[\s-])([0-9lIO|]{1,3})[.,]([0-9lIO|]{2,3})(?=\s|$|[A-Z*])/g, function (m, pre, a, b) {
+      if (!/[0-9]/.test(a + b) || (b.length === 3 && !/[lIO|]/.test(a + b))) return m;
       var f = function (x) { return x.replace(/[lI|]/g, '1').replace(/O/g, '0'); };
       return pre + f(a) + ',' + f(b);
     });
@@ -86,11 +112,87 @@
   }
 
   // "2 Stk x 0,99" / "2 x 0,99" / "0,99 x 2"
-  var QTY_RE = /(?:^|\s)(\d{1,2})\s*(?:stk\.?|st\.?|stück)?\s*[x×*]\s*(-?\d{1,4}[.,]\d{2})/i;
-  var QTY_RE2 = /(-?\d{1,4}[.,]\d{2})\s*[x×*]\s*(\d{1,2})(?:\s|$)/i;
-  // "0,452 kg x 2,99 EUR/kg"
-  var WEIGHT_RE = /(\d+[.,]\d{1,3})\s*kg\s*[x×*]\s*(\d{1,4}[.,]\d{2})\s*(?:eur|€)?\s*\/\s*kg/i;
+  var QTY_RE = /(?:^|\s)(\d{1,3})\s*(?:stk\.?|st\.?|stück)?\s*[x×*]\s*(-?\d{1,4}[.,]\d{2})/i;
+  var QTY_RE2 = /(-?\d{1,4}[.,]\d{2})\s*[x×*]\s*(\d{1,3})(?:\s|$)/i;
+  // Gewicht/Volumen mit Einzelpreis: "0,452 kg x 2,99 EUR/kg", "45,32 l x 1,799 EUR/l"
+  var U = '(kg|ltr|liter|ml|g|l)(?![a-zäöüß])';
+  var AMT = '(?:^|\\s)(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*' + U + '\\.?\\s*';
+  var PRICE = '(\\d{1,4}[.,]\\d{2,3})(?!\\d)\\s*(?:eur|€)?';
+  var UQ_X_RE = new RegExp(AMT + '[x×*]\\s*' + PRICE + '(?:\\s*\\/\\s*' + U + ')?', 'i');
+  // ohne "x", aber mit "/Einheit": "45,32 l 1,799 EUR/l"
+  var UQ_NOX_RE = new RegExp(AMT + PRICE + '\\s*\\/\\s*' + U, 'i');
+  // nur die Menge: "452 g", "45,32 Ltr", "Menge 45,32 L"
+  var UQ_BARE_RE = new RegExp('^(?:menge:?\\s*)?(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*' + U + '\\.?$', 'i');
   var TRAILING_PRICE_RE = /(-?\d{1,4}[.,]\d{2})\s*(?:€|eur)?\s*(?:[A-D]|\*|[A-D]\s*\*)?\s*$/i;
+
+  function normUnit(u) {
+    u = u.toLowerCase();
+    return u === 'ltr' || u === 'liter' ? 'l' : u;
+  }
+  function toNum(s) { return Math.round(parseFloat(s.replace(',', '.')) * 1000) / 1000; }
+  // Preis je Einheit in 1/1000 EUR: "1,799" -> 1799, "2,99" -> 2990
+  function toMills(s) {
+    var m = /(\d{1,4})[.,](\d{1,3})/.exec(s);
+    if (!m) return null;
+    return parseInt(m[1], 10) * 1000 + parseInt((m[2] + '00').slice(0, 3), 10);
+  }
+  // Treffer von UQ_X_RE / UQ_NOX_RE (Gruppen: Menge, Einheit, Preis, Preiseinheit) oder UQ_BARE_RE (Menge, Einheit)
+  function mkQty(amount, unit, priceStr, priceUnit) {
+    var q = toNum(amount);
+    var u = normUnit(unit);
+    var pu = priceUnit ? normUnit(priceUnit) : null;
+    var mills = null;
+    if (priceStr) {
+      if (pu || u === 'kg' || u === 'l') {
+        pu = pu || u;
+        mills = toMills(priceStr);
+        if (u === 'g' && pu === 'kg') { q = Math.round(q) / 1000; u = 'kg'; }
+        else if (u === 'ml' && pu === 'l') { q = Math.round(q) / 1000; u = 'l'; }
+      }
+    }
+    var info = String(q).replace('.', ',') + ' ' + u;
+    if (mills !== null) info += ' à ' + priceStr.replace('.', ',') + ' €/' + (pu || u);
+    return { quantity: q, unit: u, mills: mills, info: info };
+  }
+  function applyQty(it, q) {
+    it.quantity = q.quantity;
+    it.unit = q.unit;
+    if (q.mills !== null) {
+      it.unit_price_mills = q.mills;
+      it.price_cents = Math.round(q.mills / 10);
+    }
+    it.unit_info = q.info;
+  }
+
+  function detectFuelBrand(lines, hasProduct) {
+    var head = lines.slice(0, 12).join('\n');
+    var all = lines.join('\n');
+    var ctx = hasProduct || FUEL_CONTEXT_RE.test(all);
+    for (var pass = 0; pass < 2; pass++) {
+      var hay = pass === 0 ? head : all;
+      for (var i = 0; i < FUEL_BRANDS.length; i++) {
+        var b = FUEL_BRANDS[i];
+        if (b[0].test(hay) && (!b[2] || ctx)) return b[1];
+      }
+    }
+    return null;
+  }
+
+  var NOT_NAME_RE = /(kassenbon|kassenzettel|rechnung|beleg|quittung|danke|willkommen|vielen|besuch|öffnung|www\.|http|@|\btel\b|\bfax\b|ust|steuer|datum|uhrzeit|kasse|\bbon\b|bon-?\s?nr|summe|mwst|zapf|s(ä|a|ae)ule|pumpe|terminal|girocard|kartenzahlung|kunden|filiale|\beur\b|str\.|stra(ß|ss)e|\bweg\b|platz|allee|ihr einkauf)/i;
+  function guessMerchant(lines) {
+    for (var i = 0; i < Math.min(lines.length, 8); i++) {
+      var l = lines[i];
+      if (NOT_NAME_RE.test(l) || STOP_RE.test(l) || TRAILING_PRICE_RE.test(l) || detectDate(l)) continue;
+      if (/\d{3,}|\d[.:]\d/.test(l)) continue;
+      var name = l.replace(/^[^a-zäöüß0-9]+|[^a-zäöüß0-9.]+$/gi, '').replace(/\s+/g, ' ').trim();
+      if (name.length < 2 || name.length > 40 || letters(name) < 2) continue;
+      if (name === name.toUpperCase()) {
+        name = name.toLowerCase().replace(/(^|[\s-])([a-zäöüß])/g, function (m, p, c) { return p + c.toUpperCase(); });
+      }
+      return name;
+    }
+    return null;
+  }
 
   function cleanTitle(s) {
     return s
@@ -165,29 +267,39 @@
 
     for (var i = 0; i < lines.length; i++) {
       var l = lines[i];
-      if (STOP_RE.test(l)) {
+      if (STOP_RE.test(l) && !(items.length === 0 && !TRAILING_PRICE_RE.test(l))) {
         var t = TRAILING_PRICE_RE.exec(l);
         if (t) total = cents(t[1]);
         break;
       }
       var prev = items.length > 0 ? items[items.length - 1] : null;
 
-      var w = WEIGHT_RE.exec(l);
-      if (w) {
-        var perKg = cents(w[2]);
-        var kg = w[1].replace('.', ',');
-        if (prev && letters(l.replace(WEIGHT_RE, '').replace(/eur|kg/gi, '')) < 3) {
-          prev.price_cents = perKg;
-          prev.unit_info = kg + ' kg à ' + w[2].replace('.', ',') + ' €/kg';
+      // Menge mit Einheit (kg, g, l, ml): eigene Zeile oder Teil der Artikelzeile
+      var uq = UQ_X_RE.exec(l) || UQ_NOX_RE.exec(l);
+      var ub = uq ? null : UQ_BARE_RE.exec(l);
+      var uqty = null;
+      if (uq) {
+        uqty = mkQty(uq[1], uq[2], uq[3], uq[4]);
+        var restU = l.replace(uq[0], ' ').replace(/\s+/g, ' ').trim();
+        if (letters(restU.replace(/eur|€|stk/gi, '')) < 3) {
+          // Mengenzeile ohne Text: gehört zum Artikel davor (oder danach)
+          if (prev) applyQty(prev, uqty);
+          else pendingQty = { uq: uqty };
+          continue;
         }
+        l = restU; // Artikelzeile mit Menge: Rest wie gewohnt auswerten
+      } else if (ub) {
+        uqty = mkQty(ub[1], ub[2]);
+        if (prev) applyQty(prev, uqty);
+        else pendingQty = { uq: uqty };
         continue;
       }
 
-      var q = QTY_RE.exec(l);
+      var q = uqty ? null : QTY_RE.exec(l);
       var qty = null;
       var unit = null;
       if (q) { qty = parseInt(q[1], 10); unit = cents(q[2]); }
-      else {
+      else if (!uqty) {
         var q2 = QTY_RE2.exec(l);
         if (q2) { qty = parseInt(q2[2], 10); unit = cents(q2[1]); }
       }
@@ -198,6 +310,8 @@
           prev.price_cents = unit;
           prev.unit_info = qty + ' × ' + (unit / 100).toFixed(2).replace('.', ',') + ' €';
           prev.quantity = qty;
+          prev.unit = 'stk';
+          prev.unit_price_mills = unit * 10;
         } else {
           pendingQty = { qty: qty, unit: unit };
         }
@@ -223,6 +337,7 @@
         if (prev) {
           var perUnit = Math.round(lineCents / (prev.quantity || 1));
           prev.price_cents = Math.max(1, prev.price_cents + perUnit);
+          if (prev.unit_price_mills) prev.unit_price_mills = Math.max(10, prev.unit_price_mills + perUnit * 10);
           prev.line_cents += lineCents;
           prev.unit_info = (prev.unit_info ? prev.unit_info + ', ' : '') + 'mit Rabatt';
         } else {
@@ -238,13 +353,21 @@
       }
 
       var item = { title: title, price_cents: lineCents, line_cents: lineCents, unit_info: null, quantity: 1 };
-      if (qty && unit) {
+      if (uqty) {
+        applyQty(item, uqty);
+      } else if (qty && unit) {
         item.price_cents = unit;
         item.quantity = qty;
+        item.unit = 'stk';
+        item.unit_price_mills = unit * 10;
         item.unit_info = qty + ' × ' + (unit / 100).toFixed(2).replace('.', ',') + ' €';
+      } else if (pendingQty && pendingQty.uq) {
+        applyQty(item, pendingQty.uq);
       } else if (pendingQty) {
         item.price_cents = pendingQty.unit;
         item.quantity = pendingQty.qty;
+        item.unit = 'stk';
+        item.unit_price_mills = pendingQty.unit * 10;
         item.unit_info = pendingQty.qty + ' × ' + (pendingQty.unit / 100).toFixed(2).replace('.', ',') + ' €';
       }
       pendingQty = null;
@@ -253,10 +376,18 @@
 
     var sum = items.reduce(function (a, it) { return a + it.line_cents; }, 0);
     var date = detectDate(raw);
-    var chain = detectChain(raw);
+    var hasFuelProduct = items.some(function (it) { return FUEL_PRODUCT_RE.test(it.title); });
+    var brand = detectFuelBrand(lines, hasFuelProduct);
+    var chain = brand ? 'other' : detectChain(raw);
+    var merchant = brand;
+    if (!brand && !chain) merchant = guessMerchant(lines);
+    items.forEach(function (it) {
+      if (FUEL_PRODUCT_RE.test(it.title) && (brand || it.unit === 'l')) it.category = 'tanken';
+    });
     return {
-      chain: chain,
-      loyalty: parseLoyalty(lines, chain),
+      chain: chain || 'other',
+      merchant: merchant || null,
+      loyalty: parseLoyalty(lines, chain || null),
       date: date || (nowIso || new Date().toISOString()).slice(0, 10),
       date_guessed: !date,
       items: items.filter(function (it) { return it.price_cents > 0; }),

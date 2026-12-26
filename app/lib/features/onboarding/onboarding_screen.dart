@@ -1,6 +1,6 @@
 // app/lib/features/onboarding/onboarding_screen.dart
 //
-// Startbildschirm beim ersten Öffnen: Wappen in der Mitte, darunter der Weg
+// Startbildschirm beim ersten Öffnen: Schild in der Mitte, darunter der Weg
 // hinein: Konto anlegen, Anmelden oder erst ohne Konto ansehen.
 // Jeder Knopf zählt fürs Entwickler-Dashboard (Registrierungs-Trichter).
 
@@ -10,6 +10,7 @@ import '../../core/services/preferences_storage.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/telemetry.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/korbi_logo.dart';
 import '../../main.dart';
 import '../account/account_screen.dart';
 
@@ -55,7 +56,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   @override
   Widget build(BuildContext context) {
-    // Wappen waagerecht mittig, senkrecht im oberen Drittel der freien Fläche,
+    // Schild waagerecht mittig, senkrecht im oberen Drittel der freien Fläche,
     // Höhe 24 % des Bildschirms (140–210 px). Der Ladebildschirm in
     // web/index.html hat dieselbe Größe, steht dort aber genau in der Mitte.
     // Sehr kleine Bildschirme: alles scrollt statt überzulaufen.
@@ -77,13 +78,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       children: [
                         const Spacer(),
                         Center(
-                          child: Image.asset(
-                            'assets/branding/wappen.png',
-                            key: const Key('start_crest'),
-                            height: crestHeight,
-                            semanticLabel: 'Wappen',
-                            filterQuality: FilterQuality.medium,
-                          ),
+                          child: KorbiLogo(key: const Key('start_crest'), height: crestHeight),
                         ),
                         Expanded(flex: 2, child: _below()),
                       ],
@@ -109,12 +104,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpace.xl),
-        const Text(
-          'Einkaufs-Optimierer',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w600, color: AppColors.ink),
-        ),
-        const SizedBox(height: AppSpace.s),
+        Center(child: const KorbiLogo.word(height: 50)),
+        const SizedBox(height: AppSpace.l),
         const Text(
           'Gemeinsame Einkaufsliste, aufgeteilt auf die günstigsten Märkte in deiner Nähe.',
           textAlign: TextAlign.center,

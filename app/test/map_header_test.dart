@@ -1,15 +1,13 @@
-import 'package:einkaufs_optimierer/core/services/store_directory.dart';
 import 'package:einkaufs_optimierer/features/profile/legal_screen.dart';
 import 'package:einkaufs_optimierer/features/stores_map/map_tile_style.dart';
-import 'package:einkaufs_optimierer/features/stores_map/widgets/district_filter_bar.dart';
+import 'package:einkaufs_optimierer/features/stores_map/widgets/map_filter_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Kartenkopf: Suchfeld, eine Chip-Zeile, keine Ladenzahl am Gebiet', (tester) async {
-    await tester.runAsync(() => StoreDirectory.load());
+  testWidgets('Kartenkopf: Suchfeld, eine Chip-Zeile, kein Gebietsfilter', (tester) async {
     var searched = 0;
     var chain = 'Alle';
     await tester.binding.setSurfaceSize(const Size(390, 844)); // iPhone-Breite
@@ -17,11 +15,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: StatefulBuilder(
-          builder: (ctx, set) => DistrictFilterBar(
-            activeDistrict: 'Alle',
+          builder: (ctx, set) => MapFilterBar(
             activeChainFilter: chain,
-            allStores: StoreDirectory.all,
-            onDistrictSelected: (_) {},
             onChainFilterSelected: (c) => set(() => chain = c),
             onSearch: () => searched++,
           ),
@@ -29,8 +24,7 @@ void main() {
       ),
     ));
     expect(find.text('Wo gibt es …?'), findsOneWidget);
-    expect(find.text('Alle Gebiete'), findsOneWidget);
-    expect(find.textContaining('${StoreDirectory.all.length}'), findsNothing, reason: 'keine Ladenzahl');
+    expect(find.text('Alle Gebiete'), findsNothing, reason: 'ganz Deutschland, keine Gebietswahl');
     expect(find.text('Alle'), findsNothing, reason: 'kein eigener "Alle"-Chip');
 
     await tester.tap(find.text('Wo gibt es …?'));

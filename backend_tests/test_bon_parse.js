@@ -64,7 +64,8 @@ assert.strictEqual(lidl.total_cents, 396);
 
 // Ohne Datum und Kette: Datum = heute (geschätzt), Kette unbekannt
 const bare = parseReceipt('Butter 2,29\nSUMME 2,29', '2026-11-25T10:00:00Z');
-assert.strictEqual(bare.chain, null);
+assert.strictEqual(bare.chain, 'other');
+assert.strictEqual(bare.merchant, null);
 assert.strictEqual(bare.date, '2026-11-25');
 assert.strictEqual(bare.date_guessed, true);
 assert.strictEqual(bare.items.length, 1);

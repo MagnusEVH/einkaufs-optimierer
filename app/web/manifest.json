@@ -1,6 +1,6 @@
 {
-    "name": "Einkaufs-Optimierer",
-    "short_name": "Einkaufs-Opt.",
+    "name": "Korbi",
+    "short_name": "Korbi",
     "start_url": "./",
     "display": "standalone",
     "background_color": "#F8F6F2",

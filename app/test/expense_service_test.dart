@@ -53,7 +53,7 @@ class FakeRemote implements ExpenseRemote {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> fetchPersonal() async {
+  Future<List<Map<String, dynamic>>> fetchVisible() async {
     _net();
     return rows.values.toList();
   }

@@ -1,14 +1,14 @@
 ﻿---
 type: home
-aktualisiert: 2026-11-25
+aktualisiert: 2026-12-26
 ---
-# 🧠 Einkaufs-Optimierer – Zweites Gehirn
+# 🧠 Korbi (Einkaufs-Optimierer) – Zweites Gehirn
 
 Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [[Arbeitsablauf]]
 
 ## Aktueller Stand
-- `main` ist grün und live auf GitHub Pages (Deploy-Lauf #28).
-- App läuft im **Demo-Modus** (ohne Supabase).
+- **Kurz (26.12.2026):** Korbi ist live auf GitHub Pages, mit Konten, Gruppen und gemeinsamer Liste über Supabase. Ohne Zugangsdaten im Build läuft die App weiter im Demo-Modus (Entwicklung). Größte Lücken: echte Preise, Alltagstests, Impressum und Datenschutz.
+- Ab hier Verlauf, älteste Punkte zuerst. Ältere Zeilen beschreiben den damaligen Stand.
 - Texte als Demo gekennzeichnet, Kartenlizenz-Hinweis da, Cockpit nur im Debug-Build (PR #11, gemergt).
 - Optimierer rechnet korrekt (Umkreis, Fahrtkosten, keine Pauschalpreise), Review-Sonden als Tests, Rückfrage bei Freitext, Liste und Einstellungen werden gespeichert (PR #12, gemergt).
 - Echte Angebote per Übernehmen-Knopf (`uebernehmen.html`): REWE mit eigener Regel (444/444 richtig), dm mit eigener Regel (89/89 an gespeicherter Seite), Lidl über kaufDA nicht möglich (Prospekt nur Bilder), andere Ketten allgemein und ungeprüft. Neuer Import ersetzt alte Fehler.
@@ -26,7 +26,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Anmelde-System neu: alles per Code in der App, Mail-Link nur Notnagel, keine Sackgassen (PR #36), live mit Brevo-SMTP: [[Mail-Versand einrichten]]. Admin eingetragen.
 - Zwei Geräte teilen die Liste. Liste zeigt nur das Ding, Menge freiwillig mit Einheit (Branch `claude/menge-einheit`).
 - Suche nach Grundartikeln mit Sorte und Menge (PR #39). Aufräumen: CI-Analyze-Gate, Dependabot, Edge Functions archiviert, Backup-Repo.
-- Logo (Familienwappen), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
+- Logo (Schild mit Eicheln, seit 26.12. auf dem Startbild; das Wappen als Firmenlogo EVH steht unten im Profil), Startbildschirm, Nutzungsmessung und Entwickler-Dashboard (`/dev/`, Trichter + Sankey).
 - Einladen in die App (jedes Konto) oder in eine Gruppe, per Link mit geprüftem Code. Bestätigung per Mail-Link („Erfolgreich, Tab schließen“), App meldet selbst an. Benutzername Pflicht, alte Konten werden gefragt. Altes Cockpit entfernt.
 - Angebotsmelder: Produkt merken, Angebote in der Nähe oben im Angebote-Tab (Quelle marktguru, inoffiziell). Live seit 28.11.
 - Alltagsartikel wie bei Bring! (Gurke, Klopapier …), keine roten „Bitte prüfen“ mehr für Artikel ohne Preis.
@@ -54,16 +54,22 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Gemeinschaftspreise in der App: Schalter im Profil, Teilen nach dem Bon, Median im Optimierer (PR #81)
 - Offene Preise: täglicher Abgleich mit Open Prices (DE, 30 Tage), Server-Teil (PR #82)
 - Live geschaltet 18.12.: Migrationen 0002–0005, Funktionen kettenangebote, bon-eingang, offene-preise, Secret für das Bon-Postfach. Google-Skript im Projekt-Gmail offen
-- Offene Preise in der App: sichere Zuordnung zum Katalog, Rang nach Gemeinschaftspreis (Branch `claude/loop-offene-preise-app`)
-- Letzte Session: [[2026-12-18 Offene Preise App]]
+- Offene Preise in der App: sichere Zuordnung zum Katalog, Rang nach Gemeinschaftspreis (PR #83)
+- Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (PR #84, gemergt, live)
+- Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1` (PR #85, live, läuft gut)
+- Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l (PR #86, live). Dazu Gruppenübersicht mit Ring und Gruppenrechte (Owner schaltet „nur Admins“), PR #87, live. Migrationen eingespielt (25.12.), Praxistest mit zwei Konten offen
+- Liste kennt 788 Alltagsartikel (Klöße, Fleischteile, Wurst, Regionales), Vorschläge genauer, falsche Preise bei ähnlichen Namen weg (PR #90, live)
+- **Die App heißt Korbi:** neues Logo (zwinkernder Korb), Icons, Startbild, Farben Marineblau und Elfenbein statt Grün (PR #92, live): [[2026-12-26 App heißt Korbi]]
+- Korbi springt beim Start aus dem Wagen und zwinkert, runder Schriftzug, glatte Kanten, eigene Icons für Nudelsorten (PR #93, gemergt)
+- Letzte Session: [[2026-12-26 Korbis Auftritt und Nudel-Icons]]
 
 ## Offene Baustellen
-- [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
+- [[Supabase-Anbindung]] – mittel, in Arbeit (live, offen nur noch das Backup)
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 und 5 A live, 5 C in PR #72)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)
-- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–4 fertig)
-- [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B/C offen)
+- [[Läden RLP und Arbeitsroute]] – mittel, in Arbeit (Schritt 1–5 fertig, ganz Deutschland)
+- [[Ausgaben und Kosten teilen]] – mittel, in Arbeit (Schritt A live, B großteils fertig, C offen)
 - [[Mobile-Builds]] – niedrig
 
 Alle Baustellen, Entscheidungen und Sessions als Tabelle: [[Übersicht.base|Übersicht]]

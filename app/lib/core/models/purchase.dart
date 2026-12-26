@@ -28,6 +28,19 @@ class LineKind {
       };
 }
 
+/// Einheit der Menge einer Bonzeile (z. B. Liter beim Tanken).
+class LineUnit {
+  static const stk = 'stk';
+  static const kg = 'kg';
+  static const g = 'g';
+  static const l = 'l';
+  static const ml = 'ml';
+  static const all = {stk, kg, g, l, ml};
+}
+
+/// Höchstzahl Teilnehmer in `for` (wie save_purchase).
+const maxForParticipants = 50;
+
 class PurchaseLine {
   final String title;
   final int lineCents;
@@ -36,8 +49,13 @@ class PurchaseLine {
   final String? productId;
   /// Warengruppe (ItemIcons-ID, z. B. "obst"), null bei Pfand & Co.
   final String? category;
-  /// Teilnehmer, der die Position allein trägt (Schritt B); null = geteilt.
-  final String? forParticipant;
+  /// Wer die Position trägt (Schritt B): leer = alle (nach Gewichten),
+  /// sonst zu gleichen Teilen genau diese Teilnehmer.
+  final Set<String> forParticipants;
+  /// Einheit der Menge (LineUnit), null = unbekannt/Stück.
+  final String? unit;
+  /// Preis je Einheit in 1/1000 € (z. B. 1799 = 1,799 €/l), null = unbekannt.
+  final int? unitPriceMills;
 
   const PurchaseLine({
     required this.title,
@@ -46,8 +64,52 @@ class PurchaseLine {
     this.kind = LineKind.artikel,
     this.productId,
     this.category,
-    this.forParticipant,
+    this.forParticipants = const {},
+    this.unit,
+    this.unitPriceMills,
   });
+
+  /// Genau ein Träger, sonst null (geteilt oder mehrere).
+  String? get forParticipant => forParticipants.length == 1 ? forParticipants.first : null;
+
+  bool get isAssigned => forParticipants.isNotEmpty;
+
+  PurchaseLine copyWith({
+    String? title,
+    int? lineCents,
+    num? quantity,
+    String? kind,
+    Set<String>? forParticipants,
+    Object? unit = _keep,
+    Object? unitPriceMills = _keep,
+    Object? category = _keep,
+  }) =>
+      PurchaseLine(
+        title: title ?? this.title,
+        lineCents: lineCents ?? this.lineCents,
+        quantity: quantity ?? this.quantity,
+        kind: kind ?? this.kind,
+        productId: productId,
+        category: identical(category, _keep) ? this.category : category as String?,
+        forParticipants: forParticipants ?? this.forParticipants,
+        unit: identical(unit, _keep) ? this.unit : unit as String?,
+        unitPriceMills: identical(unitPriceMills, _keep) ? this.unitPriceMills : unitPriceMills as int?,
+      );
+
+  /// `for` im JSON: fehlt = alle, String = eine Person, Liste = mehrere.
+  static Object? forToJson(Set<String> ids) {
+    if (ids.isEmpty) return null;
+    if (ids.length == 1) return ids.first;
+    return (ids.toList()..sort());
+  }
+
+  static Set<String> forFromJson(Object? raw) {
+    if (raw is String) return raw.isEmpty ? const {} : {raw};
+    if (raw is List) {
+      return raw.where((e) => e != null).map((e) => e.toString()).where((s) => s.isNotEmpty).take(maxForParticipants).toSet();
+    }
+    return const {};
+  }
 
   Map<String, dynamic> toJson() => {
         'title': title,
@@ -56,7 +118,9 @@ class PurchaseLine {
         'kind': kind,
         if (productId != null) 'product_id': productId,
         if (category != null) 'category': category,
-        if (forParticipant != null) 'for': forParticipant,
+        if (forParticipants.isNotEmpty) 'for': forToJson(forParticipants),
+        if (unit != null) 'unit': unit,
+        if (unitPriceMills != null) 'unit_price_mills': unitPriceMills,
       };
 
   factory PurchaseLine.fromJson(Map<String, dynamic> j) => PurchaseLine(
@@ -66,9 +130,51 @@ class PurchaseLine {
         kind: LineKind.all.contains(j['kind']) ? j['kind'] as String : LineKind.artikel,
         productId: j['product_id']?.toString(),
         category: j['category']?.toString(),
-        forParticipant: j['for']?.toString(),
+        forParticipants: forFromJson(j['for']),
+        unit: LineUnit.all.contains(j['unit']) ? j['unit'] as String : null,
+        unitPriceMills: (j['unit_price_mills'] as num?)?.round(),
       );
+
+  /// Menge × Preis je Einheit für die Anzeige, z. B. „45,32 l × 1,799 €/l“,
+  /// „0,452 kg × 2,99 €/kg“ oder „2 × 0,99 €“. null, wenn es nichts zu zeigen gibt.
+  String? get amountLabel {
+    final u = unit;
+    final measured = u != null && u != LineUnit.stk;
+    if (measured) {
+      final q = '${germanNumber(quantity)} $u';
+      if (unitPriceMills == null) return q;
+      return '$q × ${millsLabel(unitPriceMills!)}/$u';
+    }
+    // Stück: nur bei Menge ≠ 1 interessant
+    if (quantity == 1 || quantity <= 0) return null;
+    // Ohne Angabe vom Bon: aus dem Zeilenbetrag, auf 1/10 Cent gerundet
+    final mills = unitPriceMills ?? (lineCents.abs() * 10 / quantity).round();
+    return '${germanNumber(quantity)} × ${millsLabel(mills)}';
+  }
+
+  /// Zahl im deutschen Format, höchstens 3 Nachkommastellen, ohne Nullen am Ende.
+  static String germanNumber(num v) {
+    var s = v.toStringAsFixed(3);
+    if (s.contains('.')) {
+      s = s.replaceFirst(RegExp(r'0+$'), '');
+      if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+    }
+    return s.replaceAll('.', ',');
+  }
+
+  /// Betrag in 1/1000 €: 3 Nachkommastellen nur, wenn nötig („1,799 €“, „2,99 €“).
+  static String millsLabel(int mills) {
+    final neg = mills < 0;
+    final a = mills.abs();
+    final euros = a ~/ 1000;
+    final rest = a % 1000;
+    final frac = rest % 10 == 0 ? (rest ~/ 10).toString().padLeft(2, '0') : rest.toString().padLeft(3, '0');
+    return '${neg ? '-' : ''}$euros,$frac €';
+  }
 }
+
+/// Markiert „nicht ändern“ in copyWith (damit null gesetzt werden kann).
+const Object _keep = Object();
 
 /// Stand gegenüber dem Server.
 enum SyncState {
@@ -86,6 +192,8 @@ class Purchase {
   final String? paidBy;
   final DateTime boughtOn;
   final String chain;
+  /// Händler im Klartext (≤ 60 Zeichen), z. B. „Aral“ oder ein Laden bei chain = other.
+  final String? merchant;
   final String? storeId;
   final int totalCents;
   /// bon, ebon, manuell, einkauf
@@ -110,6 +218,7 @@ class Purchase {
     this.paidBy,
     required this.boughtOn,
     required this.chain,
+    this.merchant,
     this.storeId,
     required this.totalCents,
     this.source = 'bon',
@@ -130,6 +239,8 @@ class Purchase {
 
   int get linesSum => lines.fold(0, (a, l) => a + l.lineCents);
 
+  /// householdId, paidBy, merchant, weights, shares, splitVersion: weglassen =
+  /// unverändert, ausdrücklich `null` = leeren.
   Purchase copyWith({
     List<PurchaseLine>? lines,
     int? totalCents,
@@ -139,19 +250,26 @@ class Purchase {
     String? syncError,
     bool clearSyncError = false,
     DateTime? updatedAt,
+    Object? householdId = _keep,
+    Object? paidBy = _keep,
+    Object? merchant = _keep,
+    Object? weights = _keep,
+    Object? shares = _keep,
+    Object? splitVersion = _keep,
   }) =>
       Purchase(
         id: id,
-        householdId: householdId,
-        paidBy: paidBy,
+        householdId: identical(householdId, _keep) ? this.householdId : householdId as String?,
+        paidBy: identical(paidBy, _keep) ? this.paidBy : paidBy as String?,
         boughtOn: boughtOn,
         chain: chain,
+        merchant: identical(merchant, _keep) ? this.merchant : merchant as String?,
         storeId: storeId,
         totalCents: totalCents ?? this.totalCents,
         source: source,
-        weights: weights,
-        shares: shares,
-        splitVersion: splitVersion,
+        weights: identical(weights, _keep) ? this.weights : weights as Map<String, num>?,
+        shares: identical(shares, _keep) ? this.shares : shares as Map<String, int>?,
+        splitVersion: identical(splitVersion, _keep) ? this.splitVersion : splitVersion as int?,
         lines: lines ?? this.lines,
         note: note ?? this.note,
         createdBy: createdBy,
@@ -172,6 +290,7 @@ class Purchase {
         if (paidBy != null) 'paid_by': paidBy,
         'bought_on': _date(boughtOn),
         'chain': chain,
+        if (merchant != null && merchant!.isNotEmpty) 'merchant': merchant,
         if (storeId != null) 'store_id': storeId,
         'total_cents': totalCents,
         'source': source,
@@ -203,6 +322,7 @@ class Purchase {
       paidBy: j['paid_by']?.toString(),
       boughtOn: DateTime.parse(j['bought_on'].toString()),
       chain: (j['chain'] ?? 'other').toString(),
+      merchant: j['merchant']?.toString(),
       storeId: j['store_id']?.toString(),
       totalCents: (j['total_cents'] as num).toInt(),
       source: (j['source'] ?? 'bon').toString(),

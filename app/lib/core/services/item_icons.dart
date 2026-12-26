@@ -110,7 +110,16 @@ class ItemIcons {
     (['eier ', ' ei '], '🥚', _molkerei),
     (['joghurt', 'skyr', 'quark', 'sahne', 'schmand', 'crème fraîche', 'creme fraiche', 'activia', 'kefir', 'buttermilch'], '🥛', _molkerei),
     (['milch'], '🥛', _molkerei),
-    (['spaghetti', 'penne', 'fusilli', 'nudel', 'pasta', 'lasagne', 'tortellini'], '🍝', _vorrat),
+    (['spaghetti', 'spagetti', 'capellini'], '🍝', _vorrat),
+    (['tortellini', 'tortelloni', 'ravioli', 'maultasche'], '🥟', _vorrat),
+    (['penne', 'rigatoni'], 'nudel:penne', _vorrat),
+    (['fusilli', 'spiralnudel', 'spirelli'], 'nudel:fusilli', _vorrat),
+    (['farfalle'], 'nudel:farfalle', _vorrat),
+    (['lasagne'], 'nudel:lasagne', _vorrat),
+    (['makkaroni', 'maccheroni', 'hörnchennudel'], 'nudel:makkaroni', _vorrat),
+    (['spätzle', 'knöpfle'], 'nudel:spaetzle', _vorrat),
+    (['tagliatelle', 'bandnudel', 'pappardelle'], 'nudel:bandnudeln', _vorrat),
+    (['nudel', 'pasta'], 'nudel:nudeln', _vorrat),
     (['reis'], '🍚', _vorrat),
     (['dose', 'konserve'], '🥫', _vorrat),
     (['pesto'], '🌿', _vorrat),
@@ -199,6 +208,8 @@ class ItemIcons {
   /// Nur Warengruppen, die es auch im Preis-Katalog gibt, zählen ("TK-Erbsen"
   /// steht in der Liste unter Tiefkühl, im Katalog evtl. unter Vorrat).
   static bool contradicts(String text, Product product) {
+    // Derselbe Artikel, nur anders einsortiert ("Haferflocken"): kein Widerspruch
+    if (Grundartikel.exact(text)?.isProduct(product.name, product.aliases) == true) return false;
     final fromText = _match(text)?.$2;
     return fromText != null &&
         product.categoryId != null &&

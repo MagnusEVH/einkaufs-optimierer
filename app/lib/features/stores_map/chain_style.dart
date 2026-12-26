@@ -9,8 +9,9 @@ Color chainColorFor(SupermarketChain chain) {
     case SupermarketChain.lidl:
       return const Color(0xFF0050AA);
     case SupermarketChain.aldi_sued:
+      return const Color(0xFF00205B); // dunkles Marineblau (ALDI SÜD)
     case SupermarketChain.aldi_nord:
-      return const Color(0xFF001A9C);
+      return const Color(0xFF1A9BD7); // helles Blau (ALDI Nord)
     case SupermarketChain.rewe:
       return const Color(0xFFCC071E);
     case SupermarketChain.netto:
@@ -38,7 +39,70 @@ Color chainColorFor(SupermarketChain chain) {
     case SupermarketChain.international:
       return const Color(0xFF8A5A00);
     case SupermarketChain.other:
-      return const Color(0xFF6B6F76);
+      return const Color(0xFF6B6F76); // neutral für unbekannte Ketten
+  }
+}
+
+/// Schriftfarbe auf [chainColorFor]: dunkel auf hellen Markenfarben (Netto-Gelb), sonst weiß.
+Color chainTextColorFor(SupermarketChain chain) {
+  return chainColorFor(chain).computeLuminance() > 0.4 ? const Color(0xFF1F1A14) : Colors.white;
+}
+
+/// Zweite Markenfarbe als schmale Leiste am Marker (z. B. ALDI SÜD orange), sonst null.
+Color? chainAccentFor(SupermarketChain chain) {
+  switch (chain) {
+    case SupermarketChain.aldi_sued:
+      return const Color(0xFFF18F00);
+    case SupermarketChain.aldi_nord:
+      return const Color(0xFF00205B);
+    case SupermarketChain.lidl:
+      return const Color(0xFFFFF000);
+    case SupermarketChain.netto:
+      return const Color(0xFFD0021B);
+    case SupermarketChain.penny:
+      return const Color(0xFFFFE600);
+    default:
+      return null;
+  }
+}
+
+/// Lesbarer Name auf dem Kartenmarker (ohne Antippen erkennbar).
+String chainMarkerNameFor(SupermarketChain chain) {
+  switch (chain) {
+    case SupermarketChain.lidl:
+      return 'Lidl';
+    case SupermarketChain.aldi_sued:
+      return 'ALDI SÜD';
+    case SupermarketChain.aldi_nord:
+      return 'ALDI Nord';
+    case SupermarketChain.rewe:
+      return 'REWE';
+    case SupermarketChain.netto:
+      return 'Netto';
+    case SupermarketChain.dm:
+      return 'dm';
+    case SupermarketChain.rossmann:
+      return 'Rossmann';
+    case SupermarketChain.edeka:
+      return 'EDEKA';
+    case SupermarketChain.kaufland:
+      return 'Kaufland';
+    case SupermarketChain.penny:
+      return 'Penny';
+    case SupermarketChain.norma:
+      return 'Norma';
+    case SupermarketChain.globus:
+      return 'Globus';
+    case SupermarketChain.mueller:
+      return 'Müller';
+    case SupermarketChain.bio:
+      return 'Bio';
+    case SupermarketChain.asia:
+      return 'Asia';
+    case SupermarketChain.international:
+      return 'International';
+    case SupermarketChain.other:
+      return 'Markt';
   }
 }
 
@@ -48,8 +112,9 @@ String chainBadgeFor(SupermarketChain chain) {
     case SupermarketChain.lidl:
       return 'LIDL';
     case SupermarketChain.aldi_sued:
+      return 'ALDI S';
     case SupermarketChain.aldi_nord:
-      return 'ALDI';
+      return 'ALDI N';
     case SupermarketChain.rewe:
       return 'REWE';
     case SupermarketChain.netto:
@@ -87,6 +152,16 @@ IconData chainIconFor(SupermarketChain chain) {
   if (chain == SupermarketChain.bio) return Icons.eco_outlined;
   if (chain.isSpecialty) return Icons.public_rounded;
   return Icons.shopping_basket_rounded;
+}
+
+/// Name für Läden ohne Kette (Asia, Bio, „Markt“): der eigene Name, gekürzt; sonst null.
+String? storeOwnNameLabel(Store store) {
+  final chain = store.chain;
+  final named = chain == SupermarketChain.other || chain.isSpecialty || chain == SupermarketChain.bio;
+  if (!named) return null;
+  final label = store.name.trim();
+  if (label.isEmpty) return null;
+  return label.length > 16 ? '${label.substring(0, 15)}…' : label;
 }
 
 /// Beschriftung neben dem Badge: Ort für Ketten, Name für Läden ohne Kette.

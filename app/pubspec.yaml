@@ -36,6 +36,7 @@ flutter:
     - assets/sample_stores_germany.json
     - assets/sample_offers_and_wallet.json
     - assets/live_scraped_offers_rlp.json
-    - assets/stores_osm.json
+    - assets/stores/
     - assets/brands_off.json
     - assets/branding/
+    - assets/item_icons/
