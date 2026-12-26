@@ -61,7 +61,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Liste kennt 788 Alltagsartikel (Klöße, Fleischteile, Wurst, Regionales), Vorschläge genauer, falsche Preise bei ähnlichen Namen weg (PR #90, live)
 - **Die App heißt Korbi:** neues Logo (zwinkernder Korb), Icons, Startbild, Farben Marineblau und Elfenbein statt Grün (PR #92, live): [[2026-12-26 App heißt Korbi]]
 - Korbi springt beim Start aus dem Wagen und zwinkert, runder Schriftzug, glatte Kanten, eigene Icons für Nudelsorten (PR #93, gemergt)
-- Letzte Session: [[2026-12-26 Korbis Auftritt und Nudel-Icons]]
+- Datenschutz: Nutzungsmessung nur mit Zustimmung, keine Dateien mehr von Google oder jsDelivr, Löschfristen nach Zeitplan. Neu: Ausgaben-Auszug (PDF, Tabelle) und „Meine Daten herunterladen“ (Branch `claude/datenschutz-und-export`)
+- Letzte Session: [[2026-12-26 Datenschutz und Auszüge]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – mittel, in Arbeit (live, offen nur noch das Backup)

@@ -6,7 +6,11 @@
 // kleine Zusatzangaben ohne Freitext (keine Artikelnamen, keine E-Mail),
 // eine zufällige Geräte-ID und eine Sitzungs-ID pro App-Start. Ziel ist nur
 // das eigene Supabase-Projekt (Funktion track_events), kein Drittanbieter,
-// keine Cookies. Abschaltbar im Profil; dann wird nichts gesammelt.
+// keine Cookies.
+//
+// Nur mit Zustimmung (§ 25 TDDDG): Vorher wird nichts gesammelt und keine
+// Geräte-ID angelegt. Die App fragt einmal (consent_prompt.dart); im Profil
+// lässt es sich jederzeit umstellen. Aus = Geräte-ID gelöscht.
 //
 // Gesammelt wird in einer Warteschlange, gesendet alle 15 s, ab 20
 // Ereignissen und wenn die App in den Hintergrund geht. Ohne Netz bleiben
@@ -28,13 +32,17 @@ class Telemetry {
   Telemetry._();
 
   static const _keyInstall = 'telemetry_install_id_v1';
-  static const _keyEnabled = 'telemetry_enabled_v1';
+  static const _keyConsent = 'telemetry_consent_v1';
   static const _keyFirsts = 'telemetry_firsts_v1';
   static const _uuid = Uuid();
 
   static String _install = _uuid.v4();
   static final String session = _uuid.v4();
-  static bool _enabled = true;
+  static bool _enabled = false;
+  static bool _asked = false;
+
+  /// Noch keine Antwort auf die Frage nach der Nutzungsmessung?
+  static bool get needsDecision => !_asked;
   static bool get enabled => _enabled;
   static final Set<String> _firsts = {};
 
@@ -56,18 +64,34 @@ class Telemetry {
     await c.rpc('track_events', params: {'p_events': batch});
   }
 
-  /// Beim Start: Geräte-ID und Einstellung laden, Sender starten.
+  /// Beim Start: Antwort laden. Geräte-ID nur, wenn zugestimmt wurde.
   static Future<void> init() async {
+    final answer = await PreferencesStorage.loadJson(_keyConsent);
+    _asked = answer is bool;
+    _enabled = answer == true;
+    // Bis 26.12.2026 lief die Messung ohne Frage: alte Kennung entfernen
+    await PreferencesStorage.remove('telemetry_enabled_v1');
+    if (!_enabled) return _forget();
     final id = await PreferencesStorage.loadJson(_keyInstall);
     if (id is String && id.length == 36) {
       _install = id;
     } else {
       await PreferencesStorage.saveJson(_keyInstall, _install);
     }
-    final on = await PreferencesStorage.loadJson(_keyEnabled);
-    _enabled = on is! bool || on;
     final firsts = await PreferencesStorage.loadJson(_keyFirsts);
     if (firsts is List) _firsts.addAll(firsts.whereType<String>());
+    _start();
+  }
+
+  static Future<void> _forget() async {
+    _queue.clear();
+    _firsts.clear();
+    _install = _uuid.v4();
+    await PreferencesStorage.remove(_keyInstall);
+    await PreferencesStorage.remove(_keyFirsts);
+  }
+
+  static void _start() {
     _timer ??= Timer.periodic(const Duration(seconds: 15), (_) => unawaited(flush()));
     _lifecycle ??= AppLifecycleListener(
       onHide: () => unawaited(flush()),
@@ -76,9 +100,12 @@ class Telemetry {
   }
 
   static Future<void> setEnabled(bool on) async {
+    _asked = true;
     _enabled = on;
-    if (!on) _queue.clear();
-    await PreferencesStorage.saveJson(_keyEnabled, on);
+    await PreferencesStorage.saveJson(_keyConsent, on);
+    if (!on) return _forget();
+    await PreferencesStorage.saveJson(_keyInstall, _install);
+    _start();
   }
 
   /// Ein Ereignis. [props]: nur kleine Werte (Zahlen, kurze Codes), kein Freitext.
@@ -142,6 +169,7 @@ class Telemetry {
     _queue.clear();
     _firsts.clear();
     _enabled = true;
+    _asked = true;
     currentScreen = null;
     sink = _supabaseSink;
   }

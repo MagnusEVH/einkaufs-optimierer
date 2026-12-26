@@ -131,8 +131,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           FilledButton(key: const Key('start_guest'), onPressed: guest, child: const Text('Liste anlegen')),
         const SizedBox(height: AppSpace.m),
         const Text(
-          'Konto anlegen geht mit einem Einladungscode aus einem Haushalt. '
-          'Die App zählt anonym, welche Bildschirme genutzt werden (abschaltbar im Profil).',
+          'Konto anlegen geht mit einem Einladungscode aus einem Haushalt.',
           textAlign: TextAlign.center,
           style: AppText.tiny,
         ),

@@ -53,6 +53,8 @@ jobs:
         run: |
           cd app
           flutter pub get
+          # Passen die eigenen Schriften noch zur Engine? (nach Flutter-Updates neu holen)
+          node tool/web_fonts/holen.js --pruefen
           # Fehler und Warnungen stoppen den Merge, Hinweise (info) nicht
           flutter analyze --no-fatal-infos
           flutter test
@@ -84,7 +86,7 @@ jobs:
           # Versionsanzeige im Profil und Hinweis "Neue Version da" (build.json)
           BUILD_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           BUILD_TIME=$(TZ=Europe/Berlin date '+%d.%m. %H:%M')
-          flutter build web --release --wasm --base-href "/${REPO_NAME}/" \
+          flutter build web --release --wasm --no-web-resources-cdn --base-href "/${REPO_NAME}/" \
             --dart-define=BUILD_SHA="${BUILD_SHA}" \
             --dart-define=BUILD_TIME="${BUILD_TIME}" \
             --dart-define=CARTO_API_KEY=${{ secrets.CARTO_API_KEY }} \

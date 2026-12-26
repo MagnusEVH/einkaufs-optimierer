@@ -6,16 +6,16 @@
  *   keine Version, aus dem Cache käme sonst nach einem Deploy noch die alte
  *   App (so lief nach PR #28 die alte Suche weiter). Der Download bleibt klein:
  *   Der Browser fragt per ETag nach und bekommt "304 unverändert".
- * - Engine und Schriften von den CDNs: URLs enthalten die Version, also sofort
- *   aus dem Cache. Ab dem zweiten Start entfallen mehrere MB.
- * - Nichts wird an Dritte gesendet; zwischengespeichert werden nur GET-Antworten.
+ * - Schriften und Texterkennung (fonts/, vendor/): ändern ihren Inhalt nie,
+ *   also sofort aus dem Cache.
+ * - Nichts kommt von Dritten und nichts geht an Dritte; zwischengespeichert werden nur GET-Antworten.
  */
 'use strict';
 
-const CACHE = 'eo-v5';
+const CACHE = 'eo-v6';
 const SHELL_TIMEOUT_MS = 3000;
-// Flutter-Engine und Schriften kommen von Google-CDNs, URLs enthalten die Version
-const CDN_HOSTS = ['www.gstatic.com', 'fonts.gstatic.com', 'fonts.googleapis.com', 'cdn.jsdelivr.net'];
+// Ordner mit fester Version (neue Version = neuer Dateiname oder neuer CACHE)
+const FIXED = /\/(fonts|vendor)\//;
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -55,7 +55,7 @@ async function networkFirst(request, timeoutMs) {
   }
 }
 
-// Versionierte CDN-URLs ändern ihren Inhalt nie: Cache zuerst.
+// Dateien mit fester Version ändern ihren Inhalt nie: Cache zuerst.
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
@@ -69,12 +69,11 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  const sameOrigin = url.origin === self.location.origin;
-  if (!sameOrigin && !CDN_HOSTS.includes(url.hostname)) return; // Karten-Kacheln, APIs: nicht anfassen
+  if (url.origin !== self.location.origin) return; // Karten-Kacheln, APIs: nicht anfassen
   if (url.pathname.endsWith('/build.json')) return; // Versionsprüfung: immer frisch, nicht speichern
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, SHELL_TIMEOUT_MS));
     return;
   }
-  event.respondWith(sameOrigin ? networkFirst(request) : cacheFirst(request));
+  event.respondWith(FIXED.test(url.pathname) ? cacheFirst(request) : networkFirst(request));
 });

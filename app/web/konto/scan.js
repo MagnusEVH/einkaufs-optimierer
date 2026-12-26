@@ -13,7 +13,8 @@
  */
 (function (root) {
   'use strict';
-  var TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  // Vom eigenen Server (web/vendor/), nichts kommt von Dritten
+  function vendor(file) { return new URL('vendor/tesseract' + file, document.baseURI).href; }
   // Unter dieser Sicherheit (0–100) ist eine Zeile meist Rauschen oder Handschrift
   var MIN_CONFIDENCE = 45;
   // … außer ein Wort darin ist sicher erkannt
@@ -72,7 +73,7 @@
     if (root.Tesseract) return Promise.resolve(root.Tesseract);
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = TESSERACT_URL;
+      s.src = vendor('/tesseract.min.js');
       s.onload = function () { resolve(root.Tesseract); };
       s.onerror = function () { reject(new Error('Texterkennung konnte nicht geladen werden (Internet nötig)')); };
       document.head.appendChild(s);
@@ -104,7 +105,7 @@
 
   async function recognize(image) {
     var T = await loadTesseract();
-    var worker = await T.createWorker('deu', 1);
+    var worker = await T.createWorker('deu', 1, { workerPath: vendor('/worker.min.js'), corePath: vendor(''), langPath: vendor('') });
     try {
       return (await worker.recognize(image)).data;
     } finally {

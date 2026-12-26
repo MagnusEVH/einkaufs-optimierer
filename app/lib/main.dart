@@ -26,6 +26,7 @@ import 'features/account/username_prompt.dart';
 import 'features/expenses/expenses_screen.dart';
 import 'features/my_apps/balance_scan_flow.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/profile/consent_prompt.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/shopping_list/shopping_list_screen.dart';
 import 'features/stores_map/stores_screen.dart';
@@ -48,7 +49,7 @@ void main() async {
     StoreDirectory.load(), // Verzeichnis der Ladenkacheln (ganz Deutschland, OSM); Läden je Ausschnitt
     MyPlacesService.load(), // Zuhause/Arbeit (nur lokal)
     LoyaltyService.load(),
-    Telemetry.init(), // Nutzungsdaten fürs Entwickler-Dashboard (abschaltbar)
+    Telemetry.init(), // Nutzungsdaten fürs Entwickler-Dashboard (nur mit Zustimmung)
   ]);
 
   // Angebote vom Übernehmen-Knopf (#import=…), nach dem Katalog für die Zuordnung
@@ -282,6 +283,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   void initState() {
     super.initState();
     _username.start(() => context);
+    // Einmalige Frage zur Nutzungsmessung (nur mit Server, sonst wird nie gesendet)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) askTelemetryConsent(context);
+    });
     AppTab.current.addListener(_onTabChanged);
     if (_currentIndex < _tabScreens.length) Telemetry.screen(_tabScreens[_currentIndex]);
     _lifecycle = AppLifecycleListener(onResume: _onResume);

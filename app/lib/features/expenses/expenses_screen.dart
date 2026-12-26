@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/purchase.dart';
 import '../../core/services/app_links.dart';
+import '../../core/services/expense_export.dart';
 import '../../core/services/expense_service.dart';
 import '../../core/services/expense_stats.dart';
 import '../../core/services/expense_rights.dart';
@@ -18,6 +19,7 @@ import '../../core/services/item_icons.dart';
 import '../../core/services/participant_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../export/export_sheet.dart';
 import 'group_balance.dart';
 import 'group_overview.dart';
 import 'split_screen.dart';
@@ -55,6 +57,36 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     return '${d > 0 ? '+' : '−'}${euro(d.abs())} gegenüber ${prev.name}';
   }
 
+  /// Auszug fürs gerade gezeigte Buch. Bei Gruppen mit Namen, sonst stünden dort IDs.
+  Future<void> _export(List<Purchase> all, Household? group) async {
+    var people = const <Participant>[];
+    if (group != null) {
+      try {
+        people = await ref.read(participantsProvider(group.id).future);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Die Namen der Gruppe laden gerade nicht. Prüfe die Verbindung.')),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    final names = {for (final p in people) p.id: p.label};
+    await showExpenseExportSheet(context, month: _month, report: (range) {
+      final inRange = all.where((p) => range.contains(p.boughtOn));
+      return ExpenseReport(
+        book: group?.name ?? 'Meine Ausgaben',
+        range: range,
+        purchases: all,
+        names: names,
+        persons: group == null
+            ? const []
+            : [for (final t in groupTotals(inRange)) PersonLine(names[t.id] ?? 'Unbekannt', t.paid, t.share)],
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(expensesProvider);
@@ -70,6 +102,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       appBar: AppBar(
         title: const Text('Ausgaben'),
         actions: [
+          IconButton(
+            key: const Key('expenses-export'),
+            tooltip: 'Auszug erstellen',
+            icon: const Icon(Icons.ios_share_rounded),
+            onPressed: state.loaded ? () => _export(all, book == null ? null : households.firstWhere((h) => h.id == book)) : null,
+          ),
           PopupMenuButton<String>(
             key: const Key('expenses-menu'),
             onSelected: (v) async {
