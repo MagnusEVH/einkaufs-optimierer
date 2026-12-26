@@ -367,10 +367,10 @@ Future<void> showInviteCode(BuildContext context,
   // Konto, ob man beitreten will). Der Code steht als Ersatz dabei.
   final link = SupabaseService.inviteLink(code);
   final text = household == null
-      ? 'Ich lade dich zu Korbi ein (Einkaufsliste mit Preisvergleich): $link\n'
+      ? 'Ich lade dich zu Korbster ein (Einkaufsliste mit Preisvergleich): $link\n'
           'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
           'Code, falls gefragt: $code'
-      : 'Einladung in die Gruppe "$household" bei Korbi: $link\n'
+      : 'Einladung in die Gruppe "$household" bei Korbster: $link\n'
           'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
           'Code, falls gefragt: $code';
   final who = household == null

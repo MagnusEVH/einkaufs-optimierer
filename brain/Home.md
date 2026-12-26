@@ -2,12 +2,12 @@
 type: home
 aktualisiert: 2026-12-26
 ---
-# 🧠 Korbi (Einkaufs-Optimierer) – Zweites Gehirn
+# 🧠 Korbster (Einkaufs-Optimierer) – Zweites Gehirn
 
 Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [[Arbeitsablauf]]
 
 ## Aktueller Stand
-- **Kurz (26.12.2026):** Korbi ist live auf GitHub Pages, mit Konten, Gruppen und gemeinsamer Liste über Supabase. Ohne Zugangsdaten im Build läuft die App weiter im Demo-Modus (Entwicklung). Größte Lücken: echte Preise, Alltagstests, Impressum und Datenschutz.
+- **Kurz (26.12.2026):** Korbster ist live auf GitHub Pages, mit Konten, Gruppen und gemeinsamer Liste über Supabase. Ohne Zugangsdaten im Build läuft die App weiter im Demo-Modus (Entwicklung). Größte Lücken: echte Preise, Alltagstests, Impressum und Datenschutz.
 - Ab hier Verlauf, älteste Punkte zuerst. Ältere Zeilen beschreiben den damaligen Stand.
 - Texte als Demo gekennzeichnet, Kartenlizenz-Hinweis da, Cockpit nur im Debug-Build (PR #11, gemergt).
 - Optimierer rechnet korrekt (Umkreis, Fahrtkosten, keine Pauschalpreise), Review-Sonden als Tests, Rückfrage bei Freitext, Liste und Einstellungen werden gespeichert (PR #12, gemergt).
@@ -61,8 +61,9 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Liste kennt 788 Alltagsartikel (Klöße, Fleischteile, Wurst, Regionales), Vorschläge genauer, falsche Preise bei ähnlichen Namen weg (PR #90, live)
 - **Die App heißt Korbi:** neues Logo (zwinkernder Korb), Icons, Startbild, Farben Marineblau und Elfenbein statt Grün (PR #92, live): [[2026-12-26 App heißt Korbi]]
 - Korbi springt beim Start aus dem Wagen und zwinkert, runder Schriftzug, glatte Kanten, eigene Icons für Nudelsorten (PR #93, gemergt)
-- Datenschutz: Nutzungsmessung nur mit Zustimmung, keine Dateien mehr von Google oder jsDelivr, Löschfristen nach Zeitplan. Neu: Ausgaben-Auszug (PDF, Tabelle) und „Meine Daten herunterladen“ (Branch `claude/datenschutz-und-export`)
-- Letzte Session: [[2026-12-26 Datenschutz und Auszüge]]
+- Datenschutz: Nutzungsmessung nur mit Zustimmung, keine Dateien mehr von Google oder jsDelivr, Löschfristen nach Zeitplan. Neu: Ausgaben-Auszug (PDF, Tabelle) und „Meine Daten herunterladen“ (PR #96, live, Migration eingespielt)
+- **Neuer Name Korbster** statt Korbi: Schriftzug, Startbild, alle Texte (Branch `claude/korbster`): [[2026-12-26 App heißt Korbster]]
+- Letzte Session: [[2026-12-26 App heißt Korbster]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – mittel, in Arbeit (live, offen nur noch das Backup)

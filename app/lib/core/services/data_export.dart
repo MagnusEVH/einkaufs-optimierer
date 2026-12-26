@@ -40,7 +40,7 @@ class DataExport {
   }
 
   Uint8List toJsonFile() => utf8.encode(const JsonEncoder.withIndent('  ').convert({
-        'app': 'Korbi',
+        'app': 'Korbster',
         'erstellt_am': createdAt.toIso8601String(),
         'auf_diesem_geraet': device,
         if (account != null) 'im_konto': account,
@@ -74,7 +74,7 @@ class DataExport {
     pw.Widget facts(List<List<String>> rows) =>
         s.table(['Angabe', 'Gespeichert'], rows, widths: const {0: pw.FlexColumnWidth(2), 1: pw.FlexColumnWidth(3)});
 
-    final doc = pw.Document(title: 'Meine Daten', creator: 'Korbi');
+    final doc = pw.Document(title: 'Meine Daten', creator: 'Korbster');
     doc.addPage(s.page(
       title: 'Meine Daten',
       subtitle: a == null ? 'Ohne Konto, nur dieses Gerät' : '${(a['konto'] as Map?)?['email'] ?? ''}',

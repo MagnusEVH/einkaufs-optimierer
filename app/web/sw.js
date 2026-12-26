@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const CACHE = 'eo-v6';
+const CACHE = 'eo-v7';
 const SHELL_TIMEOUT_MS = 3000;
 // Ordner mit fester Version (neue Version = neuer Dateiname oder neuer CACHE)
 const FIXED = /\/(fonts|vendor)\//;

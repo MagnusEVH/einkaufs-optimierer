@@ -317,7 +317,7 @@
   function run() {
     var chain = TEST ? TEST.chain : chainOf(location.hostname.replace(/^www\./, ''));
     if (!chain) {
-      alert('Korbi: Diese Seite gehört zu keiner unterstützten Kette.');
+      alert('Korbster: Diese Seite gehört zu keiner unterstützten Kette.');
       return null;
     }
 
@@ -393,7 +393,7 @@
       return payload;
     }
     if (offers.length === 0) {
-      alert('Korbi: Keine Angebote erkannt. Tipp: Erst ganz nach unten scrollen, damit alle Angebote geladen sind.');
+      alert('Korbster: Keine Angebote erkannt. Tipp: Erst ganz nach unten scrollen, damit alle Angebote geladen sind.');
       return null;
     }
     var url = APP_URL + '#import=' + toBase64Url(JSON.stringify(payload));

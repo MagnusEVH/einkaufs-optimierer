@@ -10,7 +10,7 @@ import '../../core/services/preferences_storage.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/services/telemetry.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/korbi_logo.dart';
+import '../../core/widgets/korbster_logo.dart';
 import '../../main.dart';
 import '../account/account_screen.dart';
 
@@ -78,7 +78,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       children: [
                         const Spacer(),
                         Center(
-                          child: KorbiLogo(key: const Key('start_crest'), height: crestHeight),
+                          child: KorbsterLogo(key: const Key('start_crest'), height: crestHeight),
                         ),
                         Expanded(flex: 2, child: _below()),
                       ],
@@ -104,7 +104,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpace.xl),
-        Center(child: const KorbiLogo.word(height: 50)),
+        Center(child: const KorbsterLogo.word(height: 50)),
         const SizedBox(height: AppSpace.l),
         const Text(
           'Gemeinsame Einkaufsliste, aufgeteilt auf die günstigsten Märkte in deiner Nähe.',

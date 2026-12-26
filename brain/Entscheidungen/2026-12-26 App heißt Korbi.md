@@ -1,6 +1,6 @@
 ---
 type: entscheidung
-status: gilt
+status: ersetzt
 datum: 2026-12-26
 ---
 
@@ -16,3 +16,5 @@ datum: 2026-12-26
 - Repo, Adresse, Datenbank und Schlüssel im Browser behalten den alten Namen, damit nichts verloren geht und Links weiter gehen.
 - Der Schriftzug liegt als Umriss vor, keine Schriftdatei in der App.
 - Markenregister und Internetadressen sind noch nicht geprüft.
+
+> Name ersetzt durch [[2026-12-26 Name Korbster]]. Korb und Farben gelten weiter.
