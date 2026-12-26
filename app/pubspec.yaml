@@ -39,3 +39,4 @@ flutter:
     - assets/stores/
     - assets/brands_off.json
     - assets/branding/
+    - assets/item_icons/
