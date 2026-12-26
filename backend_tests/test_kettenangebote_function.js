@@ -15,22 +15,23 @@ const SRC = path.join(__dirname, '..', 'supabase', 'functions', 'kettenangebote'
 const NOW = new Date('2026-12-18T05:15:00Z');
 
 // Attrappe für den Supabase-Client: zeichnet jede Abfrage auf.
-function fakeDb({ recentRuns = 0, failDelete = false } = {}) {
+// runs = Läufe der letzten 20 h; raced = Lauf, der zwischen Prüfen und Eintragen dazukam.
+function fakeDb({ runs = [], raced = null, failUpsert = false, failLog = false } = {}) {
   const ops = [];
+  let selects = 0;
   const from = (table) => {
     const op = { table, kind: null, filters: [], payload: null };
     ops.push(op);
     const result = () => {
-      if (op.kind === 'select') return { count: recentRuns, data: null, error: null };
+      if (op.kind === 'select') return failLog ? { data: null, error: { message: 'x' } } : { data: selects++ && raced ? [...runs, raced] : runs, error: null };
       if (op.kind === 'insert' && op.single) return { data: { id: 7 }, error: null };
-      if (op.kind === 'delete' && failDelete && table === 'chain_offers' && op.filters.some((f) => f[0] === 'eq')) {
-        return { error: { message: 'nope' } };
-      }
+      if (op.kind === 'upsert' && failUpsert) return { error: { message: 'nope' } };
       return { data: null, error: null };
     };
     const b = {
       select(_c, _o) { if (!op.kind) op.kind = 'select'; return b; },
       insert(p) { op.kind = 'insert'; op.payload = p; return b; },
+      upsert(p, o) { op.kind = 'upsert'; op.payload = p; op.options = o; return b; },
       update(p) { op.kind = 'update'; op.payload = p; return b; },
       delete() { op.kind = 'delete'; return b; },
       eq(c, v) { op.filters.push(['eq', c, v]); return b; },
@@ -113,11 +114,50 @@ const page = (products, total) => new Response(JSON.stringify({ total, page: 1, 
     assert.ok(!JSON.stringify(r.body).includes('SECRET-KEY'), 'Key nicht in der Antwort');
   });
 
-  await t('Drossel: Lauf in den letzten 20 h → nichts abfragen', async () => {
-    const f = await load({ db: fakeDb({ recentRuns: 1 }), fetchImpl: () => page([], 0) });
-    const r = await f.call({ mode: 'sync' });
-    assert.deepStrictEqual(r.body, { skipped: true, reason: 'ran recently' });
+  const run = (id, minutesAgo, note, counts = {}) => ({ id, at: new Date(NOW - minutesAgo * 60_000).toISOString(), note, counts });
+
+  await t('Drossel: nur Erfolg sperrt 20 h, Fehler 30 min, höchstens 3 Fehlversuche', async () => {
+    const reason = async (runs, raced) => {
+      const f = await load({ db: fakeDb({ runs, raced }), fetchImpl: () => page([product(1)], 1) });
+      const r = await f.call({ mode: 'sync' });
+      if (r.body.skipped) assert.strictEqual(f.calls.length, 0);
+      return r.body.skipped ? r.body.reason : 'lief';
+    };
+    assert.strictEqual(await reason([run(1, 600, null)]), 'ran recently');
+    assert.strictEqual(await reason([run(1, 29, 'aldi_sued: HTTP 500')]), 'retry later');
+    assert.strictEqual(await reason([run(1, 31, 'aldi_sued: HTTP 500')]), 'lief');
+    assert.strictEqual(await reason([run(1, 31, 'running')]), 'lief', 'abgebrochener Lauf sperrt nicht 20 h');
+    assert.strictEqual(await reason([run(1, 300, 'x'), run(2, 200, 'running'), run(3, 100, 'x')]), 'too many failures');
+    assert.strictEqual(await reason([1, 2, 3, 4, 5].map((i) => run(i, 100 * i, 'weiter: penny'))), 'lief');
+    assert.strictEqual(await reason([1, 2, 3, 4, 5, 6].map((i) => run(i, 100 * i, 'weiter: penny'))), 'too many runs');
+    assert.strictEqual(await reason([], run(6, 0, 'running')), 'retry later', 'gleichzeitiger Anstoß');
+    assert.strictEqual(await reason([], run(8, 0, 'running')), 'lief', 'der spätere der beiden weicht');
+  });
+
+  await t('Protokoll nicht lesbar: kein Abruf (sonst ohne Drossel)', async () => {
+    const f = await load({ db: fakeDb({ failLog: true }), fetchImpl: () => page([], 0) });
+    assert.strictEqual((await f.call({ mode: 'sync' })).status, 500);
     assert.strictEqual(f.calls.length, 0);
+  });
+
+  await t('Wiederholung holt nur die fehlenden Ketten', async () => {
+    const f = await load({ apiKey: 'K', db: fakeDb({ runs: [run(1, 90, 'penny: HTTP 500', { aldi_sued: 5, aldi_nord: 3, netto_de: 0 })] }), fetchImpl: () => page([product(1)], 1) });
+    const r = await f.call({ mode: 'sync' });
+    assert.deepStrictEqual(Object.keys(r.body.counts), ['penny', 'denns']);
+    assert.strictEqual(f.calls.length, 2);
+  });
+
+  await t('Zeitbudget: Rest beim nächsten Lauf, ohne Fehler', async () => {
+    const db = fakeDb();
+    const real = Date.now;
+    let clock = 0;
+    const f = await load({ apiKey: 'K', db, fetchImpl: () => { clock += 40_000; return page([product(1)], 1); } });
+    Date.now = () => clock;
+    let r;
+    try { r = await f.call({ mode: 'sync' }); } finally { Date.now = real; }
+    assert.deepStrictEqual(r.body.remaining, ['penny', 'netto_de', 'denns']);
+    assert.deepStrictEqual(r.body.problems, []);
+    assert.strictEqual(db.ops.find((o) => o.kind === 'update').payload.note, 'weiter: penny, netto_de, denns');
   });
 
   await t('Blättern bis total erreicht, Doppelte nur einmal', async () => {
@@ -144,15 +184,16 @@ const page = (products, total) => new Response(JSON.stringify({ total, page: 1, 
     assert.strictEqual(f.mod.toRow(product(5, { price: -1 }), 'aldi_sued', '2026-12-18').price_cents, null, 'negativer Preis');
   });
 
-  await t('Ersetzen je Kette, danach Aufräumen älter als 24 h, Lauf protokolliert', async () => {
+  await t('Aufräumen älter als 24 h, je Kette erst schreiben, dann Veraltetes löschen, Lauf protokolliert', async () => {
     const db = fakeDb();
     const f = await load({ db, fetchImpl: () => page([product(1)], 1) });
     await f.call({ mode: 'sync' });
     const offers = db.ops.filter((o) => o.table === 'chain_offers');
-    assert.deepStrictEqual(offers.map((o) => o.kind), ['delete', 'insert', 'delete']);
-    assert.deepStrictEqual(offers[0].filters, [['eq', 'retailer', 'aldi_sued']]);
+    assert.deepStrictEqual(offers.map((o) => o.kind), ['delete', 'upsert', 'delete']);
+    assert.deepStrictEqual(offers[0].filters, [['lt', 'fetched_at', '2026-12-17T05:15:00.000Z']]);
     assert.strictEqual(offers[1].payload[0].fetched_at, NOW.toISOString());
-    assert.deepStrictEqual(offers[2].filters, [['lt', 'fetched_at', '2026-12-17T05:15:00.000Z']]);
+    assert.deepStrictEqual(offers[1].options, { onConflict: 'id' });
+    assert.deepStrictEqual(offers[2].filters, [['eq', 'retailer', 'aldi_sued'], ['lt', 'fetched_at', NOW.toISOString()]]);
     const upd = db.ops.find((o) => o.table === 'chain_offer_runs' && o.kind === 'update');
     assert.deepStrictEqual(upd.payload, { counts: { aldi_sued: 1 }, note: null });
   });
@@ -168,12 +209,12 @@ const page = (products, total) => new Response(JSON.stringify({ total, page: 1, 
     assert.deepStrictEqual(offers[0].filters[0][0], 'lt');
   });
 
-  await t('Löschen scheitert: kein Einfügen, Fehler gemeldet', async () => {
-    const db = fakeDb({ failDelete: true });
+  await t('Schreiben scheitert: alter Stand bleibt, Fehler gemeldet', async () => {
+    const db = fakeDb({ failUpsert: true });
     const f = await load({ db, fetchImpl: () => page([product(1)], 1) });
     const r = await f.call({ mode: 'sync' });
-    assert.deepStrictEqual(r.body.problems, ['aldi_sued: delete failed']);
-    assert.ok(!db.ops.some((o) => o.table === 'chain_offers' && o.kind === 'insert'));
+    assert.deepStrictEqual(r.body.problems, ['aldi_sued: upsert failed']);
+    assert.ok(!db.ops.some((o) => o.table === 'chain_offers' && o.kind === 'delete' && o.filters.some((x) => x[0] === 'eq')));
   });
 
   await t('Unbekannter Modus 400, GET 405, OPTIONS ok', async () => {

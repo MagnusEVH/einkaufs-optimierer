@@ -4,8 +4,9 @@
 // (https://www.prijsprofeet.de/en/api) und legt sie in public.chain_offers ab.
 //
 //   { mode: "sync" }   (GitHub Action jeden Morgen, ohne Konto)
-//     Läuft höchstens einmal in 20 Stunden; jeder weitere Aufruf tut nichts.
-//     Darum braucht der Anstoß keinen geheimen Schlüssel.
+//     Nach einem erfolgreichen Lauf 20 Stunden Ruhe. Nach einem Fehler neuer
+//     Versuch frühestens nach 30 Minuten (nur die fehlenden Ketten), höchstens
+//     3 Fehlversuche in 20 h. Darum braucht der Anstoß kein Geheimnis.
 //
 // Ketten: ohne Key nur ALDI Süd. Mit dem kostenlosen Key (Secret
 // PRIJSPROFEET_API_KEY, Edge Functions → Secrets) zusätzlich ALDI Nord,
@@ -32,8 +33,12 @@ export const FREE_RETAILERS = ['aldi_sued'];
 export const KEY_RETAILERS = ['aldi_nord', 'penny', 'netto_de', 'denns'];
 const PAGE_SIZE = 100;
 const MAX_PAGES = 30; // Sicherung: höchstens 3.000 Angebote je Kette
-const SYNC_GAP_HOURS = 20;
+const RUN_GAP_HOURS = 20; // nach einem erfolgreichen Lauf
+const RETRY_MINUTES = 30; // nach einem Fehler oder unfertigen Lauf
+const MAX_FAILS = 3; // Fehlversuche in 20 h
+const MAX_RUNS = 6; // Läufe in 20 h, auch unfertige ohne Fehler
 const TIMEOUT_MS = 15_000;
+const BUDGET_MS = 75_000; // danach kein neuer Abruf (Grenze der Plattform: 150 s)
 // Ohne Key 30 Abrufe/min je IP, mit Key 150/min: Pause zwischen den Seiten
 const PAUSE_MS_FREE = 2_500;
 const PAUSE_MS_KEY = 600;
@@ -109,10 +114,11 @@ export function toRow(p: Product, retailer: string, today: string) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchRetailer(retailer: string, apiKey: string | null, pause: number) {
+async function fetchRetailer(retailer: string, apiKey: string | null, pause: number, deadline: number) {
   const items: Product[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     if (page > 1 && pause > 0) await sleep(pause);
+    if (page > 1 && Date.now() > deadline) throw new Error(`${retailer}: time budget`);
     const headers: Record<string, string> = { 'User-Agent': UA, Accept: 'application/json' };
     if (apiKey) headers['X-API-Key'] = apiKey;
     const res = await fetch(`${API}?retailer=${retailer}&page=${page}&page_size=${PAGE_SIZE}`, {
@@ -121,7 +127,8 @@ async function fetchRetailer(retailer: string, apiKey: string | null, pause: num
     });
     if (!res.ok) throw new Error(`${retailer}: HTTP ${res.status}`);
     const data = await res.json();
-    const products: Product[] = Array.isArray(data?.products) ? data.products : [];
+    if (!Array.isArray(data?.products)) throw new Error(`${retailer}: unknown format`);
+    const products: Product[] = data.products;
     items.push(...products);
     const total = typeof data?.total === 'number' ? data.total : 0;
     if (products.length < PAGE_SIZE || items.length >= total) break;
@@ -129,33 +136,80 @@ async function fetchRetailer(retailer: string, apiKey: string | null, pause: num
   return items;
 }
 
-async function sync(db: SupabaseClient, now: Date, pauseOverride?: number) {
-  const since = new Date(now.getTime() - SYNC_GAP_HOURS * 3600_000).toISOString();
-  const { count } = await db.from('chain_offer_runs').select('id', { count: 'exact', head: true }).gte('at', since);
-  if ((count ?? 0) > 0) return json({ skipped: true, reason: 'ran recently' });
+type Run = { id: number; at: string; note: string | null; counts: Record<string, number> | null };
 
-  const { data: run } = await db.from('chain_offer_runs').insert({ at: now.toISOString() }).select('id').single();
+/**
+ * Darf jetzt ein Lauf starten? note = null heißt Erfolg, "weiter: …" heißt
+ * ohne Fehler, aber noch nicht fertig, alles andere Fehler (auch "running":
+ * abgebrochen). Gleiche Regel in allen drei Preisfunktionen.
+ */
+export function skipReason(runs: Run[], now: Date): string | null {
+  if (runs.some((r) => r.note === null)) return 'ran recently';
+  if (runs.some((r) => now.getTime() - Date.parse(r.at) < RETRY_MINUTES * 60_000)) return 'retry later';
+  if (runs.filter((r) => !r.note!.startsWith('weiter: ')).length >= MAX_FAILS) return 'too many failures';
+  if (runs.length >= MAX_RUNS) return 'too many runs';
+  return null;
+}
+
+/** Lauf eintragen, danach noch einmal prüfen (zwei Anstöße gleichzeitig). */
+async function claimRun(db: SupabaseClient, now: Date): Promise<{ id: number; earlier: Run[] } | { skip: string }> {
+  const since = new Date(now.getTime() - RUN_GAP_HOURS * 3600_000).toISOString();
+  const recent = async () => {
+    const { data, error } = await db.from('chain_offer_runs').select('id, at, note, counts').gte('at', since);
+    if (error) throw new Error('run log not readable');
+    return (data ?? []) as Run[];
+  };
+  const earlier = await recent();
+  const reason = skipReason(earlier, now);
+  if (reason) return { skip: reason };
+  const { data, error } = await db.from('chain_offer_runs').insert({ at: now.toISOString(), note: 'running' }).select('id').single();
+  if (error || !data) throw new Error('run log not writable');
+  const raced = skipReason((await recent()).filter((r) => r.id < data.id), now);
+  if (!raced) return { id: data.id, earlier };
+  await db.from('chain_offer_runs').delete().eq('id', data.id);
+  return { skip: raced };
+}
+
+async function sync(db: SupabaseClient, now: Date, pauseOverride?: number) {
+  // Bedingung PrijsProfeet: höchstens 24 h zwischenspeichern, auch wenn der
+  // Lauf übersprungen wird oder scheitert
+  const stale = new Date(now.getTime() - 24 * 3600_000).toISOString();
+  const cleaned = await db.from('chain_offers').delete().lt('fetched_at', stale);
+
+  const run = await claimRun(db, now);
+  if ('skip' in run) return json({ skipped: true, reason: run.skip });
+
+  const deadline = Date.now() + BUDGET_MS;
   const apiKey = Deno.env.get('PRIJSPROFEET_API_KEY') || null;
-  const retailers = apiKey ? [...FREE_RETAILERS, ...KEY_RETAILERS] : FREE_RETAILERS;
+  // Wiederholung: Ketten, die in diesem Zeitraum schon geklappt haben, auslassen
+  const finished = new Set(run.earlier.flatMap((r) => Object.keys(r.counts ?? {})));
+  const retailers = (apiKey ? [...FREE_RETAILERS, ...KEY_RETAILERS] : FREE_RETAILERS).filter((r) => !finished.has(r));
   const pause = pauseOverride ?? (apiKey ? PAUSE_MS_KEY : PAUSE_MS_FREE);
   const today = now.toISOString().slice(0, 10);
   const counts: Record<string, number> = {};
-  const problems: string[] = [];
+  const problems: string[] = cleaned.error ? ['cleanup failed'] : [];
+  const remaining: string[] = [];
 
   for (const retailer of retailers) {
+    if (Date.now() > deadline) {
+      remaining.push(retailer);
+      continue;
+    }
     try {
-      const rows = (await fetchRetailer(retailer, apiKey, pause))
+      const rows = (await fetchRetailer(retailer, apiKey, pause, deadline))
         .map((p) => toRow(p, retailer, today))
         .filter((r): r is NonNullable<typeof r> => r !== null);
       // doppelte IDs (gleiche Aktion auf mehreren Seiten) nur einmal
       const unique = [...new Map(rows.map((r) => [r.id, { ...r, fetched_at: now.toISOString() }])).values()];
-      // Erst nach erfolgreichem Abruf ersetzen; bei Fehlern bleiben alte Zeilen
-      // stehen und verschwinden nach 24 h (Policy + Aufräumen unten)
-      const del = await db.from('chain_offers').delete().eq('retailer', retailer);
-      if (del.error) throw new Error(`${retailer}: delete failed`);
+      // Erst schreiben, dann Veraltetes dieser Kette löschen: Bei Fehlern bleibt
+      // der alte Stand stehen und verschwindet nach 24 h (Policy + Aufräumen)
       for (let i = 0; i < unique.length; i += 500) {
-        const ins = await db.from('chain_offers').insert(unique.slice(i, i + 500));
-        if (ins.error) throw new Error(`${retailer}: insert failed`);
+        const up = await db.from('chain_offers').upsert(unique.slice(i, i + 500), { onConflict: 'id' });
+        if (up.error) throw new Error(`${retailer}: upsert failed`);
+      }
+      if (unique.length) {
+        const del = await db.from('chain_offers').delete().eq('retailer', retailer).lt('fetched_at', now.toISOString());
+        if (del.error) throw new Error(`${retailer}: delete failed`);
       }
       counts[retailer] = unique.length;
     } catch (e) {
@@ -163,14 +217,10 @@ async function sync(db: SupabaseClient, now: Date, pauseOverride?: number) {
     }
   }
 
-  // Bedingung PrijsProfeet: höchstens 24 h zwischenspeichern
-  const stale = new Date(now.getTime() - 24 * 3600_000).toISOString();
-  await db.from('chain_offers').delete().lt('fetched_at', stale);
-
-  if (run?.id) {
-    await db.from('chain_offer_runs').update({ counts, note: problems.join('; ').slice(0, 300) || null }).eq('id', run.id);
-  }
-  return json({ counts, problems, keyed: Boolean(apiKey) });
+  const note = problems.join('; ').slice(0, 300) || (remaining.length ? `weiter: ${remaining.join(', ')}` : null);
+  const logged = await db.from('chain_offer_runs').update({ counts, note }).eq('id', run.id);
+  if (logged.error) problems.push('run log not writable');
+  return json({ counts, problems, remaining, keyed: Boolean(apiKey) });
 }
 
 export async function handle(req: Request, opts: { now?: Date; pause?: number } = {}) {

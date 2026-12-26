@@ -16,7 +16,7 @@ if (typeof stripTypeScriptTypes !== 'function') {
 const SRC = path.join(__dirname, '..', 'supabase', 'functions', 'angebotsmelder', 'index.ts');
 
 /** Supabase-Attrappe: zeichnet jeden Aufruf auf, Antworten je Tabelle + Art. */
-function fakeDb(watches) {
+function fakeDb(watches, runs = []) {
   const calls = [];
   const from = (table) => {
     const st = { table, op: 'select', args: [], filters: [] };
@@ -34,7 +34,7 @@ function fakeDb(watches) {
       then: (ok, fail) => {
         calls.push(st);
         let res = { data: null, error: null };
-        if (table === 'offer_melder_runs' && st.op === 'select') res = { count: 0, error: null };
+        if (table === 'offer_melder_runs' && st.op === 'select') res = { data: runs, error: null };
         if (table === 'offer_melder_runs' && st.op === 'insert') res = { data: { id: 7 }, error: null };
         if (table === 'offer_watches') res = { data: watches, error: null };
         return Promise.resolve(res).then(ok, fail);
@@ -115,8 +115,70 @@ const offer = {
   const days = (Date.now() - Date.parse(cutoff)) / 86400_000;
   assert.ok(days > 728 && days < 732, `Grenze ${cutoff} ist ~2 Jahre zurück`);
 
+  // --- Wiederholung und Drossel ---
+  const mg = (search) => {
+    const urls = [];
+    const impl = async (url) => {
+      const u = String(url);
+      if (u === 'https://www.marktguru.de/') return new Response(page);
+      urls.push(new URL(u).searchParams.get('q'));
+      return search(urls.length);
+    };
+    return { urls, impl };
+  };
+  const ok = () => new Response(JSON.stringify({ results: [] }));
+  const bad = () => new Response('x', { status: 500 });
+  const run = (minutesAgo, note, extra = {}) => ({ id: 1, at: new Date(Date.now() - minutesAgo * 60_000).toISOString(), note, requests: 0, done: null, ...extra });
+  const watch = (n) => Array.from({ length: n }, (_, i) => ({ brand: `Marke ${i}`, product: '*', zip: '55411' }));
+  const go = async (watches, runs, search) => {
+    const d = fakeDb(watches, runs);
+    const m = mg(search);
+    const r = await (await loadFunction(d, m.impl))({ mode: 'daily' });
+    const logs = d.calls.filter((c) => c.table === 'offer_melder_runs' && c.op === 'update');
+    return { body: await r.json(), status: r.status, urls: m.urls, log: logs.at(-1)?.args[0] };
+  };
+
+  for (const [runs, reason] of [
+    [[run(600, null)], 'ran recently'],
+    [[run(10, 'marktguru: HTTP 500 (1×)')], 'retry later'],
+    [[run(40, 'x'), run(100, 'running'), run(200, 'x')], 'too many failures'],
+  ]) {
+    const r = await go(watch(1), runs, ok);
+    assert.deepStrictEqual(r.body, { skipped: reason });
+    assert.strictEqual(r.urls.length, 0, 'keine Abfrage bei marktguru');
+  }
+
+  // Ein Ziel scheitert: Fehler ohne Marke und PLZ gemeldet, Erledigtes gemerkt
+  let r = await go(watch(3), [], (n) => (n === 2 ? bad() : ok()));
+  assert.deepStrictEqual(r.body.problems, ['marktguru: HTTP 500 (1×)']);
+  assert.deepStrictEqual(r.log.done, ['Marke 0|55411', 'Marke 2|55411']);
+  assert.ok(!JSON.stringify(r.body).includes('55411'), 'öffentliche Antwort ohne PLZ');
+  // Wiederholung fragt nur das Fehlende ab
+  r = await go(watch(3), [run(45, r.log.note, { requests: 3, done: r.log.done })], ok);
+  assert.deepStrictEqual(r.urls, ['Marke 1']);
+  assert.strictEqual(r.log.note, null);
+
+  // marktguru gestört: nach 3 Fehlern in Folge Schluss
+  r = await go(watch(20), [], bad);
+  assert.strictEqual(r.urls.length, 3);
+  assert.strictEqual(r.log.note, 'marktguru: HTTP 500 (3×)');
+
+  // Tagesmenge bleibt 200, auch über Wiederholungen
+  r = await go(watch(250), [run(45, 'x', { requests: 195, done: watch(190).map((w) => `${w.brand}|${w.zip}`) })], ok);
+  assert.strictEqual(r.urls.length, 5);
+  assert.strictEqual(r.log.note, null, 'für heute fertig');
+
+  // Zeitbudget: Rest beim nächsten Anstoß, kein Fehler
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  r = await go(watch(10), [], () => { clock += 20_000; return ok(); });
+  Date.now = realNow;
+  assert.strictEqual(r.urls.length, 4);
+  assert.deepStrictEqual([r.body.remaining, r.body.problems, r.log.note], [6, [], 'weiter: 6 offen']);
+
   globalThis.setTimeout = realTimeout;
-  console.log('✅ test_angebotsmelder_function: Preisverlauf wird angehängt, Aufräumen nach 2 Jahren');
+  console.log('✅ test_angebotsmelder_function: Preisverlauf wird angehängt, Aufräumen nach 2 Jahren, Wiederholung nur für Fehlendes');
 })().catch((e) => {
   console.error('❌ test_angebotsmelder_function:', e);
   process.exit(1);
