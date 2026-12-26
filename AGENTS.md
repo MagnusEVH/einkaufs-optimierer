@@ -1,6 +1,6 @@
-# AGENTS.md – Korbi (Repo: einkaufs-optimierer) Projekt-Leitfaden
+# AGENTS.md – Korbster (Repo: einkaufs-optimierer) Projekt-Leitfaden
 
-Die App heißt seit 26.12.2026 **Korbi**. In Texten für Nutzer nur noch dieser Name. Repo, Adresse und interne Bezeichner behalten den alten Namen.
+Die App heißt seit 26.12.2026 **Korbster**. In Texten für Nutzer nur noch dieser Name. Repo, Adresse und interne Bezeichner behalten den alten Namen.
 
 Dieser Leitfaden dient als verbindliche Orientierung für alle KI-Agenten (Claude Code, Antigravity/Gemini u. a.), um unnötige Datei-Scans zu vermeiden und Änderungen direkt zielgerichtet umzusetzen.
 
@@ -139,7 +139,7 @@ Das Projekt ist ein **Einkaufs-Optimierer für den deutschen Lebensmittel- und D
 * Nutzungsmessung nur mit Zustimmung (`features/profile/consent_prompt.dart`). Nie ohne Antwort senden.
 * `app/web/dev/` – **Entwickler-Dashboard** (`/einkaufs-optimierer/dev/`, nur Admins): Kacheln, Tagesverlauf, Trichter, Sankey der Nutzerpfade, Ereignisse. Ohne Bibliotheken; `config.js` füllt die CI. Ereignisse sendet `app/lib/core/services/telemetry.dart` (`Telemetry.track/screen/first`).
 * Startanimation (einmal am Tag): `app/web/intro3d.js` (Lader) und `app/web/intro3d_worker.js` (Szene, läuft im Web Worker auf OffscreenCanvas, sonst Rückfall auf den Hauptthread) sind gebaut, nicht von Hand ändern. Quelle `app/tool/intro3d/` (`intro3d.js`, `scene.js`, `worker.js`), bauen mit `cd app/tool/intro3d && npm ci && npm run build`. Testen mit `?intro=1`, Hauptthread erzwingen mit `?intro3d=main`. Startmessung mit `?messung=1` (Kasten mit Bildlücken, auch auf dem iPhone).
-* Logo Korbi (zwinkernder Korb) und Schriftzug: einzige Vorlage ist `app/tool/branding/bauen.js`, `node app/tool/branding/bauen.js` baut daraus `app/assets/branding/korbi*`, Favicon, alle App-Icons und das Startbild in `app/web/index.html` (zwischen den Kommentaren `korbi:`). In der App nur über das Widget `KorbiLogo`. Erzeugte Dateien nicht von Hand ändern. Das Wappen (`wappen.png`) ist das Firmenlogo (EVH) und steht nur ganz unten im Profil-Tab. Logos nie ohne ausdrücklichen Auftrag ändern.
+* Logo Korbster (zwinkernder Korb) und Schriftzug: einzige Vorlage ist `app/tool/branding/bauen.js`, `node app/tool/branding/bauen.js` baut daraus `app/assets/branding/korbster*`, Favicon, alle App-Icons und das Startbild in `app/web/index.html` (zwischen den Kommentaren `korbster:`). In der App nur über das Widget `KorbsterLogo`. Erzeugte Dateien nicht von Hand ändern. Das Wappen (`wappen.png`) ist das Firmenlogo (EVH) und steht nur ganz unten im Profil-Tab. Logos nie ohne ausdrücklichen Auftrag ändern.
 * `web_dashboard/index.html` – altes statisches Dashboard mit Fantasiezahlen (V36); `generator_seed_250.js` – erzeugt `app/assets/products_seed_250.json`.
 * `.github/workflows/deploy_gh_pages.yml` – Flutter-Web-Build & Deploy auf GitHub Pages (Push auf `main`/`master`).
 * `app/assets/` ist die **einzige** Quelle für JSON-Daten (Seed, Stores, Offers); Flutter und die Backend-Tests lesen dieselben Dateien. Es gibt kein `test_data/` mehr.

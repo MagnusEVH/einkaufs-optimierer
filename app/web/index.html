@@ -12,16 +12,16 @@
   <!-- iOS PWA Meta Tags & Icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Korbi">
+  <meta name="apple-mobile-web-app-title" content="Korbster">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
   <!-- Schild fuer den Ladebildschirm frueh laden -->
-  <link rel="preload" as="image" href="icons/korbi.svg">
+  <link rel="preload" as="image" href="icons/korbster.svg">
 
-  <title>Korbi</title>
+  <title>Korbster</title>
   <script>
     // Messschalter ?messung=1: zeichnet Bildlücken (Ruckler) und Startmarken auf
     // und zeigt sie nach dem Start unten als Kasten (auch auf dem iPhone).
@@ -147,7 +147,7 @@
        ersten Bild blickdicht über der App, ohne Aufblitzen.
        3D-Szene: app/web/intro3d.js (Quelle app/tool/intro3d/). Der Wagen
        sammelt auf der grünen Route Angebote bei verschiedenen Märkten ein.
-       Korbi ist während der Fahrt unsichtbar und springt beim Abbremsen aus dem
+       Korbster ist während der Fahrt unsichtbar und springt beim Abbremsen aus dem
        Wagen (nur transform und opacity). Abschluss: Szene
        zoomt heran, das Overlay blendet weich aus. */
     .intro #loading-container { background: #F3ECE1; overflow: hidden; }
@@ -174,11 +174,11 @@
     .intro .splash { z-index: 2; transform: translateY(-14vh); transform: translateY(-14svh); }
     .intro #stuck { z-index: 3; }
     .intro .crest, .intro .loading-text { opacity: 0; animation: none; }
-    /* Auftritt: Korbi springt aus dem Wagen hoch, landet federnd, der Henkel
+    /* Auftritt: Korbster springt aus dem Wagen hoch, landet federnd, der Henkel
        schwingt nach, der Name hüpft hinterher, dann zwinkert er. */
     .intro .crest { transform-origin: 50% 100%; }
-    .intro.reveal .crest { opacity: 1; animation: korbiHopp 1.15s linear both, korbiNick 0.5s ease-in-out 1.5s; }
-    @keyframes korbiHopp {
+    .intro.reveal .crest { opacity: 1; animation: korbsterHopp 1.15s linear both, korbsterNick 0.5s ease-in-out 1.5s; }
+    @keyframes korbsterHopp {
       0%   { opacity: 0; transform: translateY(34vh) rotate(-16deg) scale(0.3); animation-timing-function: cubic-bezier(.15, .7, .4, 1); }
       8%   { opacity: 1; }
       42%  { transform: translateY(-9vh) rotate(7deg) scale(0.96, 1.06); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
@@ -187,10 +187,10 @@
       88%  { transform: translateY(0) scale(1.03, 0.97); animation-timing-function: ease-out; }
       100% { opacity: 1; transform: none; }
     }
-    @keyframes korbiNick { 45% { transform: rotate(-7deg) translateY(-3%); } }
+    @keyframes korbsterNick { 45% { transform: rotate(-7deg) translateY(-3%); } }
     .crest path, .crest circle, .wort path, .wort circle { transform-box: fill-box; }
-    .intro.reveal .k-henkel { transform-origin: 50% 100%; animation: korbiHenkel 0.8s ease-out 0.68s; }
-    @keyframes korbiHenkel {
+    .intro.reveal .k-henkel { transform-origin: 50% 100%; animation: korbsterHenkel 0.8s ease-out 0.68s; }
+    @keyframes korbsterHenkel {
       0% { transform: none; } 22% { transform: scaleY(0.84); } 48% { transform: scaleY(1.09); }
       72% { transform: scaleY(0.97); } 100% { transform: none; }
     }
@@ -207,6 +207,9 @@
     .intro.reveal .wort .w2 { animation-delay: 0.9s; }
     .intro.reveal .wort .w3 { animation-delay: 0.96s; }
     .intro.reveal .wort .w4 { animation-delay: 1.02s; }
+    .intro.reveal .wort .w5 { animation-delay: 1.08s; }
+    .intro.reveal .wort .w6 { animation-delay: 1.14s; }
+    .intro.reveal .wort .w7 { animation-delay: 1.2s; }
     @keyframes buchstabe { from { opacity: 0; transform: translateY(28px); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
     .intro .loading-text {
       top: calc(100% + 22px);
@@ -256,9 +259,9 @@
 <body>
   <div id="loading-container">
     <div class="splash">
-      <!-- korbi: erzeugt von bauen.js -->
+      <!-- korbster: erzeugt von bauen.js -->
       <svg class="crest" viewBox="26 38 148 132" aria-hidden="true"><path d="M52 98L52 92C52 65.5 73.5 44 100 44C126.5 44 148 65.5 148 92L148 98" fill="none" stroke="#7B2233" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" class="k-henkel"/><path d="M34.5 94L165.5 94C169.8 94 172.6 97.2 172 101.4C166.8 140.6 138 168 100 168C62 168 33.2 140.6 28 101.4C27.4 97.200 30.2 94 34.5 94Z" fill="#14233F"/><circle cx="78" cy="119" r="8" fill="#F1E9D8" class="k-auge"/><circle cx="122" cy="119" r="8" fill="#F1E9D8" class="k-offen"/><path d="M112 121Q122 111 132 121" fill="none" stroke="#F1E9D8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" class="k-zu"/><path d="M80 136Q102 152 122 133" fill="none" stroke="#F1E9D8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div class="loading-text"><svg class="wort" viewBox="-11 -9 224 76" role="img" aria-label="Korbi"><path d="M-4 0L-4 60M31 0C22 14 12 26 -1 34M9 27C19 33 28 46 33 60" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w0"/><circle cx="71" cy="40" r="20" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w1"/><path d="M107 20L107 60M107 39C108 26 117 18 128 21" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w2"/><path d="M147 0L147 60" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w3"/><circle cx="167" cy="40" r="20" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w3"/><path d="M205 21L205 60" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w4"/><circle cx="205" cy="0" r="8" fill="#7B2233" class="w4"/></svg><!-- korbi ende --><span class="sub">Smarte Preise. Optimierte Route.</span></div>
+      <div class="loading-text"><svg class="wort" viewBox="-11 -9 398 76" role="img" aria-label="Korbster"><path d="M-4 0L-4 60M31 0C22 14 12 26 -1 34M9 27C19 33 28 46 33 60" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w0"/><circle cx="71" cy="40" r="20" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w1"/><path d="M107 20L107 60M107 39C108 26 117 18 128 21" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w2"/><path d="M147 0L147 60" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w3"/><circle cx="167" cy="40" r="20" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w3"/><path d="M236 27C231 21 225 20 221 20C214 20 209 24 209 30C209 42 237 37 237 50C237 56 231 60 223 60C216 60 211 58 207 53" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w4"/><path d="M264 3L264 48C264 56 269 60 277 59" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w5"/><path d="M252 21L277 21" fill="none" stroke="#7B2233" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w5"/><path d="M298 40L334 40C334 28 326 20 315 20C304 20 295 29 295 40C295 51 304 60 315 60C323 60 329 57 333 52" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w6"/><path d="M355 20L355 60M355 39C356 26 365 18 376 21" fill="none" stroke="#14233F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" class="w7"/></svg><!-- korbster ende --><span class="sub">Smarte Preise. Optimierte Route.</span></div>
     </div>
     <div id="stuck">
       Das dauert ungewöhnlich lange. Oft hängt noch eine alte Version im Zwischenspeicher.

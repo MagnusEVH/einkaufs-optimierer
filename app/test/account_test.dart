@@ -210,7 +210,7 @@ void main() {
     await tester.pumpWidget(
         MaterialApp(home: AccountScreen(api: api, start: AuthStep.signUp, inviteCode: 'AAAA-1111-BBBB-2222')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Magnus lädt dich zu Korbi ein'), findsOneWidget);
+    expect(find.textContaining('Magnus lädt dich zu Korbster ein'), findsOneWidget);
     await type(tester, 'account_username', 'Freundin');
     await type(tester, 'account_email', 'f@example.com');
     await type(tester, 'account_password', 'geheim123');

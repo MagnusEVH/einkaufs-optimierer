@@ -155,7 +155,7 @@ class PdfStyle {
   static Future<PdfStyle> load() async {
     final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
     final medium = pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Medium.ttf'));
-    final logo = await rootBundle.load('assets/branding/korbi.png');
+    final logo = await rootBundle.load('assets/branding/korbster.png');
     return PdfStyle._(
       pw.ThemeData.withFont(base: regular, bold: medium).copyWith(defaultTextStyle: pw.TextStyle(font: regular, fontBold: medium, fontSize: 10, color: ink)),
       pw.MemoryImage(logo.buffer.asUint8List(logo.offsetInBytes, logo.lengthInBytes)),
@@ -243,7 +243,7 @@ class ExpensePdf {
     final s = await PdfStyle.load();
     final group = r.names.isNotEmpty;
     final months = r.byMonth;
-    final doc = pw.Document(title: 'Ausgaben ${r.book}', creator: 'Korbi');
+    final doc = pw.Document(title: 'Ausgaben ${r.book}', creator: 'Korbster');
 
     pw.Widget shares(String title, List<Share> list, {String col = ''}) => s.table(
           [title, 'Betrag', 'Anteil'],
@@ -280,7 +280,7 @@ class ExpensePdf {
       title: 'Ausgaben',
       subtitle: '${r.book}, ${r.range.label}',
       createdAt: r.createdAt,
-      footnote: 'Private Übersicht aus Korbi. Ersetzt keinen Kassenbeleg.',
+      footnote: 'Private Übersicht aus Korbster. Ersetzt keinen Kassenbeleg.',
       children: [
         pw.Container(
           padding: const pw.EdgeInsets.all(14),

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Akzent: Marineblau der Marke Korbi (weiße Schrift 15 zu 1).
+  // Akzent: Marineblau der Marke Korbster (weiße Schrift 15 zu 1).
   // Selten einsetzen: Hauptaktion, Auswahl, die eine Zahl, die zählt.
   static const primary = Color(0xFF14233F);
   static const primaryDark = Color(0xFF0C172B);

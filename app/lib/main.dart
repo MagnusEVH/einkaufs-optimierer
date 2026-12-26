@@ -225,7 +225,7 @@ class _EinkaufsOptimiererAppState extends State<EinkaufsOptimiererApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigator,
-      title: 'Korbi',
+      title: 'Korbster',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       navigatorObservers: [Telemetry.observer],
