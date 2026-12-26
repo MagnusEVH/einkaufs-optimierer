@@ -8,6 +8,7 @@ import '../models/product.dart';
 import 'brand_directory.dart';
 import 'preferences_storage.dart';
 import 'product_facets.dart';
+import 'grundartikel.dart';
 
 class CatalogService {
   static List<Product> _cachedProducts = [];
@@ -292,7 +293,17 @@ class CatalogService {
     }
     final match = matchCandidates(rawText);
     if (match.level == MatchLevel.none || match.level == MatchLevel.compound) return null;
-    final candidates = match.candidates;
+    // Nennt der Text einen Alltagsartikel ("Brauner Zucker"), zählt nur ein
+    // Produkt, das er wirklich ist. Lieber kein Preis als ein falscher.
+    var candidates = match.candidates;
+    final item = Grundartikel.exact(rawText);
+    if (item != null) {
+      candidates = [
+        for (final p in candidates)
+          if (item.isProduct(p.name, p.aliases) ?? match.level != MatchLevel.words) p,
+      ];
+      if (candidates.isEmpty) return null;
+    }
     return _applyPreferences(candidates, brandPreference, bioPreference);
   }
 

@@ -68,6 +68,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   final FocusNode _focusNode = FocusNode();
   List<ItemGroup> _suggestions = [];
   List<Grundartikel> _basics = [];
+  bool _basicsFirst = false;
   bool _tiles = true;
 
   @override
@@ -95,16 +96,20 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final name = parseItemInput(query).name;
     // Vorschläge sind Grundartikel: "eier" → "Eier", nicht drei Eier-Produkte
     setState(() {
-      _suggestions = name.trim().isEmpty ? [] : ItemGroups.search(name, limit: 5);
-      // Dazu Alltagsartikel ohne Preis (Gurke, Klopapier), bis 5 Vorschläge
-      final known = {for (final g in _suggestions) g.name.toLowerCase()};
-      _basics = _suggestions.length >= 5
-          ? []
-          : Grundartikel.search(name, limit: 5)
-              .where((a) => !known.contains(a.name.toLowerCase()))
-              .take(5 - _suggestions.length)
-              .toList();
+      final (:groups, :basics, :basicsFirst) = suggestItems(name);
+      _suggestions = groups;
+      _basics = basics;
+      _basicsFirst = basicsFirst;
     });
+  }
+
+  List<Widget> _suggestionRows() {
+    final groups = [
+      for (final g in _suggestions)
+        _SuggestionRow(group: g, onTap: () => _addGroup(g), onRefine: () => _addGroup(g, refine: true)),
+    ];
+    final basics = [for (final a in _basics) _BasicSuggestionRow(item: a, onTap: () => _addBasic(a))];
+    return _basicsFirst ? [...basics, ...groups] : [...groups, ...basics];
   }
 
   /// Alltagsartikel angetippt: wie Eintippen, nur mit dem richtigen Namen.
@@ -477,17 +482,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 type: MaterialType.transparency,
                 child: Column(
                   children: [
-                    for (var i = 0; i < _suggestions.length; i++) ...[
+                    for (final (i, row) in _suggestionRows().indexed) ...[
                       if (i > 0) const Divider(indent: AppSpace.m + 36 + AppSpace.m),
-                      _SuggestionRow(
-                        group: _suggestions[i],
-                        onTap: () => _addGroup(_suggestions[i]),
-                        onRefine: () => _addGroup(_suggestions[i], refine: true),
-                      ),
-                    ],
-                    for (var i = 0; i < _basics.length; i++) ...[
-                      if (i > 0 || _suggestions.isNotEmpty) const Divider(indent: AppSpace.m + 36 + AppSpace.m),
-                      _BasicSuggestionRow(item: _basics[i], onTap: () => _addBasic(_basics[i])),
+                      row,
                     ],
                   ],
                 ),
@@ -792,6 +789,30 @@ class _SyncBar extends ConsumerWidget {
   }
 }
 
+/// Vorschläge zur Eingabe, höchstens sechs: Grundartikel mit Preisen und
+/// Alltagsartikel ohne Preis. Trifft ein Alltagsartikel die Eingabe direkt
+/// ("Klöße"), die Preis-Treffer aber nur ungefähr, steht er oben.
+({List<ItemGroup> groups, List<Grundartikel> basics, bool basicsFirst}) suggestItems(String name, {int limit = 6}) {
+  if (name.trim().isEmpty) return (groups: const [], basics: const [], basicsFirst: false);
+  final q = name.trim().toLowerCase();
+  final groups = ItemGroups.search(name, limit: 5);
+  final known = {for (final g in groups) g.name.toLowerCase()};
+  final basics = [
+    for (final a in Grundartikel.search(name, limit: limit + groups.length))
+      if (!known.contains(a.name.toLowerCase())) a,
+  ];
+  final direct = [for (final a in basics) if (a.matchesStart(name)) a];
+  final groupDirect = groups.any((g) => g.name.toLowerCase().startsWith(q) || g.keywords.any((k) => k.startsWith(q)));
+  // Direkte Treffer behalten mindestens die Hälfte der Plätze
+  final reserved = direct.length.clamp(0, limit ~/ 2);
+  final shownGroups = groups.take(limit - reserved).toList();
+  return (
+    groups: shownGroups,
+    basics: basics.take(limit - shownGroups.length).toList(),
+    basicsFirst: direct.isNotEmpty && !groupDirect,
+  );
+}
+
 /// Vorschlag unter dem Eingabefeld: Icon, Grundartikel, darunter
 /// "3 Sorten · ab 1,99 €", rechts der Hinzufügen-Knopf. Antippen legt den
 /// Grundartikel auf die Liste; "Anpassen" darunter führt zu Marke und Sorte.
@@ -804,10 +825,10 @@ class _SuggestionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = group;
-    final brand = g.products.first.brand ?? 'Eigenmarke';
+    final brand = g.products.first.brand ?? '';
     final detail = [
       if (g.hasVariants) '${g.products.length} Sorten',
-      if (!g.hasVariants && brand != 'Eigenmarke') brand,
+      if (!g.hasVariants && brand.trim().isNotEmpty && brand != 'Eigenmarke') brand,
       if (g.fromPrice != null) 'ab ${formatCents(g.fromPrice!)}',
     ].join(' · ');
     return InkWell(
