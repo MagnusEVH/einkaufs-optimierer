@@ -7,8 +7,8 @@ aktualisiert: 2026-12-26
 Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [[Arbeitsablauf]]
 
 ## Aktueller Stand
-- `main` ist grün und live auf GitHub Pages (Deploy-Lauf #28).
-- App läuft im **Demo-Modus** (ohne Supabase).
+- **Kurz (26.12.2026):** Korbi ist live auf GitHub Pages, mit Konten, Gruppen und gemeinsamer Liste über Supabase. Ohne Zugangsdaten im Build läuft die App weiter im Demo-Modus (Entwicklung). Größte Lücken: echte Preise, Alltagstests, Impressum und Datenschutz.
+- Ab hier Verlauf, älteste Punkte zuerst. Ältere Zeilen beschreiben den damaligen Stand.
 - Texte als Demo gekennzeichnet, Kartenlizenz-Hinweis da, Cockpit nur im Debug-Build (PR #11, gemergt).
 - Optimierer rechnet korrekt (Umkreis, Fahrtkosten, keine Pauschalpreise), Review-Sonden als Tests, Rückfrage bei Freitext, Liste und Einstellungen werden gespeichert (PR #12, gemergt).
 - Echte Angebote per Übernehmen-Knopf (`uebernehmen.html`): REWE mit eigener Regel (444/444 richtig), dm mit eigener Regel (89/89 an gespeicherter Seite), Lidl über kaufDA nicht möglich (Prospekt nur Bilder), andere Ketten allgemein und ungeprüft. Neuer Import ersetzt alte Fehler.
@@ -57,12 +57,12 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1` (PR #85, live, läuft gut)
 - Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l (PR #86, live). Dazu Gruppenübersicht mit Ring und Gruppenrechte (Owner schaltet „nur Admins“), PR #87, live. Migrationen eingespielt (25.12.), Praxistest mit zwei Konten offen
 - Liste kennt 788 Alltagsartikel (Klöße, Fleischteile, Wurst, Regionales), Vorschläge genauer, falsche Preise bei ähnlichen Namen weg (PR #90, live)
-- **Die App heißt Korbi:** neues Logo (zwinkernder Korb), Icons, Startbild, Farben Marineblau und Elfenbein statt Grün (Branch `claude/korbi`): [[2026-12-26 App heißt Korbi]]
-- Korbi springt beim Start aus dem Wagen und zwinkert, runder Schriftzug, glatte Kanten, eigene Icons für Nudelsorten (Branch `claude/korbi-einzug`)
+- **Die App heißt Korbi:** neues Logo (zwinkernder Korb), Icons, Startbild, Farben Marineblau und Elfenbein statt Grün (PR #92, live): [[2026-12-26 App heißt Korbi]]
+- Korbi springt beim Start aus dem Wagen und zwinkert, runder Schriftzug, glatte Kanten, eigene Icons für Nudelsorten (PR #93, gemergt)
 - Letzte Session: [[2026-12-26 Korbis Auftritt und Nudel-Icons]]
 
 ## Offene Baustellen
-- [[Supabase-Anbindung]] – hoch, in Arbeit (Schema live, 3a–3c fertig, Live-Schaltung offen)
+- [[Supabase-Anbindung]] – mittel, in Arbeit (live, offen nur noch das Backup)
 - [[Live-Scraper]] – ersetzt durch Übernehmen-Knopf
 - [[Produktauswahl mit Anpassen]] – hoch, in Arbeit (Schritt 1–4 und 5 A live, 5 C in PR #72)
 - [[Angebotsmelder]] – mittel, in Arbeit (Schritt 2 live, Push offen)

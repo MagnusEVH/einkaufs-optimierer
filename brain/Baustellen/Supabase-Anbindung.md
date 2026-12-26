@@ -1,23 +1,23 @@
 ﻿---
 type: baustelle
 status: in Arbeit
-prioritaet: hoch
+prioritaet: mittel
 modell: stark
-aktualisiert: 2026-11-28
+aktualisiert: 2026-12-26
 tags: [baustelle]
 ---
 # Supabase-Anbindung
 
-App läuft ohne Supabase im Demo-Modus. Secrets `SUPABASE_URL` und `SUPABASE_ANON_KEY` (Publishable Key) sind in GitHub angelegt, werden aber noch nicht genutzt.
+Live seit 27.11.2026: Konten, Gruppen, gemeinsame Liste, Ausgaben. Ohne Zugangsdaten im Build läuft die App im Demo-Modus.
 
 ## Nächste Schritte
 - [x] Plan vorlegen – 2026-11-26 (Stufen 0–7, liegt privat beim Nutzer)
 - [x] Neue Basis-Migration Konten/Haushalte mit RLS-Tests (PGlite) – 2026-11-26
-- [ ] Stufe 0 beim Nutzer: Region, SMTP, Registrierung, alte Edge Functions
-- [ ] Migration ins Projekt einspielen
-- [ ] Workflow: Secrets per `--dart-define` an den Build geben
-- [ ] `main.dart`: `SupabaseService.initialize(url, anonKey)`
-- [ ] Demo-Modus als Fallback behalten
+- [x] Stufe 0 beim Nutzer: Region, SMTP, Registrierung, alte Edge Functions
+- [x] Migration ins Projekt einspielen
+- [x] Workflow: Zugangsdaten per `--dart-define` an den Build geben
+- [x] `main.dart`: `SupabaseService.initialize(url, anonKey)`
+- [x] Demo-Modus als Fallback behalten
 
 > [!warning] Nur den Publishable/Anon-Key in die App – nie `service_role`/`sb_secret_…`.
 

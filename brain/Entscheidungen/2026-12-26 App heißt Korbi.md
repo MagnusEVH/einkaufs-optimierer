@@ -8,7 +8,7 @@ datum: 2026-12-26
 
 **Kontext:** Das Wappen ist das Firmenlogo (EVH). Die App soll eine eigene Marke sein, leicht zu merken und hochwertig. Grün mit Gelb gefiel nicht.
 
-**Entscheidung (Magnus):** Name Korbi. Logo: Korb mit Henkel, der zwinkert. Schriftzug in Bodoni. Marineblau `#14233F`, Elfenbein `#F5EFE2` / `#F1E9D8`, Akzent Messing `#C39A5B` und Bordeaux `#7B2233`.
+**Entscheidung (Magnus):** Name Korbi. Logo: Korb mit Henkel, der zwinkert. Schriftzug in Bodoni (ersetzt durch [[2026-12-26 Runder Schriftzug für Korbi]]). Marineblau `#14233F`, Elfenbein `#F5EFE2` / `#F1E9D8`, Akzent Messing `#C39A5B` und Bordeaux `#7B2233`.
 
 **Folgen**
 - Dunkle Kachel für App-Icons, helle Fassung (blauer Korb, roter Henkel) in der App.
