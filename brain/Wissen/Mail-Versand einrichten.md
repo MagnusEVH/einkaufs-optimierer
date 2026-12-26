@@ -16,7 +16,7 @@ Grundlage für das Anmelde-System: Ohne eigenes SMTP gehen nur 2 Mails pro Stund
 | Wo | Einstellung |
 |---|---|
 | Brevo → Absender | Gmail-Adresse des Projekts, bestätigt |
-| Supabase → Emails → SMTP | Host `smtp-relay.brevo.com`, Port `587`, Benutzer = SMTP-Anmeldung aus Brevo (SMTP & API), Passwort = SMTP-Schlüssel, Absendername „Einkaufs-Optimierer“ |
+| Supabase → Emails → SMTP | Host `smtp-relay.brevo.com`, Port `587`, Benutzer = SMTP-Anmeldung aus Brevo (SMTP & API), Passwort = SMTP-Schlüssel, Absendername „Korbi“ (bis 26.12. „Einkaufs-Optimierer“, in Supabase von Hand ändern) |
 | Supabase → Rate Limits | 30 Mails pro Stunde (automatisch mit SMTP) |
 | Supabase → Providers → Email | Confirm email an, OTP 6 Ziffern, gültig 3600 s, Mindestpasswort 8 |
 | Supabase → URL Configuration | Site URL und Redirect URL = `https://magnusevh.github.io/einkaufs-optimierer/` (Redirect mit `**`) |
@@ -35,7 +35,7 @@ Der Link zeigt auf die Seite `app/web/bestaetigt/` („Erfolgreich, du kannst de
 Betreff: `Bitte bestätige deine E-Mail`
 
 ```html
-<h2>Willkommen beim Einkaufs-Optimierer</h2>
+<h2>Willkommen bei Korbi</h2>
 <p>Tippe auf den Knopf, um deine E-Mail zu bestätigen. Danach kannst du die Seite schließen und zur App zurückkehren.</p>
 <p><a href="https://magnusevh.github.io/einkaufs-optimierer/bestaetigt/?token_hash={{ .TokenHash }}&type=email"
       style="display:inline-block;padding:14px 22px;background:#047857;color:#ffffff;border-radius:12px;text-decoration:none;font-weight:600">E-Mail bestätigen</a></p>

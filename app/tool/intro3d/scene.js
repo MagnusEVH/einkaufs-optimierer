@@ -34,7 +34,7 @@ const C = {
   bronze: 0x4A3B2E, trunk: 0x8C7A66, leaf: [0xB7B48C, 0xA9A77E, 0xC2BC93],
   // Supermärkte unterscheidbar: warmes Rot, Sonnengelb, Tiefblau
   shop: [0xB8362F, 0xE2AE38, 0x1F4C8F],
-  route: 0x046A38, // Tannengrün der App
+  route: 0x14233F, // Marineblau der Marke
 };
 
 // Gläserne Preis-Schilder (-30 %, Bestpreis, Top) als Bild für ein Sprite
@@ -69,14 +69,14 @@ function tagTexture(label, color) {
   return t;
 }
 
-// Leuchtende Routenlinie: Tannengrün mit hellen Impulsen
+// Leuchtende Routenlinie: Marineblau mit hellen Impulsen
 function routeTexture() {
   const c = makeCanvas();
   c.width = 8; c.height = 128;
   const g = c.getContext('2d');
   const grd = g.createLinearGradient(0, 0, 0, 128);
-  grd.addColorStop(0, '#046A38'); grd.addColorStop(0.62, '#046A38');
-  grd.addColorStop(0.8, '#5FD39A'); grd.addColorStop(0.86, '#046A38'); grd.addColorStop(1, '#046A38');
+  grd.addColorStop(0, '#14233F'); grd.addColorStop(0.62, '#14233F');
+  grd.addColorStop(0.8, '#C39A5B'); grd.addColorStop(0.86, '#14233F'); grd.addColorStop(1, '#14233F');
   g.fillStyle = grd; g.fillRect(0, 0, 8, 128);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
@@ -89,7 +89,7 @@ function haloTexture() {
   c.width = 64; c.height = 4;
   const g = c.getContext('2d');
   const grd = g.createLinearGradient(0, 0, 64, 0);
-  grd.addColorStop(0, 'rgba(4,106,56,0)'); grd.addColorStop(0.5, 'rgba(30,150,90,0.55)'); grd.addColorStop(1, 'rgba(4,106,56,0)');
+  grd.addColorStop(0, 'rgba(20,35,63,0)'); grd.addColorStop(0.5, 'rgba(70,100,160,0.45)'); grd.addColorStop(1, 'rgba(20,35,63,0)');
   g.fillStyle = grd; g.fillRect(0, 0, 64, 4);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
@@ -331,7 +331,7 @@ function buildStreet(tex) {
     curb.receiveShadow = true;
     street.add(curb);
   }
-  // Optimierungs-Route: leuchtende Linie in Tannengrün mittig auf der Straße
+  // Optimierungs-Route: leuchtende Linie in Marineblau mittig auf der Straße
   const routeTex = routeTexture();
   routeTex.repeat.set(1, 46);
   const route = new Mesh(new PlaneGeometry(0.16, 140), new MeshBasicMaterial({ map: routeTex }));
@@ -468,7 +468,7 @@ export function run(canvas, view, opts = {}) {
   const timer = new Timer();      // alle Bewegungen über deltaTime (Nachfolger von THREE.Clock)
 
   // Preis-Schilder: ploppen neben den Märkten auf und werden zum Wagen gezogen
-  const TAGS = [['−30 %', '#B8362F', -1, 0.25], ['Bestpreis', '#046A38', 1, 0.7], ['★ Top', '#A87A22', -1, 1.15]];
+  const TAGS = [['−30 %', '#B8362F', -1, 0.25], ['Bestpreis', '#14233F', 1, 0.7], ['★ Top', '#A87A22', -1, 1.15]];
   const tagMats = TAGS.map(([label, col]) => new SpriteMaterial({ map: tagTexture(label, col), transparent: true, depthWrite: false, fog: false }));
   const tags = [];
   let nextTag = 0;

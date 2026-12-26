@@ -317,7 +317,7 @@
   function run() {
     var chain = TEST ? TEST.chain : chainOf(location.hostname.replace(/^www\./, ''));
     if (!chain) {
-      alert('Einkaufs-Optimierer: Diese Seite gehört zu keiner unterstützten Kette.');
+      alert('Korbi: Diese Seite gehört zu keiner unterstützten Kette.');
       return null;
     }
 
@@ -330,7 +330,7 @@
       if (seen[key] || offers.length >= MAX_OFFERS) return;
       seen[key] = true;
       offers.push(o);
-      if (!TEST && el) el.style.outline = '2px solid #059669';
+      if (!TEST && el) el.style.outline = '2px solid #14233F';
     }
 
     var special = chain === 'rewe' ? reweOffers() : chain === 'dm' ? dmOffers() : null;
@@ -393,7 +393,7 @@
       return payload;
     }
     if (offers.length === 0) {
-      alert('Einkaufs-Optimierer: Keine Angebote erkannt. Tipp: Erst ganz nach unten scrollen, damit alle Angebote geladen sind.');
+      alert('Korbi: Keine Angebote erkannt. Tipp: Erst ganz nach unten scrollen, damit alle Angebote geladen sind.');
       return null;
     }
     var url = APP_URL + '#import=' + toBase64Url(JSON.stringify(payload));

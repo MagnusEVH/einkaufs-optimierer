@@ -12,16 +12,16 @@
   <!-- iOS PWA Meta Tags & Icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Einkaufs-Opt.">
+  <meta name="apple-mobile-web-app-title" content="Korbi">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
   <!-- Schild fuer den Ladebildschirm frueh laden -->
-  <link rel="preload" as="image" href="icons/schild.svg">
+  <link rel="preload" as="image" href="icons/korbi.svg">
 
-  <title>Einkaufs-Optimierer</title>
+  <title>Korbi</title>
   <script>
     // Messschalter ?messung=1: zeichnet Bildlücken (Ruckler) und Startmarken auf
     // und zeigt sie nach dem Start unten als Kasten (auch auf dem iPhone).
@@ -117,6 +117,7 @@
       color: #5E554A;
       letter-spacing: -0.2px;
     }
+    .wort { display: block; height: 44px; margin: 0 auto 10px; }
     #stuck {
       display: none;
       position: absolute;
@@ -134,7 +135,7 @@
       padding: 12px 20px;
       border: 0;
       border-radius: 12px;
-      background: #047857;
+      background: #14233F;
       color: #fff;
       font-size: 15px;
       font-family: inherit;
@@ -236,7 +237,7 @@
       height: 2px;
       margin: 0 auto 10px;
       border-radius: 2px;
-      background: linear-gradient(90deg, #046A38, #C49A4A);
+      background: linear-gradient(90deg, #14233F, #C49A4A);
     }
     .intro.reveal .loading-text { animation: rise 0.7s cubic-bezier(.2, .8, .2, 1) 0.4s both; }
     /* Abschluss: Overlay blendet weich aus, während die Szene heranzoomt */
@@ -254,8 +255,8 @@
 <body>
   <div id="loading-container">
     <div class="splash">
-      <img class="crest" src="icons/schild.svg" alt="">
-      <div class="loading-text">Einkaufs-Optimierer<span class="sub">Smarte Preise. Optimierte Route.</span></div>
+      <img class="crest" src="icons/korbi.svg" alt="">
+      <div class="loading-text"><img class="wort" src="icons/korbi_schrift.svg" alt="Korbi"><span class="sub">Smarte Preise. Optimierte Route.</span></div>
     </div>
     <div id="stuck">
       Das dauert ungewöhnlich lange. Oft hängt noch eine alte Version im Zwischenspeicher.

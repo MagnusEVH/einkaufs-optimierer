@@ -78,7 +78,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         const Spacer(),
                         Center(
                           child: Image.asset(
-                            'assets/branding/schild.png',
+                            'assets/branding/korbi.png',
                             key: const Key('start_crest'),
                             height: crestHeight,
                             semanticLabel: 'Logo',
@@ -109,12 +109,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: AppSpace.xl),
-        const Text(
-          'Einkaufs-Optimierer',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w600, color: AppColors.ink),
-        ),
-        const SizedBox(height: AppSpace.s),
+        Center(child: Image.asset('assets/branding/korbi_schrift.png', height: 48, semanticLabel: 'Korbi')),
+        const SizedBox(height: AppSpace.l),
         const Text(
           'Gemeinsame Einkaufsliste, aufgeteilt auf die günstigsten Märkte in deiner Nähe.',
           textAlign: TextAlign.center,
