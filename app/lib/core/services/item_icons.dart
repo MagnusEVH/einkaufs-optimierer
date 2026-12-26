@@ -199,6 +199,8 @@ class ItemIcons {
   /// Nur Warengruppen, die es auch im Preis-Katalog gibt, zählen ("TK-Erbsen"
   /// steht in der Liste unter Tiefkühl, im Katalog evtl. unter Vorrat).
   static bool contradicts(String text, Product product) {
+    // Derselbe Artikel, nur anders einsortiert ("Haferflocken"): kein Widerspruch
+    if (Grundartikel.exact(text)?.isProduct(product.name, product.aliases) == true) return false;
     final fromText = _match(text)?.$2;
     return fromText != null &&
         product.categoryId != null &&
