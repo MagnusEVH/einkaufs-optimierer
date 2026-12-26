@@ -23,6 +23,9 @@ class LegalScreen extends StatelessWidget {
         'Daten © OpenStreetMap-Mitwirkende.', 'https://openrouteservice.org/terms-of-service/'),
     ('Marken bei „Anpassen“', 'Markenliste aus Open Food Facts, verfügbar unter der Open Database License (ODbL 1.0).',
         'https://world.openfoodfacts.org/terms-of-use'),
+    ('Preise (teilweise)', 'Preise aus Open Prices (Open Food Facts), verfügbar unter der Open Database License (ODbL 1.0).',
+        'https://prices.openfoodfacts.org'),
+    ('Prospekt-Angebote', 'Angebote via PrijsProfeet.', 'https://www.prijsprofeet.de'),
   ];
 
   @override

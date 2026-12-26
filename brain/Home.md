@@ -53,6 +53,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Gemeinschaftspreise: Bonpreise teilen mit Einwilligung, nur gebündelt lesbar, Server-Teil fertig (Branch `claude/loop-gemeinschaftspreise`)
 - Gemeinschaftspreise in der App: Schalter im Profil, Teilen nach dem Bon, Median im Optimierer (PR #81)
 - Offene Preise: täglicher Abgleich mit Open Prices (DE, 30 Tage), Server-Teil (PR #82)
+- Live geschaltet 18.12.: Migrationen 0002–0005, Funktionen kettenangebote, bon-eingang, offene-preise, Secret für das Bon-Postfach. Google-Skript im Projekt-Gmail offen
+- Offene Preise in der App: sichere Zuordnung zum Katalog, Rang nach Gemeinschaftspreis (PR #83)
 - Karte deutschlandweit: 41.343 Läden aus OSM als Kacheln, geladen je Ausschnitt; kein Zusammenfassen mehr, unter Zoom 11 nur Hinweis, Läden gestaffelt nach Vorliebe und Größe, Marker je Kette (ALDI Nord/SÜD getrennt). iPhone-Test offen (PR #84, gemergt, live)
 - Start ohne Ruckler: 3D-Startanimation im Web Worker, Wappen erst nach dem ersten App-Bild, Messschalter `?messung=1` (PR #85, live, läuft gut)
 - Bons in Gruppen aufteilen: Positionen auf eine Person, mehrere oder alle, Salden, „wer zahlt wem“, Ausgleiche; Tankbelege mit Liter und €/l (PR #86, live). Dazu Gruppenübersicht mit Ring und Gruppenrechte (Owner schaltet „nur Admins“), PR #87, live. Migrationen eingespielt (25.12.), Praxistest mit zwei Konten offen

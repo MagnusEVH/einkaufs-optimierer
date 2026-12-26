@@ -15,6 +15,7 @@ import 'core/services/catalog_service.dart';
 import 'core/services/household_service.dart';
 import 'core/services/observed_price_service.dart';
 import 'core/services/community_price_service.dart';
+import 'core/services/open_price_service.dart';
 import 'core/services/offer_import_service.dart';
 import 'core/services/preferences_storage.dart';
 import 'core/services/supabase_service.dart';
@@ -59,6 +60,8 @@ void main() async {
 
   // Gemeinschaftspreise (Median aller Konten, nur angemeldet; ohne Server leer)
   unawaited(CommunityPriceService.load());
+  // Offene Preise (Open Prices, ODbL), nur sichere Zuordnungen zum Katalog
+  unawaited(OpenPriceService.load());
 
   // Neuere Version auf dem Server? (Hinweis oben in der App)
   AppVersion.watch();
