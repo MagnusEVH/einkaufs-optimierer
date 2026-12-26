@@ -26,6 +26,10 @@ class AppConfig {
   /// Leer = Bon-Postfach ausgeblendet. Kommt per --dart-define, nicht im Repo.
   static const String receiptInboxAddress = String.fromEnvironment('RECEIPT_INBOX_ADDRESS', defaultValue: '');
 
+  /// Impressum und Datenschutz veröffentlicht? Setzt die CI, wenn alle Angaben
+  /// da sind (app/tool/legal/fuellen.js). Sonst gibt es keine Links ins Leere.
+  static bool legalReady = const bool.fromEnvironment('LEGAL_READY');
+
   /// Schema-Stand, den diese App kann. Liegt der Server darüber
   /// (min_app_version), zeigt die App "Bitte neu laden".
   static const int appSchemaVersion = 2;

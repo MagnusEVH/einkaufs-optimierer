@@ -80,6 +80,14 @@ jobs:
           flutter pub get
 
       - name: Build Flutter Web
+        # Impressum: Secrets, damit die Angaben nicht in den öffentlichen Protokollen stehen
+        env:
+          IMPRINT_NAME: ${{ secrets.IMPRINT_NAME }}
+          IMPRINT_STREET: ${{ secrets.IMPRINT_STREET }}
+          IMPRINT_CITY: ${{ secrets.IMPRINT_CITY }}
+          IMPRINT_EMAIL: ${{ secrets.IMPRINT_EMAIL }}
+          IMPRINT_PHONE: ${{ secrets.IMPRINT_PHONE }}
+          RECEIPT_INBOX_ADDRESS: ${{ vars.RECEIPT_INBOX_ADDRESS }}
         run: |
           cd app
           REPO_NAME=$(echo "${{ github.repository }}" | cut -d'/' -f2)
@@ -92,7 +100,9 @@ jobs:
             --dart-define=CARTO_API_KEY=${{ secrets.CARTO_API_KEY }} \
             --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }} \
             --dart-define=SUPABASE_KEY=${{ vars.SUPABASE_KEY }} \
-            --dart-define=RECEIPT_INBOX_ADDRESS=${{ vars.RECEIPT_INBOX_ADDRESS }}
+            --dart-define=RECEIPT_INBOX_ADDRESS=${{ vars.RECEIPT_INBOX_ADDRESS }} \
+            --dart-define=LEGAL_READY=$(node tool/legal/fuellen.js --pruefen)
+          node tool/legal/fuellen.js build/web
           # SUPABASE_URL/KEY: Repo-Variablen (öffentlich, Publishable Key),
           # gesetzt seit 27.11.2026. Nicht gesetzt = App bleibt lokal.
           echo "{\"sha\":\"${BUILD_SHA}\",\"time\":\"${BUILD_TIME}\"}" > build/web/build.json
