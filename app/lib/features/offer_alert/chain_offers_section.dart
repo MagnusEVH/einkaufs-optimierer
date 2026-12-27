@@ -2,8 +2,8 @@
 //
 // "Prospekte" im Angebote-Tab: alle aktuellen Angebote ganzer Ketten
 // (ALDI SÜD, mit Key auch ALDI Nord, Penny, Netto Nord, Denns) aus der
-// PrijsProfeet-API. Nur mit Konto; ohne Daten bleibt der Abschnitt weg.
-// Pflicht laut PrijsProfeet: sichtbarer Link, wo die Daten erscheinen.
+// PrijsProfeet-API und weitere aus der eigenen Prospekt-Pipeline. Nur mit Konto; ohne Daten bleibt der Abschnitt weg.
+// Pflicht laut PrijsProfeet: sichtbarer Link, wo deren Daten erscheinen.
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,7 +44,7 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
 
   Future<void> _load() async {
     if (!widget.api.available) return;
-    final offers = await widget.api.load();
+    final offers = await widget.api.loadAll();
     if (mounted) setState(() => _all = offers);
   }
 
@@ -56,6 +56,7 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
     final active = visibleChainOffers(_all, now);
     if (active.isEmpty) return const SizedBox.shrink();
     final retailers = <String>{for (final o in active) o.retailer}.toList()..sort();
+    final read = {for (final o in active) if (o.source == ChainOfferSource.leaflet) o.retailerLabel}.toList()..sort();
     final list = visibleChainOffers(_all, now, retailer: _retailer, query: _query);
 
     return Padding(
@@ -73,17 +74,9 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
             Text('${active.length} Angebote', style: AppText.small.copyWith(fontFeatures: AppText.tab)),
           ]),
           // Pflicht-Namensnennung (Bedingung der PrijsProfeet-API)
-          InkWell(
-            key: const Key('chain_offers_attribution'),
-            onTap: () => _open(ChainOffer.attributionUrl),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-              child: Text(
-                '${ChainOffer.attributionText} · ohne Gewähr, maßgeblich ist der Markt',
-                style: AppText.tiny.copyWith(decoration: TextDecoration.underline),
-              ),
-            ),
-          ),
+          if (active.any((o) => o.source == ChainOfferSource.prijsprofeet))
+            _source('chain_offers_attribution', ChainOffer.attributionText, ChainOffer.attributionUrl),
+          if (read.isNotEmpty) _source('leaflet_offers_attribution', '${read.join(', ')}: ${ChainOffer.leafletText}', null),
           if (retailers.length > 1)
             Wrap(spacing: AppSpace.s, children: [
               ChoiceChip(
@@ -134,12 +127,25 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
     );
   }
 
+  Widget _source(String key, String text, String? url) => InkWell(
+        key: Key(key),
+        onTap: url == null ? null : () => _open(url),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+          child: Text(
+            '$text · ohne Gewähr, maßgeblich ist der Markt',
+            style: url == null ? AppText.tiny : AppText.tiny.copyWith(decoration: TextDecoration.underline),
+          ),
+        ),
+      );
+
   Widget _tile(ChainOffer o, DateTime now) {
     final sub = [
       o.retailerLabel,
       if (o.brand != null) o.brand!,
       if (o.quantity != null) o.quantity!,
       if (o.unitPriceCents != null && o.unit != null) '${euro(o.unitPriceCents!)}/${o.unit}',
+      if (o.unitPriceText != null) o.unitPriceText!,
     ].join(' · ');
     final validity = chainOfferValidity(o, now);
     return InkWell(
@@ -152,6 +158,7 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(o.name, style: AppText.body),
               Text(sub, style: AppText.small),
+              if (o.note != null) Text(o.note!, style: AppText.tiny, maxLines: 2, overflow: TextOverflow.ellipsis),
               if (validity.isNotEmpty)
                 Text(validity, style: AppText.tiny.copyWith(color: o.isCurrent(now) ? AppColors.primaryDark : AppColors.inkSubtle)),
             ]),
@@ -160,7 +167,14 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (o.priceCents != null)
               Text(euro(o.priceCents!), style: AppText.bodyStrong.copyWith(fontFeatures: AppText.tab)),
-            if (o.originalPriceCents != null && o.priceCents != null && o.originalPriceCents! > o.priceCents!)
+            if (o.appPriceCents != null)
+              Text(
+                '${euro(o.appPriceCents!)} mit App',
+                style: o.priceCents == null
+                    ? AppText.bodyStrong.copyWith(fontFeatures: AppText.tab)
+                    : AppText.tiny.copyWith(fontFeatures: AppText.tab),
+              ),
+            if (o.originalPriceCents != null && o.originalPriceCents! > o.sortCents)
               Text(
                 euro(o.originalPriceCents!),
                 style: AppText.tiny.copyWith(decoration: TextDecoration.lineThrough, fontFeatures: AppText.tab),

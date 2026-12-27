@@ -1249,6 +1249,39 @@ await test('Kettenangebote: lesen nur angemeldet und nur frisch (24 h), schreibe
   await db.query(`delete from public.chain_offer_runs`);
 });
 
+await test('Prospekt-Angebote: Konten lesen nur Gültiges, schreiben nur der Server, Ersetzen ganz oder gar nicht', async () => {
+  await asSuper();
+  const [a] = (await q(`select id from auth.users order by created_at limit 1`)).map((r) => r.id);
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const offer = (name, extra = {}) => ({ name, price_cents: 199, valid_from: day(-2), valid_until: day(3), ...extra });
+  const replace = `select public.replace_leaflet_offers($1, $2::jsonb) as n`;
+  await db.exec(`set role service_role;`);
+  const four = ['A', 'B', 'C', 'D'].map((n) => offer(n));
+  assert.equal((await one(replace, ['lidl', JSON.stringify([...four, offer('alt', { valid_until: day(-3), valid_from: null })])])).n, 4, 'Abgelaufenes zählt nicht');
+  assert.equal((await one(replace, ['penny', JSON.stringify([offer('P')])])).n, 1);
+  await fails(replace, ['lidl', JSON.stringify([offer('nur eins')])], /leaflet_offers_incomplete/, 'Mengeneinbruch');
+  await fails(replace, ['lidl', '[]'], /leaflet_offers_incomplete/, 'leere Lieferung');
+  await fails(replace, ['lidl', JSON.stringify([...four, offer('X', { price_cents: null })])], /check constraint/, 'ohne Preis');
+  assert.equal((await one(`select count(*)::int as n from public.leaflet_offers where retailer = 'lidl'`)).n, 4, 'alter Stand bleibt');
+  assert.equal((await one(replace, ['lidl', JSON.stringify([offer('E'), offer('F', { price_cents: null, app_price_cents: 99 })])])).n, 2);
+  await asSuper();
+  await db.query(`insert into public.leaflet_offers (retailer, name, price_cents, valid_until) values ('lidl', 'vorbei', 1, current_date - 3)`);
+
+  await as(a);
+  assert.deepEqual((await q(`select name from public.leaflet_offers order by name`)).map((r) => r.name), ['E', 'F', 'P'], 'ersetzt je Kette, Abgelaufenes unsichtbar');
+  await fails(`insert into public.leaflet_offers (retailer, name, price_cents, valid_until) values ('lidl', 'Fake', 1, current_date)`, [], /permission denied/, 'Konto schreibt');
+  await fails(`update public.leaflet_offers set price_cents = 1`, [], /permission denied/, 'Konto ändert');
+  await fails(`delete from public.leaflet_offers`, [], /permission denied/, 'Konto löscht');
+  await fails(replace, ['lidl', '[]'], /permission denied/, 'Konto ersetzt');
+  await asAnon();
+  await fails(`select * from public.leaflet_offers`, [], /permission denied/, 'anon liest');
+  await fails(replace, ['lidl', '[]'], /permission denied/, 'anon ersetzt');
+
+  await asSuper();
+  assert.equal((await one(`select private.cleanup_old_data() as r`)).r.leaflet_offers, 1, 'Aufräumen löscht Abgelaufenes');
+  await db.query(`delete from public.leaflet_offers`);
+});
+
 await test('Bon-Postfach: nur eigene Bons lesen/löschen, Code nur über RPC, einliefern nur die Funktion', async () => {
   await asSuper();
   const [a, b] = (await q(`select id from auth.users order by created_at limit 2`)).map((r) => r.id);
