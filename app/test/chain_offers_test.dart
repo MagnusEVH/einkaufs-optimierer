@@ -146,6 +146,13 @@ void main() {
     expect(find.byKey(const Key('chain_offer_prospekt-1')), findsOneWidget);
   });
 
+  test('gelesene Ketten verlinken auf ihre Prospektseite', () {
+    final o = ChainOffer.fromLeaflet(lidl(1, retailer: 'aldi_nord'))!;
+    expect(o.retailerLabel, 'ALDI Nord');
+    expect(o.productUrl, 'https://www.aldi-nord.de/prospekte.html');
+    expect(ChainOffer.fromLeaflet(lidl(2, retailer: 'rewe'))!.productUrl, isNull);
+  });
+
   testWidgets('mehrere gelesene Ketten; was PrijsProfeet liefert, steht nicht doppelt da', (t) async {
     await pump(t, FakeChainApi([offer('a')], leaflets: [
       ChainOffer.fromLeaflet(lidl(1))!,

@@ -18,7 +18,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 // Muss zu RETAILERS in config.py der Pipeline passen. Ketten, die auch PrijsProfeet
 // liefert, zeigt die App nur von dort (ChainOfferApi.loadAll).
-export const RETAILERS = ['lidl', 'kaufland', 'rewe', 'edeka', 'aldi_sued', 'netto', 'penny', 'norma', 'dm', 'rossmann'];
+export const RETAILERS = ['lidl', 'kaufland', 'rewe', 'edeka', 'aldi_nord', 'aldi_sued', 'netto', 'penny', 'norma', 'dm', 'rossmann'];
 const MAX_OFFERS = 5000;
 const MAX_BODY = 5_000_000;
 const MAX_BAD_SHARE = 0.1;

@@ -52,6 +52,7 @@ class ChainOffer {
   static const _leafletPages = {
     'lidl': 'https://www.lidl.de/c/online-prospekte/s10005610',
     'kaufland': 'https://filiale.kaufland.de/prospekte.html',
+    'aldi_nord': 'https://www.aldi-nord.de/prospekte.html',
   };
 
   const ChainOffer({

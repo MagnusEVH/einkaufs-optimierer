@@ -65,7 +65,7 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - **Neuer Name Korbster** statt Korbi: Schriftzug, Startbild, alle Texte (Branch `claude/korbster`): [[2026-12-26 App heißt Korbster]]
 - Impressum und Datenschutz als eigene Seiten, sichtbar sobald die Angaben als Repo-Secrets gesetzt sind (Branch `claude/impressum-datenschutz`): [[2026-12-26 Impressum und Datenschutz]]
 - Echte Preise: Herkunft an jedem Preis, faire Empfehlung, kompakter Preisspeicher, verlässlicher Tageslauf (Branch `claude/echte-preise`, nicht live)
-- Prospekte: Lidl und Kaufland automatisch, übrige per PDF, aus dem Projekt `prospekt_pipeline` für alle Konten, nur Anzeige (PR #103, nicht live)
+- Prospekte: Lidl, Kaufland und ALDI Nord automatisch, übrige per PDF, aus dem Projekt `prospekt_pipeline` für alle Konten, nur Anzeige (PR #103, Lidl live; ALDI Nord auf Branch `claude/nice-goodall-9kfcdc`)
 - Letzte Session: [[2026-12-27 Lidl-Prospekte]]
 
 ## Offene Baustellen

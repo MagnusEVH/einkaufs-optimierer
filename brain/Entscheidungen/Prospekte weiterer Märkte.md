@@ -12,8 +12,8 @@ tags: [entscheidung, daten]
 
 | Markt | Weg |
 | :-- | :-- |
-| Lidl, Kaufland | automatisch über die Prospektseite |
-| ALDI SÜD, ALDI Nord, Penny | [[PrijsProfeet als Angebotsquelle]] (die letzten zwei nur mit kostenlosem Key) |
+| Lidl, Kaufland, ALDI Nord | automatisch über die Prospektseite |
+| ALDI SÜD, Penny | [[PrijsProfeet als Angebotsquelle]] (Penny nur mit kostenlosem Key, der liefert auch ALDI Nord) |
 | REWE, EDEKA, Netto, NORMA, Rossmann, dm | PDF von Hand in den Eingangsordner, sonst offizielle Anfrage |
 
 **Folgen:**
