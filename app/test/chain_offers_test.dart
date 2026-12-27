@@ -29,7 +29,10 @@ ChainOffer offer(String id, {String retailer = 'aldi_sued', String name = 'Pizza
 class FakeChainApi extends ChainOfferApi {
   final bool on;
   final List<ChainOffer> offers;
-  const FakeChainApi(this.offers, {this.on = true});
+  final List<ChainOffer> leaflets;
+  const FakeChainApi(this.offers, {this.on = true, this.leaflets = const []});
+  @override
+  Future<List<ChainOffer>> loadLeaflets() async => leaflets;
   @override
   bool get available => on;
   @override
@@ -96,6 +99,51 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('chain_offer_a')), findsOneWidget);
     expect(find.byKey(const Key('chain_offer_b')), findsNothing);
+  });
+
+  Map<String, dynamic> lidl(int id, {String name = 'Butter', int? cents = 139, int? app, String? until = '2026-12-19'}) => {
+        'id': id,
+        'retailer': 'lidl',
+        'name': name,
+        'price_cents': cents,
+        'original_price_cents': 299,
+        'app_price_cents': app,
+        'unit_price_text': '1 kg = 5.56',
+        'valid_from': '2026-12-14',
+        'valid_until': until,
+      };
+
+  test('fromLeaflet: Pflichtfelder, eigene Quelle, sortiert auch nach App-Preis', () {
+    expect(ChainOffer.fromLeaflet(lidl(1, cents: null)), isNull);
+    expect(ChainOffer.fromLeaflet(lidl(1, until: null)), isNull);
+    final o = ChainOffer.fromLeaflet(lidl(7, cents: null, app: 88))!;
+    expect(o.id, 'prospekt-7');
+    expect(o.source, ChainOfferSource.leaflet);
+    expect(o.retailerLabel, 'Lidl');
+    expect(visibleChainOffers([offer('a', cents: 99), o], now).first.id, 'prospekt-7');
+  });
+
+  testWidgets('Lidl: eigene Quellenangabe, App-Preis getrennt, kein PrijsProfeet', (t) async {
+    await pump(t, FakeChainApi(const [], leaflets: [
+      ChainOffer.fromLeaflet(lidl(1, app: 119))!,
+      ChainOffer.fromLeaflet(lidl(2, name: 'Kefir', cents: null, app: 88))!,
+    ]));
+    expect(find.textContaining('PrijsProfeet'), findsNothing);
+    expect(find.byKey(const Key('leaflet_offers_attribution')), findsOneWidget);
+    expect(find.text('1,39 €'), findsOneWidget);
+    expect(find.text('1,19 € mit App'), findsOneWidget);
+    expect(find.text('0,88 € mit App'), findsOneWidget);
+    expect(find.textContaining('1 kg = 5.56'), findsNWidgets(2));
+  });
+
+  testWidgets('beide Quellen: beide Angaben und Kettenfilter Lidl', (t) async {
+    await pump(t, FakeChainApi([offer('a')], leaflets: [ChainOffer.fromLeaflet(lidl(1))!]));
+    expect(find.byKey(const Key('chain_offers_attribution')), findsOneWidget);
+    expect(find.byKey(const Key('leaflet_offers_attribution')), findsOneWidget);
+    await t.tap(find.byKey(const Key('chain_chip_lidl')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('chain_offer_a')), findsNothing);
+    expect(find.byKey(const Key('chain_offer_prospekt-1')), findsOneWidget);
   });
 
   testWidgets('viele Angebote: erst 20, dann mehr', (t) async {

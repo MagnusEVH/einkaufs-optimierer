@@ -4,9 +4,16 @@
 // Funktion `kettenangebote` aus der PrijsProfeet-API geholt). Nur mit Konto
 // lesbar. Bedingung von PrijsProfeet: überall, wo die Daten erscheinen, ein
 // sichtbarer Link "PrijsProfeet" (siehe [ChainOffer.attributionUrl]).
+//
+// Dazu Lidl aus der eigenen Prospekt-Pipeline (Tabelle leaflet_offers, per KI
+// aus dem Prospekt gelesen, siehe supabase/functions/prospekt-eingang). Nur
+// Anzeige: Der Optimierer rechnet damit nicht.
 
 import 'package:flutter/foundation.dart';
 import 'supabase_service.dart';
+
+/// Woher ein Angebot stammt, bestimmt die Quellenangabe.
+enum ChainOfferSource { prijsprofeet, leaflet }
 
 class ChainOffer {
   final String id;
@@ -26,8 +33,21 @@ class ChainOffer {
   /// Abruf durch den Server (Daten höchstens 24 h halten).
   final DateTime? fetchedAt;
 
+  final ChainOfferSource source;
+
+  /// Preis nur mit der Händler-App (z. B. Lidl Plus).
+  final int? appPriceCents;
+
+  /// Grundpreis wörtlich aus dem Prospekt, z. B. "1 kg = 4.98".
+  final String? unitPriceText;
+
+  /// Bedingungen aus dem Prospekt, z. B. Sorten oder Pfand.
+  final String? note;
+
   static const attributionUrl = 'https://www.prijsprofeet.de';
   static const attributionText = 'Angebote via PrijsProfeet';
+  static const leafletUrl = 'https://www.lidl.de/c/online-prospekte/s10005610';
+  static const leafletText = 'Lidl: automatisch aus dem Prospekt gelesen';
 
   const ChainOffer({
     required this.id,
@@ -44,6 +64,10 @@ class ChainOffer {
     this.validUntil,
     this.productUrl,
     this.fetchedAt,
+    this.source = ChainOfferSource.prijsprofeet,
+    this.appPriceCents,
+    this.unitPriceText,
+    this.note,
   });
 
   static DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
@@ -74,6 +98,32 @@ class ChainOffer {
     );
   }
 
+  /// Zeile aus leaflet_offers. null ohne Namen, Enddatum oder Preis.
+  static ChainOffer? fromLeaflet(Map<String, dynamic> j) {
+    final id = _int(j['id']), retailer = _str(j['retailer']), name = _str(j['name']);
+    final price = _int(j['price_cents']), app = _int(j['app_price_cents']), until = _date(j['valid_until']);
+    if (id == null || retailer == null || name == null || until == null || (price == null && app == null)) return null;
+    return ChainOffer(
+      id: 'prospekt-$id',
+      retailer: retailer,
+      name: name,
+      brand: _str(j['brand']),
+      quantity: _str(j['quantity']),
+      priceCents: price,
+      originalPriceCents: _int(j['original_price_cents']),
+      appPriceCents: app,
+      unitPriceText: _str(j['unit_price_text']),
+      note: _str(j['note']),
+      category: _str(j['category']),
+      validFrom: _date(j['valid_from']),
+      validUntil: until,
+      source: ChainOfferSource.leaflet,
+    );
+  }
+
+  /// Preis zum Sortieren: für alle, sonst der App-Preis.
+  int get sortCents => priceCents ?? appPriceCents ?? 1 << 30;
+
   String get retailerLabel => chainOfferRetailerLabel(retailer);
 
   /// Läuft schon (oder ohne Datum) an diesem Tag.
@@ -93,6 +143,7 @@ String chainOfferRetailerLabel(String retailer) => switch (retailer) {
       'aldi_nord' => 'ALDI Nord',
       'penny' => 'Penny',
       'netto_de' => 'Netto (Nord)',
+      'lidl' => 'Lidl',
       'denns' => 'Denns BioMarkt',
       _ => retailer,
     };
@@ -110,7 +161,7 @@ List<ChainOffer> visibleChainOffers(List<ChainOffer> all, DateTime now, {String?
     ..sort((a, b) {
       final c = (a.isCurrent(now) ? 0 : 1).compareTo(b.isCurrent(now) ? 0 : 1);
       if (c != 0) return c;
-      return (a.priceCents ?? 1 << 30).compareTo(b.priceCents ?? 1 << 30);
+      return a.sortCents.compareTo(b.sortCents);
     });
   return list;
 }
@@ -122,26 +173,42 @@ class ChainOfferApi {
   static const _pageSize = 1000;
   static const _columns = 'id, retailer, name, brand, quantity, price_cents, original_price_cents, unit_price_cents, '
       'unit, category, valid_from, valid_until, product_url, fetched_at';
+  static const _leafletColumns = 'id, retailer, name, brand, quantity, price_cents, original_price_cents, '
+      'app_price_cents, unit_price_text, note, category, valid_from, valid_until';
 
   bool get available => !SupabaseService.isDemoMode && SupabaseService.isSignedIn;
 
-  /// Alle frischen Angebote. Fehlt die Tabelle noch (Migration nicht
+  /// Alle Prospekt-Angebote beider Quellen für die Anzeige. Fällt eine aus,
+  /// bleibt die andere sichtbar.
+  Future<List<ChainOffer>> loadAll() async {
+    final parts = await Future.wait([load(), loadLeaflets()]);
+    return [...parts[0], ...parts[1]];
+  }
+
+  /// Angebote aus der eigenen Pipeline (leaflet_offers).
+  Future<List<ChainOffer>> loadLeaflets() => _pages('leaflet_offers', _leafletColumns, ChainOffer.fromLeaflet);
+
+  /// Frische Angebote von PrijsProfeet. Fehlt die Tabelle noch (Migration nicht
   /// eingespielt) oder klappt es nicht, gibt es einfach keine. Nur benötigte
   /// Spalten; seitenweise, weil Supabase bei 1000 Zeilen kappt.
-  Future<List<ChainOffer>> load({List<String>? retailers}) async {
+  Future<List<ChainOffer>> load({List<String>? retailers}) =>
+      _pages('chain_offers', _columns, ChainOffer.fromJson, retailers: retailers);
+
+  Future<List<ChainOffer>> _pages(String table, String columns, ChainOffer? Function(Map<String, dynamic>) parse,
+      {List<String>? retailers}) async {
     final c = SupabaseService.client;
     if (c == null) return const [];
     try {
       final out = <ChainOffer>[];
       for (var from = 0;; from += _pageSize) {
-        var query = c.from('chain_offers').select(_columns);
+        var query = c.from(table).select(columns);
         if (retailers != null) query = query.inFilter('retailer', retailers);
         final rows = await query.order('id').range(from, from + _pageSize - 1);
-        out.addAll([for (final r in rows) if (ChainOffer.fromJson(r) case final o?) o]);
+        out.addAll([for (final r in rows) if (parse(r) case final o?) o]);
         if (rows.length < _pageSize) return out;
       }
     } catch (e) {
-      debugPrint('Kettenangebote nicht geladen: $e');
+      debugPrint('$table nicht geladen: $e');
       return const [];
     }
   }

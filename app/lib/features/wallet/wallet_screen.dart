@@ -193,7 +193,7 @@ class _WalletScreenState extends State<WalletScreen> {
           // Angebotsmelder: gemerkte Produkte und Angebote in der Nähe
           const OfferAlertSection(),
           const SizedBox(height: AppSpace.l),
-          // Prospekte ganzer Ketten (PrijsProfeet), nur mit Konto und Daten
+          // Prospekte ganzer Ketten (PrijsProfeet, Lidl), nur mit Konto und Daten
           const ChainOffersSection(),
           // Überblick: nur Zahlen, ruhige Fläche
           Container(
