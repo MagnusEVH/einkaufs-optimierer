@@ -13,10 +13,11 @@ class AppLinks {
   static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
 
   /// Ziel für "App öffnen". iPhone: Universal Link öffnet die installierte App,
-  /// ohne Link die App-Store-Seite (dort "Öffnen", falls installiert).
+  /// ohne Link die Store-Seite (dort "Öffnen", falls installiert): auf Android
+  /// Google Play, sonst App Store.
   static Uri programAppUri(LoyaltyProgram p) {
     if (p.appLink != null) return Uri.parse(p.appLink!);
-    if (_isAndroid && p.androidPackage != null) {
+    if (_isAndroid) {
       return Uri.parse('https://play.google.com/store/apps/details?id=${p.androidPackage}');
     }
     return Uri.parse(p.appStoreUrl);

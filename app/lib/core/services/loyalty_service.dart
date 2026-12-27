@@ -24,7 +24,8 @@ class LoyaltyProgram {
   /// Universal Link, der auf dem iPhone direkt die App öffnet (falls installiert).
   final String? appLink;
   final String appStoreId;
-  final String? androidPackage;
+  /// Paketname aus dem Google-Play-Eintrag des Händlers.
+  final String androidPackage;
   /// 'euro' (Guthaben) oder 'points' (Punkte) oder null (kein Konto).
   final String? balanceKind;
 
@@ -37,7 +38,7 @@ class LoyaltyProgram {
     this.checkoutHint,
     this.appLink,
     required this.appStoreId,
-    this.androidPackage,
+    required this.androidPackage,
     this.balanceKind,
   });
 
@@ -174,6 +175,7 @@ class LoyaltyService {
       benefit: 'Coupons an der Kasse',
       checkoutHint: 'Netto-App öffnen und den Code vor dem Bezahlen scannen lassen.',
       appStoreId: '379404334',
+      androidPackage: 'com.valuephone.vpnetto',
     ),
     LoyaltyProgram(
       id: 'aldi_sued',
@@ -182,6 +184,7 @@ class LoyaltyService {
       chains: [SupermarketChain.aldi_sued],
       benefit: 'Prospekt und Angebote, kein Bonusprogramm',
       appStoreId: '379054402',
+      androidPackage: 'de.apptiv.business.android.aldi_de',
     ),
     LoyaltyProgram(
       id: 'aldi_nord',
@@ -190,6 +193,7 @@ class LoyaltyService {
       chains: [SupermarketChain.aldi_nord],
       benefit: 'Prospekt und Angebote, kein Bonusprogramm',
       appStoreId: '543651999',
+      androidPackage: 'de.aldiNord.android',
     ),
   ];
 
