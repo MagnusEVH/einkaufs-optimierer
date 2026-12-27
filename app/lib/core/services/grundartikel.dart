@@ -1023,11 +1023,12 @@ class Grundartikel {
 
   /// true, wenn die Eingabe Name oder Synonym genau trifft oder der Name so
   /// beginnt, auch mit einem Tippfehler im Namen. Dann gehört der Artikel nach oben, vor ungefähre Preis-Treffer.
-  bool matchesStart(String query) {
+  /// Mit [typos] = false zählt nur, was ohne Tippfehler passt.
+  bool matchesStart(String query, {bool typos = true}) {
     final q = _norm(query);
     if (q.length < 3) return false;
     if ((_rank(q, [_norm(name), ...synonyms.map(_norm)]) ?? 9) <= 2) return true;
-    return q.length >= 4 && _oneTypo(q, _norm(name));
+    return typos && q.length >= 4 && _oneTypo(q, _norm(name));
   }
 
   static List<(Grundartikel, List<String>)>? _keysCache;

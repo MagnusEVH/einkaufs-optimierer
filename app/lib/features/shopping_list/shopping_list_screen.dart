@@ -28,6 +28,7 @@ import 'shopping_list_controller.dart';
 import '../household/household_screen.dart';
 import '../account/account_screen.dart';
 import '../../core/services/list_sync.dart';
+import '../../core/services/catalog_service.dart';
 import '../../core/services/grundartikel.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/offer_watch_service.dart';
@@ -803,13 +804,18 @@ class _SyncBar extends ConsumerWidget {
   ];
   final direct = [for (final a in basics) if (a.matchesStart(name)) a];
   final groupDirect = groups.any((g) => g.name.toLowerCase().startsWith(q) || g.keywords.any((k) => k.startsWith(q)));
+  // "buttre" ist Butter mit Dreher, nicht der Anfang von Buttermilch. Nennt der
+  // erste Alltagsartikel das Wort genauso gut ("schinkne" → Schinken), bleibt er oben.
+  final groupTypo = groups.any((g) => [g.name, ...g.keywords].any((k) => CatalogService.isTypoOf(name, k)));
+  final top = basics.firstOrNull;
+  final basicFits = top != null && (top.matchesStart(name, typos: false) || CatalogService.isTypoOf(name, top.name));
   // Direkte Treffer behalten mindestens die Hälfte der Plätze
   final reserved = direct.length.clamp(0, limit ~/ 2);
   final shownGroups = groups.take(limit - reserved).toList();
   return (
     groups: shownGroups,
     basics: basics.take(limit - shownGroups.length).toList(),
-    basicsFirst: direct.isNotEmpty && !groupDirect,
+    basicsFirst: direct.isNotEmpty && !groupDirect && (basicFits || !groupTypo),
   );
 }
 
