@@ -28,7 +28,13 @@ class Participant {
     this.isMe = false,
   });
 
-  bool get isFormer => leftAt != null;
+  /// Konto gelöscht, ohne vorher auszutreten: Der Server leert user_id, left_at
+  /// bleibt dabei meist leer. Aktive ohne Konto gibt es nicht, Teilnehmer
+  /// entstehen nur aus Mitgliedschaften.
+  bool get accountDeleted => userId == null && leftAt == null;
+
+  /// Ausgetreten oder Konto gelöscht, wie private.check_participant auf dem Server.
+  bool get isFormer => leftAt != null || accountDeleted;
 
   /// Name zur Anzeige, Ehemalige gekennzeichnet.
   String get label => isFormer ? '$name (ehemaliges Mitglied)' : name;

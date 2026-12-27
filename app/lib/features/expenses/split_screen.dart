@@ -17,12 +17,22 @@ import '../../core/services/participant_service.dart';
 import '../../core/services/split_calculator.dart';
 import '../../core/theme/app_theme.dart';
 
+/// Wen „alle“ bei diesem Einkauf umfasst: die Aktiven. Bei Belegen, die schon
+/// auf dem Server liegen, auch gelöschte Konten, die dort mitzählen – sonst
+/// verschiebt „Aufteilung ändern“ alte Schulden. Einen neuen Bon mit ihnen
+/// lehnt der Server ab.
+List<Participant> splitMembers(Purchase p, List<Participant> participants) {
+  final onServer = p.sync == SyncState.synced || p.createdBy != null || p.updatedBy != null;
+  final counted = {...?(p.weights ?? p.shares)?.keys};
+  return [
+    for (final x in participants)
+      if (!x.isFormer || (onServer && x.accountDeleted && counted.contains(x.id))) x
+  ];
+}
+
 /// Rechnet Gewichte und Anteile für einen Gruppen-Einkauf neu.
 Purchase applySplit(Purchase p, {required List<Participant> participants, required String paidBy, Map<String, num>? weights}) {
-  final active = [
-    for (final x in participants)
-      if (!x.isFormer) x.id
-  ];
+  final active = [for (final x in splitMembers(p, participants)) x.id];
   final w = <String, num>{for (final id in active) id: weights?[id] ?? 1};
   final shares = SplitCalculator.computeShares(
     lines: p.lines,
@@ -55,10 +65,7 @@ class _SplitScreenState extends State<SplitScreen> {
     for (final p in _active) p.id: widget.purchase.weights?[p.id] ?? 1,
   };
 
-  List<Participant> get _active => [
-        for (final p in widget.participants)
-          if (!p.isFormer) p
-      ];
+  late final List<Participant> _active = splitMembers(widget.purchase, widget.participants);
 
   Participant? _byId(String id) {
     for (final p in widget.participants) {
@@ -294,7 +301,7 @@ class _LineSheetState extends State<_LineSheet> {
   List<Participant> get _choices => [
         ...widget.active,
         for (final p in widget.participants)
-          if (p.isFormer && widget.line.forParticipants.contains(p.id)) p,
+          if (p.isFormer && !widget.active.contains(p) && widget.line.forParticipants.contains(p.id)) p,
       ];
 
   num? _num(String s) => num.tryParse(s.trim().replaceAll('.', '').replaceAll(',', '.'));

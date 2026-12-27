@@ -97,7 +97,7 @@ class GroupBalanceCard extends ConsumerWidget {
           key: const Key('settlement-add'),
           icon: const Icon(Icons.payments_outlined),
           label: const Text('Ausgleich erfassen'),
-          onPressed: list.where((p) => !p.isFormer).length < 2 ? null : () => _addSettlement(context, ref, list, h == null || h.isAdmin ? null : me),
+          onPressed: _selectable(list).length < 2 ? null : () => _addSettlement(context, ref, list, h == null || h.isAdmin ? null : me),
         ),
       ),
       if (sets.isNotEmpty) ...[
@@ -138,11 +138,18 @@ class GroupBalanceCard extends ConsumerWidget {
     await _run(context, () => SettlementActions.add(ref, householdId: householdId, from: t.from, to: t.to, amountCents: t.amountCents));
   }
 
+  /// Zur Wahl beim Ausgleich: Aktive und gelöschte Konten, damit eine offene
+  /// Schuld auch in Teilen beglichen werden kann.
+  List<Participant> _selectable(List<Participant> list) => [
+        for (final p in list)
+          if (!p.isFormer || p.accountDeleted) p
+      ];
+
   /// [mustInclude]: kein Admin, dann muss ich Zahler oder Empfänger sein.
   Future<void> _addSettlement(BuildContext context, WidgetRef ref, List<Participant> list, String? mustInclude) async {
     final result = await showDialog<({String from, String to, int cents, String note})>(
       context: context,
-      builder: (_) => _SettlementDialog(participants: [for (final p in list) if (!p.isFormer) p], mustInclude: mustInclude),
+      builder: (_) => _SettlementDialog(participants: _selectable(list), mustInclude: mustInclude),
     );
     if (result == null || !context.mounted) return;
     await _run(

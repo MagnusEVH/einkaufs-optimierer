@@ -19,14 +19,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'expense_service_test.dart' show FakeRemote;
 
 const _hh = 'hh-1';
-const _anna = 'p-anna', _ben = 'p-ben', _carl = 'p-carl', _lisa = 'p-lisa';
+const _anna = 'p-anna', _ben = 'p-ben', _carl = 'p-carl', _lisa = 'p-lisa', _dora = 'p-dora';
 
 final _people = [
   const Participant(id: _anna, householdId: _hh, name: 'Anna', userId: 'u-anna', isMe: true),
   const Participant(id: _ben, householdId: _hh, name: 'Ben Müller', userId: 'u-ben'),
   const Participant(id: _carl, householdId: _hh, name: 'Carl', userId: 'u-carl'),
-  Participant(id: _lisa, householdId: _hh, name: 'Lisa', leftAt: DateTime(2026, 11, 1)),
+  Participant(id: _lisa, householdId: _hh, name: 'Lisa', userId: 'u-lisa', leftAt: DateTime(2026, 11, 1)),
 ];
+
+/// Konto gelöscht: Der Server leert user_id, left_at bleibt leer.
+final _doraGone = Participant.fromJson(
+  const {'id': _dora, 'household_id': _hh, 'user_id': null, 'display_name': 'Dora', 'left_at': null},
+  me: 'u-anna',
+);
+final _withDora = [..._people, _doraGone];
+
+/// 40 € von Dora bezahlt, je 10 € für vier, vor dem Löschen gespeichert.
+Purchase _oldWithDora() => Purchase.fromJson({
+      ..._buy([_l('Einkauf', 4000)], id: 'alt', paidBy: _dora, shares: {_anna: 1000, _ben: 1000, _carl: 1000, _dora: 1000}).toServer(),
+      'weights': {_anna: 1, _ben: 1, _carl: 1, _dora: 1},
+      'created_by': null, // Dora hat ihn eingetragen, auch das leert der Server
+      'updated_at': '2026-12-20T10:00:00Z',
+    }, sync: SyncState.synced);
 
 PurchaseLine _l(String title, int cents, {String kind = LineKind.artikel, Set<String> who = const {}}) =>
     PurchaseLine(title: title, lineCents: cents, kind: kind, forParticipants: who);
@@ -60,11 +75,13 @@ class _FakeSettlements implements SettlementRemote {
 }
 
 class _FakeParticipants implements ParticipantApi {
+  final List<Participant>? people;
+  _FakeParticipants([this.people]);
   @override
   String? get userId => 'u-anna';
   @override
   Future<List<Map<String, dynamic>>> fetch(String householdId) async => [
-        for (final p in _people)
+        for (final p in people ?? _people)
           {
             'id': p.id,
             'household_id': p.householdId,
@@ -131,6 +148,79 @@ void main() {
       expect(item['unit'], 'l');
       expect(item['unit_price_mills'], 1799);
       expect(p.lines.first.amountLabel, '45,32 l × 1,799 €/l');
+    });
+  });
+
+  group('Konto gelöscht', () {
+    test('gilt als ehemalig, steht hinten, Name bleibt', () {
+      expect(_doraGone.isFormer, isTrue);
+      expect(_doraGone.label, 'Dora (ehemaliges Mitglied)');
+      expect(sortParticipants([_doraGone, _people[1], _people[0]]).map((p) => p.id), [_anna, _ben, _dora]);
+    });
+
+    test('neuer Bon wird ohne diese Person geteilt', () {
+      final p = applySplit(_buy([_l('Brot', 900)]), participants: _withDora, paidBy: _anna);
+      expect(p.weights, {_anna: 1, _ben: 1, _carl: 1});
+      expect(p.shares, {_anna: 300, _ben: 300, _carl: 300});
+      expect(p.toServer().toString(), isNot(contains(_dora)));
+    });
+
+    test('schon abgelehnter neuer Bon lässt sich ohne sie neu aufteilen', () {
+      final stuck = _buy([_l('Brot', 900)], paidBy: _anna, shares: {_anna: 225, _ben: 225, _carl: 225, _dora: 225})
+          .copyWith(weights: {_anna: 1, _ben: 1, _carl: 1, _dora: 1}, sync: SyncState.rejected);
+      final p = applySplit(stuck, participants: _withDora, paidBy: _anna, weights: stuck.weights);
+      expect(p.shares, {_anna: 300, _ben: 300, _carl: 300});
+    });
+
+    test('alter Beleg behält ihren Anteil, auch nach „Übernehmen“', () {
+      final old = _oldWithDora();
+      final p = applySplit(old, participants: _withDora, paidBy: old.paidBy!, weights: old.weights);
+      expect(p.weights, old.weights);
+      expect(p.shares, old.shares);
+      // Ein alter Beleg aus der Zeit vor Dora bekommt sie nicht dazu
+      final before = Purchase.fromJson({
+        ..._buy([_l('Brot', 900)], id: 'davor', paidBy: _anna, shares: {_anna: 300, _ben: 300, _carl: 300}).toServer(),
+        'weights': {_anna: 1, _ben: 1, _carl: 1},
+        'created_by': 'u-anna',
+      }, sync: SyncState.synced);
+      expect(applySplit(before, participants: _withDora, paidBy: _anna, weights: before.weights).shares, before.shares);
+    });
+
+    testWidgets('Aufteilen-Seite: neuer Bon ohne sie, alter Beleg mit ihr', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: SplitScreen(key: const Key('neu'), purchase: _buy([_l('Brot', 900)]), participants: _withDora, paidBy: _anna)));
+      expect(find.byKey(const Key('paid-by-$_dora')), findsNothing);
+      expect(find.byKey(const Key('share-$_dora')), findsNothing);
+
+      final old = _oldWithDora();
+      final assigned = old.copyWith(lines: [_l('Einkauf', 4000, who: {_anna, _dora})]);
+      await tester.pumpWidget(MaterialApp(home: SplitScreen(key: const Key('alt'), purchase: assigned, participants: _withDora, paidBy: _dora)));
+      expect(tester.widget<ChoiceChip>(find.byKey(const Key('paid-by-$_dora'))).selected, isTrue);
+      expect(find.text('Dora 20,00 €'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('split-line-0')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('line-who-$_dora')), findsOneWidget);
+    });
+
+    testWidgets('Saldo bleibt, Teilzahlung bleibt möglich', (tester) async {
+      final c = ProviderContainer(overrides: [
+        participantApiProvider.overrideWithValue(_FakeParticipants(_withDora)),
+        settlementRemoteProvider.overrideWithValue(_FakeSettlements()),
+      ]);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: GroupBalanceCard(householdId: _hh, purchases: [_oldWithDora()])))),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Dora (ehemaliges Mitglied)'), findsOneWidget);
+      expect(find.text('bekommt 30,00 €'), findsOneWidget);
+      expect(find.text('schuldet 10,00 €'), findsNWidgets(3));
+      await tester.tap(find.byKey(const Key('settlement-add')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settle-to')));
+      await tester.pumpAndSettle();
+      expect(find.text('Dora'), findsWidgets);
+      expect(find.text('Lisa'), findsNothing);
     });
   });
 
