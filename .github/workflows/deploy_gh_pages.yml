@@ -63,6 +63,8 @@ jobs:
     needs: test
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    outputs:
+      neuester: ${{ steps.stand.outputs.neuester }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -120,11 +122,25 @@ jobs:
           # früherer Versuche erhalten, sonst bricht deploy-pages ab.
           name: github-pages-${{ github.run_attempt }}
 
+      # Mehrere Merges kurz nacheinander: Läufe überholen sich, und der älteste
+      # ging zuletzt online (27.12.2026). Die Prüfung steht hier und nicht im
+      # deploy-Job, sonst verdrängt ein alter Lauf den neuesten aus der Warteschlange.
+      - name: Ist das noch der neueste Stand?
+        id: stand
+        run: |
+          NEUESTER=$(git ls-remote origin "$GITHUB_REF" | cut -f1)
+          if [ -n "$NEUESTER" ] && [ "$NEUESTER" != "$GITHUB_SHA" ]; then
+            echo "neuester=nein" >> "$GITHUB_OUTPUT"
+            echo "::notice::Nicht veröffentlicht: Es gibt schon einen neueren Stand ($NEUESTER)."
+          else
+            echo "neuester=ja" >> "$GITHUB_OUTPUT"
+          fi
+
   # Eigener Job: Direkt nach dem Upload im selben Job findet deploy-pages
   # das Artefakt manchmal noch nicht ("Found 0 artifact(s)").
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.build.outputs.neuester == 'ja'
     concurrency:
       group: "pages"
       cancel-in-progress: false
