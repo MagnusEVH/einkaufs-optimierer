@@ -13,7 +13,7 @@ Lidl-Angebote aus `prospekt_pipeline` in Korbster: [[Lidl-Angebote aus der eigen
 ## Nächste Schritte
 - [x] Tabelle, Funktion `prospekt-eingang`, Anzeige im Angebote-Tab
 - [ ] Einspielen: [[Prospekt-Angebote einrichten]]
-- [ ] Branch `korbster-upload` in `prospekt_pipeline` übernehmen
+- [x] Uploader in `prospekt_pipeline` (main), sendet erst mit `KORBSTER_URL` und `KORBSTER_SECRET`
 - [ ] Lidl wegen Erlaubnis anfragen
 - [ ] Stichprobe: etwa 50 Angebote gegen den Prospekt
 - [ ] Danach entscheiden: Preise im Optimierer (starkes Modell; „je kg“ nie als Packungspreis, App-Preise nur mit Lidl Plus)
