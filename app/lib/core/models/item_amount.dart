@@ -211,8 +211,30 @@ String genericName(Product p) {
 /// kurz: "2× Toilettenpapier" meint zwei Packungen, "6 Eier" sechs Stück.
 final _countedSingly = RegExp(r'(eier|brötchen)(?![a-zäöüß])', caseSensitive: false);
 
+/// Milch, Sahne, Joghurt und Verwandtes: 1 ml wiegt ziemlich genau 1 g. Auf dem
+/// Becher steht Gramm, im Rezept Milliliter. Nur das Wortende zählt
+/// ("Schlagsahne", aber nicht "Sahnesteif" oder "Milchreis").
+final _milky = RegExp(
+    r'(milch|sahne|(?<![a-zäöüß])(sauer|schlag)?rahm|schmand|joghurt|jogurt|skyr|quark|kefir|ayran|cr[eè]me (fra[iî]che|l[eé]g[eè]re)|activia'
+    r'|(hafer|soja|mandel|reis|kokos|pflanzen)drink)(?![a-zäöüß-])',
+    caseSensitive: false);
+
+/// Heißt so ähnlich, ist aber Schokolade, Pulver oder Drogerie.
+final _notMilky = RegExp(
+    r'milka|ritter sport|schokolade|riegel|bonbon|keks|pulver|(folge|pre|anfangs|säuglings|kinder|baby)[- ]?milch'
+    r'|dusch|seife|shampoo|lotion|creme(?! fra| l[eé]g)|(sonnen|reinigungs|körper|scheuer)milch',
+    caseSensitive: false);
+
+/// true, wenn ml und g bei diesem Produkt dasselbe sind. Bei "Hering in Sahne"
+/// oder "Müsli mit Joghurt" zählt nur, was vor "in"/"mit" steht.
+bool _mlEqualsGram(Product p) {
+  final thing = p.name.split(RegExp(r'\s(?:in|mit)\s', caseSensitive: false)).first;
+  return _milky.hasMatch(thing) && !_notMilky.hasMatch(p.name);
+}
+
 /// Wie viele Packungen des Produkts für die Menge nötig sind (mindestens 1).
-/// Gewicht/Volumen wird mit der Packungsgröße verrechnet. Stück nur bei einzeln
+/// Gewicht/Volumen wird mit der Packungsgröße verrechnet, bei Milch, Sahne und
+/// Co. auch ml mit g ([_mlEqualsGram]). Stück nur bei einzeln
 /// Gezähltem ([_countedSingly]): "6 Eier" sind eine 10er-Packung, nicht sechs. Bei allem anderen heißt "3 Stück" drei Packungen. Wer mehrere
 /// Packungen will, wählt die Einheit Packung ("2 Packungen Eier").
 int packsNeeded(ItemAmount a, Product? p) {
@@ -220,7 +242,7 @@ int packsNeeded(ItemAmount a, Product? p) {
   if (!u.isCount) {
     final want = _base(a.quantity, u);
     final pack = p == null ? null : _productBase(p);
-    if (want != null && pack != null && pack.$2 == want.$2 && pack.$1 > 0) {
+    if (want != null && pack != null && pack.$1 > 0 && (pack.$2 == want.$2 || _mlEqualsGram(p!))) {
       return math.max(1, (want.$1 / pack.$1 - 1e-9).ceil());
     }
     return 1; // kein Produkt oder Einheit passt nicht: eine Packung
