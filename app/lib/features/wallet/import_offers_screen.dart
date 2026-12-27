@@ -65,6 +65,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
     if (chosen != null) {
       setState(() {
         c.product = chosen;
+        c.confirmed = true;
         c.selected = true;
       });
     }

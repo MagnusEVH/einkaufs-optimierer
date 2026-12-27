@@ -16,6 +16,7 @@ import '../models/product.dart';
 import 'brand_directory.dart';
 import 'catalog_service.dart';
 import 'item_groups.dart';
+import 'offer_quantity.dart';
 import 'wallet_service.dart';
 
 class OfferProducts {
@@ -60,13 +61,15 @@ class OfferProducts {
       // Dasselbe Angebot zweimal übernommen: nur einmal
       if (!seen.add('${o.chain.name}|${title.toLowerCase()}|${o.discountPriceCents}')) continue;
       final size = _size(title);
+      // Sonst aus der Angabe: 0,99 € "je 100 g" gelten für 100 g, nicht für eine Packung
+      final info = size == null ? _infoSize(o) : null;
       out.putIfAbsent(group, () => []).add(Product(
             id: '$prefix${o.id}',
             gtinBarcode: '',
             name: size == null ? title : title.replaceFirst(size.$3, '').replaceAll(RegExp(r'\s+'), ' ').trim(),
             brand: brandOf(title, brands),
-            quantityAmount: size?.$1 ?? 0,
-            quantityUnit: size?.$2 ?? 'piece',
+            quantityAmount: size?.$1 ?? info?.$1 ?? 0,
+            quantityUnit: size?.$2 ?? info?.$2 ?? 'piece',
             prices: {o.chain.name: o.discountPriceCents},
           ));
     }
@@ -95,6 +98,15 @@ class OfferProducts {
     return first.length > 1 && first == first.toUpperCase()
         ? first[0] + first.substring(1).toLowerCase()
         : first;
+  }
+
+  /// Größe aus der Angabe des Angebots, nur wenn sie eindeutig ist.
+  static (double, String)? _infoSize(WeeklyOffer o) {
+    final amounts = offerAmounts(o.unitInfo, o.discountPriceCents).amounts;
+    if (amounts.length != 1 || amounts.single.min != amounts.single.max) return null;
+    final a = amounts.single;
+    if (a.min >= 1000) return (a.min / 1000, a.base == 'g' ? 'kg' : 'l');
+    return (a.min, a.base);
   }
 
   /// Größe im Titel: (Menge, Einheit, gefundener Text), z. B. "100g".

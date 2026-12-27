@@ -17,6 +17,7 @@ import 'catalog_service.dart';
 import 'loyalty_service.dart';
 import 'community_price_service.dart';
 import 'observed_price_service.dart';
+import 'offer_quantity.dart';
 import 'preferences_storage.dart';
 import 'price_match.dart' show parseQuantity, sameSize;
 
@@ -38,6 +39,9 @@ class ImportCandidate {
 
   /// Nur Bon: durch eine Rabattzeile gesenkt, also kein Normalpreis.
   final bool discounted;
+
+  /// Zuordnung vom Nutzer gewählt oder von früher gemerkt.
+  bool confirmed;
   Product? product;
   bool selected;
 
@@ -51,6 +55,7 @@ class ImportCandidate {
     this.lowest30Cents,
     this.pricePer,
     this.discounted = false,
+    this.confirmed = false,
     this.product,
     required this.selected,
   });
@@ -72,6 +77,16 @@ class ImportCandidate {
     return priceCents;
   }
 
+  /// Nur Angebote: Gilt der Preis für die Katalogpackung? Nicht bei "je 100 g"
+  /// oder "12 x 1 l". Die Menge steht in der Angabe, sonst im Titel. Bei
+  /// bestätigter Zuordnung darf der Titel etwas abweichen (450-g- statt 500-g-Skyr).
+  bool get isPackPrice {
+    final p = product;
+    if (p == null) return false;
+    if (offerAmounts(unitInfo, priceCents).amounts.isNotEmpty) return offerFitsPack(p, unitInfo, priceCents);
+    return offerFitsPack(p, title, priceCents, tolerance: confirmed ? 0.2 : 0.05);
+  }
+
   /// Warum oder wie der Bonpreis gemerkt wird (null = unverändert).
   String? get learnNote {
     final p = product, cents = learnableCents;
@@ -88,6 +103,7 @@ class ImportCandidate {
 
   /// Hinweis, wenn das Angebot unplausibel wirkt (null = unauffällig).
   String? warning(SupermarketChain chain) {
+    if (product != null && !isPackPrice) return 'Menge passt nicht zur Packung, zählt nicht als Preis für ${product!.name}';
     final orig = originalPriceCents;
     if (orig != null && orig <= priceCents) return 'Streichpreis nicht höher als Angebotspreis';
     if (discountPercent != null && discountPercent! >= 70) return 'Rabatt über 70 %, bitte prüfen';
@@ -282,7 +298,7 @@ class OfferImportService {
         final remembered = _remembered(title);
         final info = o['unit_info']?.toString() ?? '';
         final product = remembered ?? CatalogService.matchRawText(title, brandPreference: 'neutral');
-        candidates.add(ImportCandidate(
+        final candidate = ImportCandidate(
           title: title,
           priceCents: price,
           originalPriceCents: (o['original_price_cents'] as num?)?.toInt(),
@@ -293,10 +309,14 @@ class OfferImportService {
           // Ältere Bon-Seiten liefern beides nur als Text ("0,452 kg à 2,99 €/kg, mit Rabatt")
           pricePer: isReceipt ? o['price_per']?.toString() ?? RegExp(r'€/(kg|l|g|ml)').firstMatch(info)?.group(1) : null,
           discounted: isReceipt && (o['discounted'] == true || info.contains('mit Rabatt')),
+          confirmed: remembered != null,
           product: product,
           // Ohne Katalogtreffer standardmäßig abgewählt (könnte Seitenrauschen sein)
           selected: product != null,
-        ));
+        );
+        // Preis für eine andere Menge: nicht vorausgewählt
+        if (!isReceipt && !candidate.isPackPrice) candidate.selected = false;
+        candidates.add(candidate);
       }
 
       return ImportBatch(
@@ -339,7 +359,9 @@ class OfferImportService {
 
   static String _pad(int n) => n.toString().padLeft(2, '0');
 
-  /// Ausgewählte Kandidaten als Angebote (stabile IDs, damit erneutes Übernehmen nichts doppelt).
+  /// Ausgewählte Kandidaten als Angebote. Ohne Produkt, wenn der Preis nicht für
+  /// die Packung gilt: Dann erscheint das Angebot, zählt aber nicht als Preis.
+  /// Stabile IDs, damit erneutes Übernehmen nichts doppelt.
   static List<WeeklyOffer> toOffers(ImportBatch batch) {
     final captured = '${_pad(batch.capturedAt.day)}.${_pad(batch.capturedAt.month)}.';
     final period = 'Gültig: ${_pad(batch.validFrom.day)}.${_pad(batch.validFrom.month)}. – '
@@ -351,7 +373,7 @@ class OfferImportService {
       return WeeklyOffer(
         id: 'imp-${_fnv1a(key)}',
         chain: batch.chain,
-        productName: c.product?.name ?? c.title,
+        productName: c.isPackPrice ? c.product!.name : c.title,
         title: c.title,
         discountPriceCents: c.priceCents,
         regularPriceCents: c.originalPriceCents ?? c.priceCents,
@@ -361,7 +383,7 @@ class OfferImportService {
         validTo: batch.validTo,
         periodLabel: period,
         unitInfo: c.unitInfo,
-        productId: c.product?.id,
+        productId: c.isPackPrice ? c.product!.id : null,
         source: 'übernommen von ${batch.host} am $captured',
       );
     }).toList();
