@@ -105,6 +105,77 @@ void main() {
     });
   });
 
+  group('Milliliter und Gramm bei flüssigen Milchprodukten', () {
+    test('Eingabe bis Packung mit dem echten Katalog', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      await CatalogService.loadCatalog();
+      // Eingabe → (Produkt im Katalog, Packungen)
+      const cases = {
+        '400 ml Sahne': ('Schlagsahne 30% 200g', 2),
+        '200 ml Sahne': ('Schlagsahne 30% 200g', 1),
+        '250 ml Schlagsahne': ('Schlagsahne 30% 200g', 2),
+        '1 l Sahne': ('Schlagsahne 30% 200g', 5),
+        '400 ml Saure Sahne': ('Saure Sahne 10% 200g', 2),
+        '400 ml Schmand': ('Schmand 24% 200g', 2),
+        '300 ml Crème Fraîche': ('Crème Fraîche 150g', 2),
+        '1 l Naturjoghurt': ('Naturjoghurt 3,5% 500g', 2),
+        '2 kg Milch': ('Frische Vollmilch 3,5% 1L', 2),
+        // Alles andere bleibt bei einer Packung
+        '1 l Mehl': ('Weizenmehl Type 405 1kg', 1),
+        '2 l Erdbeeren': ('Erdbeeren 500g', 1),
+        '2 kg Olivenöl': ('Natives Olivenöl Extra 750ml', 1),
+      };
+      final wrong = <String>[];
+      cases.forEach((input, want) {
+        final parsed = parseItemInput(input);
+        final p = CatalogService.matchRawText(parsed.name);
+        final got = (p?.name, packsNeeded(parsed.amount, p));
+        if (got != want) wrong.add('$input: $got statt $want');
+      });
+      expect(wrong, isEmpty);
+    });
+    test('Im ganzen Katalog trifft es nur flüssige Milchprodukte und Pflanzendrinks', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      await CatalogService.loadCatalog();
+      final hits = <String>{};
+      for (final p in CatalogService.products) {
+        // Zehn Packungen in der jeweils anderen Einheit
+        final other = switch (p.quantityUnit) {
+          'g' => AmountUnit.ml,
+          'kg' => AmountUnit.l,
+          'ml' => AmountUnit.g,
+          'l' => AmountUnit.kg,
+          _ => null,
+        };
+        if (other == null) continue;
+        final n = packsNeeded(ItemAmount(p.quantityAmount * 10, other), p);
+        expect(n, anyOf(1, 10), reason: p.name);
+        if (n == 10) hits.add(genericName(p));
+      }
+      expect(hits, {
+        'Skyr Natur', 'Skyr Vanille', 'Ísey Skyr Erdbeere', //
+        'Frische Vollmilch', 'H-Vollmilch', 'Frische fettarme Milch', 'H-Milch fettarm', 'Bio Frische Milch',
+        'Bärenmarke Frische Alpenmilch', 'Oatly Hafermilch Barista', 'Bio Haferdrink Natur', 'Bio Sojadrink Natur',
+        'Magerquark', 'Speisequark', 'Bio Magerquark',
+        'Naturjoghurt', 'Griechischer Joghurt', 'Zott Sahnejoghurt Erdbeer', 'Activia Natur',
+        'Schmand', 'Saure Sahne', 'Schlagsahne', 'Crème Fraîche',
+      });
+    });
+    test('Angebote ohne Warengruppe: der Name entscheidet', () {
+      int packs(String name) => packsNeeded(const ItemAmount(400, AmountUnit.ml), _p(name, amount: 200, unit: 'g'));
+      for (final n in ['Weihenstephan Schlagsahne', 'Kochsahne', 'Müller Joghurt mit der Ecke', 'Joghurt Schoko', 'Buttermilch', 'Creme fraiche', 'SCHMAND']) {
+        expect(packs(n), 2, reason: n);
+      }
+      for (final n in [
+        'Milka Alpenmilch', 'Ritter Sport Joghurt', 'Vollmilchschokolade', 'Vollmilch Schokolade', 'Milchreis Zimt', //
+        'Milchbrötchen', 'Sahnesteif', 'Sahne-Bonbons', 'Joghurt-Dressing', 'Heringsfilets in Sahne', 'Müsli mit Joghurt',
+        'Folgemilch', 'Bio Pre Milch', 'Milchpulver', 'Duschgel Mandelmilch', 'Sonnenmilch', 'Butter', 'Frischkäse',
+      ]) {
+        expect(packs(n), 1, reason: n);
+      }
+    });
+  });
+
   test('Plus/Minus in Schritten der Einheit, über Grenzen hinweg', () {
     expect(const ItemAmount(950, AmountUnit.g).stepBy(1).label, '1 kg');
     expect(const ItemAmount(1, AmountUnit.kg).stepBy(-1).label, '500 g');
