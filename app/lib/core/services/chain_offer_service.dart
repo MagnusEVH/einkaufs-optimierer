@@ -5,8 +5,8 @@
 // lesbar. Bedingung von PrijsProfeet: überall, wo die Daten erscheinen, ein
 // sichtbarer Link "PrijsProfeet" (siehe [ChainOffer.attributionUrl]).
 //
-// Dazu Lidl aus der eigenen Prospekt-Pipeline (Tabelle leaflet_offers, per KI
-// aus dem Prospekt gelesen, siehe supabase/functions/prospekt-eingang). Nur
+// Dazu Lidl, Kaufland und weitere aus der eigenen Prospekt-Pipeline (Tabelle
+// leaflet_offers, per KI aus dem Prospekt gelesen, siehe supabase/functions/prospekt-eingang). Nur
 // Anzeige: Der Optimierer rechnet damit nicht.
 
 import 'package:flutter/foundation.dart';
@@ -46,8 +46,13 @@ class ChainOffer {
 
   static const attributionUrl = 'https://www.prijsprofeet.de';
   static const attributionText = 'Angebote via PrijsProfeet';
-  static const leafletUrl = 'https://www.lidl.de/c/online-prospekte/s10005610';
-  static const leafletText = 'Lidl: automatisch aus dem Prospekt gelesen';
+  static const leafletText = 'automatisch aus dem Prospekt gelesen, Preise je nach Region';
+
+  /// Prospektseiten der Händler, zum Nachsehen beim Antippen.
+  static const _leafletPages = {
+    'lidl': 'https://www.lidl.de/c/online-prospekte/s10005610',
+    'kaufland': 'https://filiale.kaufland.de/prospekte.html',
+  };
 
   const ChainOffer({
     required this.id,
@@ -117,6 +122,7 @@ class ChainOffer {
       category: _str(j['category']),
       validFrom: _date(j['valid_from']),
       validUntil: until,
+      productUrl: _leafletPages[retailer],
       source: ChainOfferSource.leaflet,
     );
   }
@@ -137,13 +143,20 @@ class ChainOffer {
   bool isOver(DateTime now) => validUntil != null && validUntil!.isBefore(DateTime(now.year, now.month, now.day));
 }
 
-/// Anzeigename der PrijsProfeet-Kettenkennung.
+/// Anzeigename der Kettenkennung. `netto_de` ist Netto (Nord) bei PrijsProfeet.
 String chainOfferRetailerLabel(String retailer) => switch (retailer) {
       'aldi_sued' => 'ALDI SÜD',
       'aldi_nord' => 'ALDI Nord',
       'penny' => 'Penny',
       'netto_de' => 'Netto (Nord)',
       'lidl' => 'Lidl',
+      'kaufland' => 'Kaufland',
+      'rewe' => 'REWE',
+      'edeka' => 'EDEKA',
+      'netto' => 'Netto Marken-Discount',
+      'norma' => 'NORMA',
+      'dm' => 'dm',
+      'rossmann' => 'Rossmann',
       'denns' => 'Denns BioMarkt',
       _ => retailer,
     };
@@ -179,10 +192,12 @@ class ChainOfferApi {
   bool get available => !SupabaseService.isDemoMode && SupabaseService.isSignedIn;
 
   /// Alle Prospekt-Angebote beider Quellen für die Anzeige. Fällt eine aus,
-  /// bleibt die andere sichtbar.
+  /// bleibt die andere sichtbar. Liefern beide dieselbe Kette, gilt
+  /// PrijsProfeet (täglich frisch), sonst stünde jedes Angebot doppelt da.
   Future<List<ChainOffer>> loadAll() async {
     final parts = await Future.wait([load(), loadLeaflets()]);
-    return [...parts[0], ...parts[1]];
+    final covered = {for (final o in parts[0]) o.retailer};
+    return [...parts[0], ...parts[1].where((o) => !covered.contains(o.retailer))];
   }
 
   /// Angebote aus der eigenen Pipeline (leaflet_offers).

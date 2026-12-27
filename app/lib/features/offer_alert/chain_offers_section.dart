@@ -2,7 +2,7 @@
 //
 // "Prospekte" im Angebote-Tab: alle aktuellen Angebote ganzer Ketten
 // (ALDI SÜD, mit Key auch ALDI Nord, Penny, Netto Nord, Denns) aus der
-// PrijsProfeet-API und Lidl aus der eigenen Prospekt-Pipeline. Nur mit Konto; ohne Daten bleibt der Abschnitt weg.
+// PrijsProfeet-API und weitere aus der eigenen Prospekt-Pipeline. Nur mit Konto; ohne Daten bleibt der Abschnitt weg.
 // Pflicht laut PrijsProfeet: sichtbarer Link, wo deren Daten erscheinen.
 
 import 'package:flutter/material.dart';
@@ -56,6 +56,7 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
     final active = visibleChainOffers(_all, now);
     if (active.isEmpty) return const SizedBox.shrink();
     final retailers = <String>{for (final o in active) o.retailer}.toList()..sort();
+    final read = {for (final o in active) if (o.source == ChainOfferSource.leaflet) o.retailerLabel}.toList()..sort();
     final list = visibleChainOffers(_all, now, retailer: _retailer, query: _query);
 
     return Padding(
@@ -75,8 +76,7 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
           // Pflicht-Namensnennung (Bedingung der PrijsProfeet-API)
           if (active.any((o) => o.source == ChainOfferSource.prijsprofeet))
             _source('chain_offers_attribution', ChainOffer.attributionText, ChainOffer.attributionUrl),
-          if (active.any((o) => o.source == ChainOfferSource.leaflet))
-            _source('leaflet_offers_attribution', ChainOffer.leafletText, ChainOffer.leafletUrl),
+          if (read.isNotEmpty) _source('leaflet_offers_attribution', '${read.join(', ')}: ${ChainOffer.leafletText}', null),
           if (retailers.length > 1)
             Wrap(spacing: AppSpace.s, children: [
               ChoiceChip(
@@ -127,14 +127,14 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
     );
   }
 
-  Widget _source(String key, String text, String url) => InkWell(
+  Widget _source(String key, String text, String? url) => InkWell(
         key: Key(key),
-        onTap: () => _open(url),
+        onTap: url == null ? null : () => _open(url),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
           child: Text(
             '$text · ohne Gewähr, maßgeblich ist der Markt',
-            style: AppText.tiny.copyWith(decoration: TextDecoration.underline),
+            style: url == null ? AppText.tiny : AppText.tiny.copyWith(decoration: TextDecoration.underline),
           ),
         ),
       );

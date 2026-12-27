@@ -101,9 +101,9 @@ void main() {
     expect(find.byKey(const Key('chain_offer_b')), findsNothing);
   });
 
-  Map<String, dynamic> lidl(int id, {String name = 'Butter', int? cents = 139, int? app, String? until = '2026-12-19'}) => {
+  Map<String, dynamic> lidl(int id, {String retailer = 'lidl', String name = 'Butter', int? cents = 139, int? app, String? until = '2026-12-19'}) => {
         'id': id,
-        'retailer': 'lidl',
+        'retailer': retailer,
         'name': name,
         'price_cents': cents,
         'original_price_cents': 299,
@@ -144,6 +144,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const Key('chain_offer_a')), findsNothing);
     expect(find.byKey(const Key('chain_offer_prospekt-1')), findsOneWidget);
+  });
+
+  testWidgets('mehrere gelesene Ketten; was PrijsProfeet liefert, steht nicht doppelt da', (t) async {
+    await pump(t, FakeChainApi([offer('a')], leaflets: [
+      ChainOffer.fromLeaflet(lidl(1))!,
+      ChainOffer.fromLeaflet(lidl(2, retailer: 'kaufland'))!,
+      ChainOffer.fromLeaflet(lidl(3, retailer: 'aldi_sued'))!,
+    ]));
+    expect(find.textContaining('Kaufland, Lidl: automatisch'), findsOneWidget);
+    expect(find.byKey(const Key('chain_offer_prospekt-2')), findsOneWidget);
+    expect(find.byKey(const Key('chain_offer_prospekt-3')), findsNothing);
   });
 
   testWidgets('viele Angebote: erst 20, dann mehr', (t) async {

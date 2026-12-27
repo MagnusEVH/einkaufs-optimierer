@@ -59,9 +59,9 @@ const body = (offers = [offer()]) => ({ retailer: 'lidl', offers });
     assert.strictEqual(f.calls.length, 0);
   });
 
-  await t('kaputte Anfragen und fremde Ketten: 400', async () => {
+  await t('kaputte Anfragen und unbekannte Ketten: 400', async () => {
     const f = await load();
-    for (const b of ['{', 'null', '[]', { retailer: 'aldi_sued', offers: [] }, { retailer: 'lidl' }]) {
+    for (const b of ['{', 'null', '[]', { retailer: 'unbekannt', offers: [] }, { retailer: 'lidl' }]) {
       assert.strictEqual((await f.call(b)).status, 400);
     }
     assert.strictEqual(f.calls.length, 0);

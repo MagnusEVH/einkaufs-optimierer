@@ -12,6 +12,7 @@ Lidl-Angebote aus `prospekt_pipeline` in Korbster: [[Lidl-Angebote aus der eigen
 
 ## Nächste Schritte
 - [x] Tabelle, Funktion `prospekt-eingang`, Anzeige im Angebote-Tab
+- [x] Kaufland automatisch, alle übrigen Händler per PDF im Eingangsordner
 - [ ] Einspielen: [[Prospekt-Angebote einrichten]]
 - [x] Uploader in `prospekt_pipeline` (main), sendet erst mit `KORBSTER_URL` und `KORBSTER_SECRET`
 - [ ] Lidl wegen Erlaubnis anfragen
