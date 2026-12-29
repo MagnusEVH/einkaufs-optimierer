@@ -2,7 +2,7 @@
 type: session
 datum: 2026-12-29
 agent: Claude Code (lokal)
-prs: []
+prs: [108]
 tags: [session, design]
 ---
 # 2026-12-29 – Neue Einkaufsliste
@@ -13,6 +13,8 @@ tags: [session, design]
 - 314 gezeichnete Bilder für alle 788 Alltagsartikel, dazu Marken (Calgon, Frosch, Persil …) und Gruppenbilder als Rückfall. Auch in Ausgaben und „Meine Märkte“.
 - „Mineralwasser 6 × 1,5 l“ wird 6 Stück „Mineralwasser 1,5 l“ (vorher blieb „6 ×“ im Namen und es zählten 1,5 l).
 - Fredoka und Roboto Medium als eigene Schriften, Datenschutztext um „häufig benutzte Artikel“ ergänzt.
+
+- Nach dem Livegang: Zwei Symbole im Kopf waren unsichtbar, weil `sw.js` die Symbolschrift `assets/fonts/` als unveränderlich behandelt hat. Jetzt erst Netz, dann Cache (`eo-v8`).
 
 ## Offen
 - Test auf dem iPhone (Tastatur, Safari).
