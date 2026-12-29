@@ -243,14 +243,14 @@ final _notMilky = RegExp(
 
 /// true, wenn ml und g bei diesem Produkt dasselbe sind. Bei "Hering in Sahne"
 /// oder "Müsli mit Joghurt" zählt nur, was vor "in"/"mit" steht.
-bool _mlEqualsGram(Product p) {
+bool mlEqualsGram(Product p) {
   final thing = p.name.split(RegExp(r'\s(?:in|mit)\s', caseSensitive: false)).first;
   return _milky.hasMatch(thing) && !_notMilky.hasMatch(p.name);
 }
 
 /// Wie viele Packungen des Produkts für die Menge nötig sind (mindestens 1).
 /// Gewicht/Volumen wird mit der Packungsgröße verrechnet, bei Milch, Sahne und
-/// Co. auch ml mit g ([_mlEqualsGram]). Stück nur bei einzeln
+/// Co. auch ml mit g ([mlEqualsGram]). Stück nur bei einzeln
 /// Gezähltem ([_countedSingly]): "6 Eier" sind eine 10er-Packung, nicht sechs. Bei allem anderen heißt "3 Stück" drei Packungen. Wer mehrere
 /// Packungen will, wählt die Einheit Packung ("2 Packungen Eier").
 int packsNeeded(ItemAmount a, Product? p) {
@@ -258,7 +258,7 @@ int packsNeeded(ItemAmount a, Product? p) {
   if (!u.isCount) {
     final want = _base(a.quantity, u);
     final pack = p == null ? null : _productBase(p);
-    if (want != null && pack != null && pack.$1 > 0 && (pack.$2 == want.$2 || _mlEqualsGram(p!))) {
+    if (want != null && pack != null && pack.$1 > 0 && (pack.$2 == want.$2 || mlEqualsGram(p!))) {
       return math.max(1, (want.$1 / pack.$1 - 1e-9).ceil());
     }
     return 1; // kein Produkt oder Einheit passt nicht: eine Packung
