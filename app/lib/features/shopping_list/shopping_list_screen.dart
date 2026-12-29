@@ -1,40 +1,35 @@
 ﻿// app/lib/features/shopping_list/shopping_list_screen.dart
 //
-// Liste bauen: Artikel als Kacheln mit Icon (Vorbild: Bring!) oder als Liste,
-// gruppiert nach Warengruppe. Unsichere Artikel oben unter "Bitte prüfen".
+// Liste bauen: Artikel mit Bild als Kacheln oder Zeilen, je Warengruppe ein
+// farbiger Korb (list_baskets.dart). Leer: Begrüßung mit Korbster (list_header.dart). Unsichere Artikel oben unter "Bitte prüfen".
 // Abgehakt wird erst im Einkaufsmodus (TripScreen).
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'paste_list_sheet.dart';
-import '../../core/app_navigation.dart';
 import '../../core/models/item_amount.dart';
 import '../../core/models/list_item.dart';
-import '../../core/models/store.dart';
 import '../../core/services/item_icons.dart';
 import '../../core/services/preferences_storage.dart';
-import '../../core/services/wallet_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/item_tile.dart';
-import '../../core/widgets/product_picker_sheet.dart';
 import '../optimizer/optimizer_screen.dart';
 import '../trip/trip_controller.dart';
-import '../trip/trip_screen.dart';
 import '../../core/services/item_groups.dart';
-import 'amount_editor.dart';
-import 'refine_picker.dart';
+import 'item_sheet.dart';
+import 'list_baskets.dart';
+import 'list_header.dart';
+import 'list_strips.dart';
+import 'usual_items.dart';
 import 'variant_picker.dart';
 import 'shopping_list_controller.dart';
-import '../household/household_screen.dart';
-import '../account/account_screen.dart';
-import '../../core/services/list_sync.dart';
 import '../../core/services/catalog_service.dart';
 import '../../core/services/grundartikel.dart';
-import '../../core/services/household_service.dart';
-import '../../core/services/offer_watch_service.dart';
 import '../../core/services/product_facets.dart';
 import '../../core/services/telemetry.dart';
-import '../offer_alert/offer_alert_section.dart';
 
 /// Unsicher zugeordneter Freitext, den der Nutzer prüfen sollte.
 bool itemNeedsCheck(ShoppingListItem item) {
@@ -71,6 +66,15 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   List<Grundartikel> _basics = [];
   bool _basicsFirst = false;
   bool _tiles = true;
+  final ScrollController _scroll = ScrollController();
+
+  /// „Wie gewohnt“, null bis die Liste geladen ist.
+  List<Grundartikel>? _usual;
+  bool _wasEmpty = false;
+
+  /// Zuletzt hinzugefügt und wie oft schon, für die kurze Bewegung.
+  String? _freshId;
+  int _drops = 0;
 
   @override
   void initState() {
@@ -84,6 +88,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   void dispose() {
     _inputController.dispose();
     _focusNode.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -102,6 +107,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       _basics = basics;
       _basicsFirst = basicsFirst;
     });
+    // Vorschläge stehen direkt unter dem Feld, auch wenn man unten in der Liste war
+    if (name.isNotEmpty && _scroll.hasClients && _scroll.offset > 0) _scroll.jumpTo(0);
   }
 
   List<Widget> _suggestionRows() {
@@ -116,7 +123,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   /// Alltagsartikel angetippt: wie Eintippen, nur mit dem richtigen Namen.
   void _addBasic(Grundartikel a) {
     // Menge aus der Eingabe bleibt ("2 gurk" → 2 × Gurke)
-    ref.read(shoppingListProvider.notifier).addItem(_inputController.text.trim(), name: a.name);
+    _added(ref.read(shoppingListProvider.notifier).addItem(_inputController.text.trim(), name: a.name));
     _inputController.clear();
     setState(() {
       _suggestions = [];
@@ -146,7 +153,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   void _submitItem() {
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
-    ref.read(shoppingListProvider.notifier).addItem(text);
+    _added(ref.read(shoppingListProvider.notifier).addItem(text));
     _inputController.clear();
     setState(() {
       _suggestions = [];
@@ -165,6 +172,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           name: group.name,
           matchedProduct: group.hasVariants ? null : group.products.single,
         );
+    _added(id);
     _inputController.clear();
     setState(() {
       _suggestions = [];
@@ -173,7 +181,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     if (id != null && refine && group.hasVariants) {
       Telemetry.track('refine_from_suggestion');
       _focusNode.unfocus();
-      _openItemById(id).then((_) {
+      _openItemById(id, refine: true).then((_) {
         if (mounted) _focusNode.requestFocus();
       });
     } else {
@@ -181,162 +189,24 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     }
   }
 
-  Future<void> _showMatchPicker(ShoppingListItem item) async {
-    final chosen = await showProductPicker(context, item.rawText);
-    if (chosen != null) ref.read(shoppingListProvider.notifier).assignProduct(item.id, chosen);
-  }
-
   void _openItem(ShoppingListItem item) => _openItemById(item.id);
 
-  /// Grundartikel eines Listeneintrags ("Eier"), für die Sorten-Auswahl.
-  ItemGroup? _groupOf(ShoppingListItem it) {
-    final byName = Refinement.parse(it.rawText)?.group;
-    if (byName != null) return byName;
-    final m = it.matchedProduct;
-    return m == null ? null : ItemGroups.groupOf(m);
-  }
-
-  Future<void> _openItemById(String id) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => Consumer(builder: (ctx, ref, _) {
-        final current = ref.watch(shoppingListProvider).items.where((i) => i.id == id).firstOrNull;
-        if (current == null) return const SizedBox(height: 120);
-        final ctrl = ref.read(shoppingListProvider.notifier);
-        final needsCheck = itemNeedsCheck(current);
-        final cat = ItemIcons.categoryFor(current.rawText, product: current.matchedProduct);
-        final group = _groupOf(current);
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.l, 0, AppSpace.l, AppSpace.l),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  ItemIconBox(itemIcon(current), size: 52),
-                  const SizedBox(width: AppSpace.m),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(
-                        current.rawText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.title.copyWith(fontSize: 19),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        group != null && group.hasVariants
-                            ? '${cat.name} · ${group.products.length} Sorten'
-                            : current.matchedProduct == null
-                                ? 'Kein Katalog-Treffer · ${cat.name}'
-                                : '${current.matchedProduct!.brand ?? 'Eigenmarke'} · ${cat.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.small,
-                      ),
-                    ]),
-                  ),
-                ]),
-                if (needsCheck) ...[
-                  const SizedBox(height: AppSpace.m),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpace.m),
-                    decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: AppRadius.medium),
-                    child: Text(
-                      current.matchedProduct == null
-                          ? 'Für diesen Text kennt die App kein Produkt. Ohne Zuordnung hat er keinen Preis.'
-                          : 'Unsicher: Gemeint ist vielleicht „${current.matchedProduct!.name}“. Bitte prüfen.',
-                      style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                ],
-                if (group != null && group.hasVariants) ...[
-                  const SizedBox(height: AppSpace.xl),
-                  RefinePicker(
-                    key: ValueKey('refine_${group.name}'),
-                    initial: Refinement.ofItem(current.rawText, pinned: current.pinned ? current.matchedProduct : null) ??
-                        Refinement(group),
-                    onChanged: (r) => ctrl.refine(current.id, r),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.l),
-                AmountEditor(
-                  amount: current.amount,
-                  suggested: suggestedUnit(current.matchedProduct),
-                  onChanged: (a) => ctrl.setAmount(current.id, a),
-                ),
-                const SizedBox(height: AppSpace.xl),
-                FilledButton(
-                  key: const Key('item_done'),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Fertig'),
-                ),
-                // Angebotsmelder: Bescheid geben, wenn das in der Nähe im Angebot ist
-                if (const OfferWatchApi().available) ...[
-                  const SizedBox(height: AppSpace.s),
-                  OutlinedButton.icon(
-                    key: const Key('item_offer_alert'),
-                    icon: const Icon(Icons.notifications_none),
-                    label: const Text('Melden, wenn im Angebot'),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      Telemetry.track('offer_watch_from_item');
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => OfferWatchSearchScreen(
-                            initialQuery: current.matchedProduct?.brand ?? current.rawText,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-                if (group == null || !group.hasVariants) ...[
-                  const SizedBox(height: AppSpace.s),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.manage_search_rounded),
-                    label: Text(current.matchedProduct == null ? 'Produkt zuordnen' : 'Anderes Produkt wählen'),
-                    onPressed: () => _showMatchPicker(current),
-                  ),
-                ],
-                if (current.isChecked) ...[
-                  const SizedBox(height: AppSpace.s),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.undo_rounded),
-                    label: const Text('Wieder offen'),
-                    onPressed: () => ctrl.toggleChecked(current.id),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.s),
-                TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  label: const Text('Von der Liste entfernen'),
-                  onPressed: () {
-                    ctrl.removeItem(current.id);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      }),
-    );
-  }
+  Future<void> _openItemById(String id, {bool refine = false}) => showItemSheet(context, id, refine: refine);
 
   void _confirmClear() {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Liste leeren?'),
+        backgroundColor: AppColors.paper,
+        title: Text('Liste leeren?', style: AppText.round.copyWith(fontSize: 21)),
         content: const Text('Alle Artikel werden von der Liste entfernt.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.basket(22)),
+            ),
             onPressed: () {
               ref.read(shoppingListProvider.notifier).clearList();
               Navigator.pop(ctx);
@@ -348,445 +218,328 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     );
   }
 
+  /// Auch unter anderem Namen: „Klopapier“ ist Toilettenpapier.
+  bool _isOnList(Grundartikel a, List<ShoppingListItem> items) => items
+      .any((it) => !it.isChecked && Grundartikel.exact(it.rawText.split(facetSeparator).first)?.name == a.name);
+
+  /// „Wie gewohnt“ angetippt: gleich auf die Liste.
+  void _addUsual(Grundartikel a) => _added(ref.read(shoppingListProvider.notifier).addItem('', name: a.name));
+
+  /// Bild fällt in den Korb, der kleine Korb im Kopf wippt.
+  void _added(String? id) {
+    if (id == null || !mounted) return;
+    setState(() {
+      _freshId = id;
+      _drops++;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(shoppingListProvider);
     final trip = ref.watch(tripProvider);
     final items = state.items;
-    final check = items.where(itemNeedsCheck).toList();
-    final rest = items.where((i) => !itemNeedsCheck(i)).toList();
-
-    // Nach Warengruppe gruppieren, Standard-Reihenfolge
-    final groups = <String, List<ShoppingListItem>>{};
-    for (final it in rest) {
-      groups.putIfAbsent(ItemIcons.categoryFor(it.rawText, product: it.matchedProduct).id, () => []).add(it);
+    // Laden sieht sonst kurz aus wie „leer“
+    final loading = state.isLoading && items.isEmpty;
+    final empty = items.isEmpty && !loading;
+    final compact = !empty || _inputController.text.trim().isNotEmpty;
+    // Reihenfolge bleibt stehen, solange man antippt, und wird mit jeder leeren Liste neu bestimmt
+    if (loading) {
+      _usual = null;
+    } else if (_usual == null || (empty && !_wasEmpty)) {
+      _usual = CatalogService.usualItems();
     }
-    final order = ItemIcons.defaultOrder.where(groups.containsKey).toList();
-    final withoutPrice = items.where((i) => i.matchedProduct == null && !i.isChecked).length;
+    _wasEmpty = empty;
+    final usual = _usual ?? const <Grundartikel>[];
+
+    final check = items.where(itemNeedsCheck).toList();
     final openCount = items.where((i) => !i.isChecked).length;
+    final withoutPrice = items.where((i) => i.matchedProduct == null && !i.isChecked).length;
+    final summary = '$openCount Artikel'
+        '${withoutPrice > 0 ? ' · $withoutPrice ohne Preis' : ''}'
+        '${check.isNotEmpty ? ' · ${check.length} prüfen' : ''}';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const HouseholdTitle(title: 'Einkaufsliste'),
-        actions: [
-          IconButton(
-            tooltip: 'Liste einfügen (Zettel, Notiz, Nachricht)',
-            icon: const Icon(Icons.playlist_add_rounded),
-            onPressed: _pasteList,
-          ),
-          IconButton(
-            tooltip: _tiles ? 'Als Liste anzeigen' : 'Als Kacheln anzeigen',
-            icon: Icon(_tiles ? Icons.view_list_outlined : Icons.grid_view_outlined),
-            onPressed: _toggleView,
-          ),
-          IconButton(
-            tooltip: 'Liste leeren',
-            icon: const Icon(Icons.delete_sweep_outlined),
-            onPressed: items.isEmpty ? null : _confirmClear,
-          ),
-        ],
-      ),
-      body: GestureDetector(
-        onTap: () => _focusNode.unfocus(),
-        child: CustomScrollView(
-          slivers: [
-            if (trip != null) SliverToBoxAdapter(child: _TripBanner(trip: trip)),
-            SliverToBoxAdapter(child: _buildInput()),
-            const SliverToBoxAdapter(child: _SyncBar()),
-            const SliverToBoxAdapter(child: _OfferStatusBar()),
-            if (items.isEmpty)
-              SliverFillRemaining(hasScrollBody: false, child: _buildEmpty())
-            else ...[
-              if (check.isNotEmpty) ...[
-                SliverToBoxAdapter(
-                  child: SectionHeader('Bitte prüfen (${check.length})',
-                      trailing: const Text('antippen', style: TextStyle(fontSize: 12, color: AppColors.warning))),
-                ),
-                _buildItems(check),
-              ],
-              for (final catId in order) ...[
-                SliverToBoxAdapter(child: SectionHeader(ItemIcons.byId(catId).name)),
-                _buildItems(groups[catId]!),
-              ],
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
-            ],
-          ],
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, AppSpace.m),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(top: BorderSide(color: AppColors.line)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (items.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpace.s),
-                  child: Text(
-                    '$openCount Artikel'
-                    '${withoutPrice > 0 ? ' · $withoutPrice ohne Preis' : ''}'
-                    '${check.isNotEmpty ? ' · ${check.length} prüfen' : ''}',
-                    style: AppText.small,
-                    textAlign: TextAlign.center,
+    return LayoutBuilder(builder: (context, box) {
+      // Leer: schmale Mitte. Gefüllt: am PC mehr Spalten, aber nicht endlos breit
+      final maxWidth = empty ? 560.0 : 960.0;
+      final side = math.max(AppSpace.l, (box.maxWidth - maxWidth) / 2);
+      final width = box.maxWidth - 2 * side;
+      final iconButton = IconButton.styleFrom(
+        foregroundColor: AppColors.ivory,
+        disabledForegroundColor: AppColors.ivory.withValues(alpha: 0.4),
+        fixedSize: Size(box.maxWidth < 360 ? 40 : 44, 44),
+        minimumSize: Size(box.maxWidth < 360 ? 40 : 44, 44),
+        padding: EdgeInsets.zero,
+      );
+      // Tastatur offen und kaum Platz: Die Fußleiste macht der Eingabe Platz
+      final typing = View.of(context).viewInsets.bottom > 0;
+      final showFooter = !(typing && box.maxHeight < 340);
+
+      Widget inset(Widget child) =>
+          SliverPadding(padding: EdgeInsets.symmetric(horizontal: side), sliver: SliverToBoxAdapter(child: child));
+
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: AppColors.paper,
+          body: GestureDetector(
+            onTap: () => _focusNode.unfocus(),
+            child: Column(children: [
+              ListHeader(
+                compact: compact,
+                drops: _drops,
+                side: side,
+                actions: [
+                  IconButton(
+                    tooltip: 'Liste einfügen (Zettel, Notiz, Nachricht)',
+                    style: iconButton,
+                    icon: const Icon(Icons.assignment_outlined),
+                    onPressed: _pasteList,
                   ),
-                ),
-              FilledButton.icon(
-                icon: const Icon(Icons.route_rounded),
-                label: Text(trip != null ? 'Neu planen' : 'Einkauf planen'),
-                onPressed: openCount == 0
-                    ? null
-                    : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OptimizerResultScreen())),
+                  IconButton(
+                    tooltip: _tiles ? 'Als Liste anzeigen' : 'Als Kacheln anzeigen',
+                    style: iconButton,
+                    icon: Icon(_tiles ? Icons.view_agenda_outlined : Icons.grid_view_outlined),
+                    onPressed: _toggleView,
+                  ),
+                  IconButton(
+                    tooltip: 'Liste leeren',
+                    style: iconButton,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: items.isEmpty ? null : _confirmClear,
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInput() {
-    return Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.m),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _inputController,
-            focusNode: _focusNode,
-            onChanged: _onSearchChanged,
-            onSubmitted: (_) => _submitItem(),
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              hintText: 'Was brauchst du?',
-              prefixIcon: const Icon(Icons.add_rounded, color: AppColors.primary),
-              suffixIcon: _inputController.text.isEmpty
-                  ? null
-                  : IconButton(tooltip: 'Hinzufügen', icon: const Icon(Icons.check_circle, color: AppColors.primary), onPressed: () => _submitItem()),
-            ),
-          ),
-          if (_suggestions.isNotEmpty || _basics.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(top: AppSpace.s),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: AppRadius.medium,
-                border: Border.all(color: AppColors.line),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Column(
-                  children: [
-                    for (final (i, row) in _suggestionRows().indexed) ...[
-                      if (i > 0) const Divider(indent: AppSpace.m + 36 + AppSpace.m),
-                      row,
-                    ],
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmpty() {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpace.xl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text('🛒', style: TextStyle(fontSize: 56)),
-          const SizedBox(height: AppSpace.m),
-          const Text('Deine Liste ist leer', style: AppText.title),
-          const SizedBox(height: AppSpace.xs),
-          const Text('Tippe oben, was du brauchst. Die App sucht danach die günstigste Route.',
-              style: AppText.small, textAlign: TextAlign.center),
-          const SizedBox(height: AppSpace.m),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.playlist_add_rounded),
-            label: const Text('Zettel oder Liste einfügen'),
-            onPressed: _pasteList,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildItems(List<ShoppingListItem> list) {
-    if (_tiles) {
-      return SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
-        // Reihen statt starrem Raster: Eine nicht volle Reihe wird auf die ganze
-        // Breite gestreckt (breite Kacheln), so wirkt jede Warengruppe vollständig.
-        sliver: SliverLayoutBuilder(builder: (context, constraints) {
-          final cols = (constraints.crossAxisExtent / 112).floor().clamp(3, 6);
-          final tileSize = (constraints.crossAxisExtent - (cols - 1) * AppSpace.s) / cols;
-          final rows = <List<ShoppingListItem>>[
-            for (var i = 0; i < list.length; i += cols) list.sublist(i, i + cols > list.length ? list.length : i + cols),
-          ];
-          return SliverList.separated(
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpace.s),
-            itemBuilder: (context, r) {
-              final row = rows[r];
-              final full = row.length == cols;
-              return SizedBox(
-                height: full ? tileSize / 0.95 : 68,
-                child: Row(children: [
-                  for (var k = 0; k < row.length; k++) ...[
-                    if (k > 0) const SizedBox(width: AppSpace.s),
-                    Expanded(
-                      child: ItemTile(
-                        key: ValueKey(row[k].id),
-                        icon: itemIcon(row[k]),
-                        name: listName(row[k].rawText),
-                        amount: row[k].amount.label,
-                        needsCheck: itemNeedsCheck(row[k]),
-                        done: row[k].isChecked,
-                        onTap: () => _openItem(row[k]),
+              Expanded(
+                child: CustomScrollView(
+                  controller: _scroll,
+                  slivers: [
+                    SliverToBoxAdapter(child: ListHero(visible: !compact)),
+                    PinnedHeaderSliver(
+                      child: ListInput(
+                        controller: _inputController,
+                        focusNode: _focusNode,
+                        side: side,
+                        onChanged: _onSearchChanged,
+                        onSubmit: _submitItem,
                       ),
                     ),
+                    if (_suggestions.isNotEmpty || _basics.isNotEmpty) inset(_buildSuggestions()),
+                    if (!compact)
+                      inset(const Padding(
+                        padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: 'Deine Liste ist leer.', style: TextStyle(fontFamily: AppText.strong, fontWeight: FontWeight.w500)),
+                            TextSpan(text: ' Schreib auf, was du brauchst. Die App sucht danach die günstigste Route.'),
+                          ]),
+                          style: TextStyle(fontSize: 15, height: 1.35, color: AppColors.slate),
+                        ),
+                      )),
+                    if (trip != null) inset(TripStrip(trip: trip)),
+                    inset(const SyncStrip()),
+                    if (loading)
+                      inset(const ListLoading())
+                    else ...[
+                      inset(const OfferStrip()),
+                      if (items.isNotEmpty)
+                        SliverPadding(
+                          padding: EdgeInsets.symmetric(horizontal: side),
+                          sliver: _buildBaskets(_groupItems(items, check), width),
+                        ),
+                      inset(UsualItems(
+                        items: usual,
+                        isOnList: (a) => _isOnList(a, items),
+                        onAdd: _addUsual,
+                        compact: items.isNotEmpty,
+                        width: width,
+                      )),
+                    ],
+                    const SliverToBoxAdapter(child: SizedBox(height: AppSpace.l)),
                   ],
-                ]),
-              );
-            },
-          );
-        }),
+                ),
+              ),
+            ]),
+          ),
+          bottomNavigationBar: showFooter
+              ? _buildFooter(
+                  empty: empty,
+                  planLabel: trip != null ? 'Neu planen' : 'Einkauf planen',
+                  summary: items.isEmpty ? null : summary,
+                  canPlan: openCount > 0,
+                )
+              : null,
+        ),
+      );
+    });
+  }
+
+  /// Körbe in fester Reihenfolge der Warengruppen, unsichere Artikel zuerst.
+  List<BasketGroup> _groupItems(List<ShoppingListItem> items, List<ShoppingListItem> check) {
+    final byCategory = <String, List<ShoppingListItem>>{};
+    for (final it in items) {
+      if (itemNeedsCheck(it)) continue;
+      byCategory.putIfAbsent(ItemIcons.categoryFor(it.rawText, product: it.matchedProduct).id, () => []).add(it);
+    }
+    return [
+      if (check.isNotEmpty)
+        BasketGroup(title: 'Bitte prüfen (${check.length})', color: AppColors.checkBasket, items: check, check: true),
+      for (final id in ItemIcons.defaultOrder)
+        if (byCategory[id] case final list?)
+          BasketGroup(title: ItemIcons.byId(id).name, color: basketColor(id), items: list),
+    ];
+  }
+
+  Widget _buildBaskets(List<BasketGroup> groups, double width) {
+    final actions = BasketActions(
+      iconOf: itemIcon,
+      onOpen: _openItem,
+      onRemove: (it) => ref.read(shoppingListProvider.notifier).removeItem(it.id),
+      freshId: _freshId,
+    );
+    const gap = SizedBox(height: AppSpace.s);
+    if (_tiles) {
+      final cols = basketColumns(width, MediaQuery.textScalerOf(context).scale(1));
+      final rows = packBaskets(groups, cols);
+      return SliverList.separated(
+        itemCount: rows.length,
+        separatorBuilder: (_, __) => gap,
+        itemBuilder: (_, i) => BasketTileRow(groups: rows[i], cols: cols, width: width, actions: actions),
       );
     }
-    return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
-      sliver: SliverList.separated(
-        itemCount: list.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpace.xs),
-        itemBuilder: (context, i) {
-          final it = list[i];
-          final needsCheck = itemNeedsCheck(it);
-          final ctrl = ref.read(shoppingListProvider.notifier);
-          return Dismissible(
-            key: ValueKey(it.id),
-            direction: DismissDirection.endToStart,
-            background: Container(
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: AppSpace.l),
-              decoration: BoxDecoration(color: AppColors.danger, borderRadius: AppRadius.medium),
-              child: const Icon(Icons.delete, color: Colors.white),
-            ),
-            onDismissed: (_) => ctrl.removeItem(it.id),
-            child: Material(
-              color: needsCheck ? AppColors.warningSoft : AppColors.surface,
-              borderRadius: AppRadius.medium,
-              child: ListTile(
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.medium, side: const BorderSide(color: AppColors.line)),
-                leading: ItemIconBox(itemIcon(it), size: 40, dimmed: it.isChecked),
-                title: Text(
-                  listName(it.rawText),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w500,
-                    decoration: it.isChecked ? TextDecoration.lineThrough : null,
-                    color: it.isChecked ? AppColors.inkSubtle : AppColors.ink,
-                  ),
-                ),
-                subtitle: needsCheck
-                    ? Text(it.matchedProduct == null ? 'Kein Katalog-Treffer, tippen' : 'Unsicher, tippen zum Prüfen',
-                        style: const TextStyle(color: AppColors.warning, fontSize: 12, fontWeight: FontWeight.w500))
-                    : null,
-                // Nur das Ding an sich; Menge klein daneben, wenn angegeben
-                trailing: it.amount.isDefault
-                    ? null
-                    : Text(it.amount.label,
-                        key: ValueKey('amount_${it.id}'),
-                        style: AppText.small.copyWith(color: AppColors.inkMuted, fontWeight: FontWeight.w500)),
-                onTap: () => _openItem(it),
-              ),
-            ),
-          );
-        },
-      ),
+    Widget lines(BasketGroup g) => BasketLines(key: ValueKey('lines_${g.title}'), group: g, actions: actions);
+    if (width < 700) {
+      return SliverList.separated(
+        itemCount: groups.length,
+        separatorBuilder: (_, __) => gap,
+        itemBuilder: (_, i) => lines(groups[i]),
+      );
+    }
+    // Am PC zwei Spalten: erst links, dann rechts weiterlesen
+    final total = groups.fold(0, (sum, g) => sum + g.items.length + 1);
+    final left = <BasketGroup>[], right = <BasketGroup>[];
+    var seen = 0;
+    for (final g in groups) {
+      (seen * 2 < total ? left : right).add(g);
+      seen += g.items.length + 1;
+    }
+    Widget column(List<BasketGroup> part) => Expanded(
+          child: Column(children: [
+            for (final (i, g) in part.indexed) ...[if (i > 0) gap, lines(g)],
+          ]),
+        );
+    return SliverToBoxAdapter(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        column(left),
+        const SizedBox(width: AppSpace.s),
+        column(right),
+      ]),
     );
   }
-}
 
-/// Hinweis auf einen laufenden Einkauf.
-class _TripBanner extends StatelessWidget {
-  final ShoppingTrip trip;
-  const _TripBanner({required this.trip});
+  Widget _buildSuggestions() => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.m),
+        child: Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.large,
+            side: const BorderSide(color: AppColors.marineLine),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (final (i, row) in _suggestionRows().indexed) ...[
+              if (i > 0) const Divider(indent: AppSpace.m + 44 + AppSpace.m),
+              row,
+            ],
+          ]),
+        ),
+      );
 
-  @override
-  Widget build(BuildContext context) {
-    final stop = trip.stops.isEmpty ? null : trip.stops[trip.currentStop.clamp(0, trip.stops.length - 1)];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, 0),
-      child: Material(
-        color: AppColors.primaryDark,
-        borderRadius: AppRadius.medium,
-        child: InkWell(
-          borderRadius: AppRadius.medium,
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TripScreen())),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.m),
-            child: Row(children: [
-              const Icon(Icons.shopping_cart_checkout_rounded, color: Colors.white),
-              const SizedBox(width: AppSpace.m),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Einkauf läuft', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                  Text(
-                    '${trip.doneCount} von ${trip.totalCount} im Wagen${stop != null ? ' · ${stop.name}' : ''}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ]),
-              ),
-              const Text('Fortsetzen', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-              const Icon(Icons.chevron_right, color: Colors.white),
-            ]),
+  /// Leer: „Zettel einfügen“ ist die Hauptaktion, Planen daneben grau. Sonst Planen mit Zählzeile.
+  Widget _buildFooter({
+    required bool empty,
+    required String planLabel,
+    required String? summary,
+    required bool canPlan,
+  }) {
+    final style = FilledButton.styleFrom(
+      foregroundColor: AppColors.ivory,
+      disabledBackgroundColor: AppColors.off,
+      disabledForegroundColor: AppColors.offInk,
+      minimumSize: const Size(48, 54),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: 6),
+      visualDensity: VisualDensity.standard,
+      textStyle: AppText.button,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.basket(25, top: 10)),
+    );
+    final onPlan = canPlan
+        ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OptimizerResultScreen()))
+        : null;
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.paper,
+        border: Border(top: BorderSide(color: AppColors.marineTint)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560 + 2 * AppSpace.l),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.l, vertical: AppSpace.s),
+              child: empty
+                  ? IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: style,
+                            icon: const Icon(Icons.assignment_outlined, size: 20),
+                            label: const Text('Zettel oder Liste einfügen', textAlign: TextAlign.center),
+                            onPressed: _pasteList,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s),
+                        SizedBox(
+                          width: MediaQuery.textScalerOf(context).scale(15) * 6,
+                          child: FilledButton(
+                            style: style.copyWith(
+                              padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
+                              textStyle: WidgetStatePropertyAll(AppText.button.copyWith(fontSize: 15)),
+                            ),
+                            onPressed: onPlan,
+                            child: Text(planLabel, textAlign: TextAlign.center),
+                          ),
+                        ),
+                      ]),
+                    )
+                  : SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: style,
+                        onPressed: onPlan,
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Flexible(
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Text(planLabel, textAlign: TextAlign.center),
+                              if (summary != null)
+                                Text(
+                                  summary,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w400),
+                                ),
+                            ]),
+                          ),
+                          const SizedBox(width: AppSpace.m),
+                          const Icon(Icons.arrow_forward_rounded, size: 20),
+                        ]),
+                      ),
+                    ),
+            ),
           ),
         ),
       ),
     );
-  }
-}
-
-/// Wie aktuell sind die Angebote je Kette? Tippen öffnet die Wochenrunde.
-class _OfferStatusBar extends StatelessWidget {
-  const _OfferStatusBar();
-
-  static const _chains = [
-    SupermarketChain.rewe,
-    SupermarketChain.lidl,
-    SupermarketChain.aldi_sued,
-    SupermarketChain.netto,
-    SupermarketChain.dm,
-    SupermarketChain.rossmann,
-  ];
-
-  static String _short(SupermarketChain c) => switch (c) {
-        SupermarketChain.aldi_sued => 'ALDI',
-        SupermarketChain.aldi_nord => 'ALDI Nord',
-        SupermarketChain.dm => 'dm',
-        _ => c.displayName,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: WalletService.offersRevision,
-      builder: (context, _, __) {
-        final now = DateTime.now();
-        final latest = <SupermarketChain, DateTime>{};
-        for (final o in WalletService.weeklyOffers) {
-          if (!o.id.startsWith('imp-') || !o.isValidAt(now) || o.validTo == null) continue;
-          final cur = latest[o.chain];
-          if (cur == null || o.validTo!.isAfter(cur)) latest[o.chain] = o.validTo!;
-        }
-        final missing = _chains.where((c) => !latest.containsKey(c)).length;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, 0),
-          child: InkWell(
-            borderRadius: AppRadius.medium,
-            onTap: () => AppTab.current.value = AppTab.offers,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: AppSpace.s),
-              decoration: BoxDecoration(
-                color: missing == 0 ? AppColors.primaryFaint : AppColors.surface,
-                borderRadius: AppRadius.medium,
-                border: Border.all(color: AppColors.line),
-              ),
-              child: Row(children: [
-                const Icon(Icons.local_offer_outlined, size: 18, color: AppColors.inkMuted),
-                const SizedBox(width: AppSpace.s),
-                Expanded(
-                  child: Text(
-                    latest.isEmpty
-                        ? 'Noch keine Angebote übernommen'
-                        : [
-                            for (final c in _chains)
-                              if (latest.containsKey(c)) '${_short(c)} bis ${latest[c]!.day}.${latest[c]!.month}.',
-                            if (missing > 0) '$missing ${missing == 1 ? 'Kette' : 'Ketten'} offen',
-                          ].join(' · '),
-                    style: AppText.small,
-                  ),
-                ),
-                const SizedBox(width: AppSpace.s),
-                Text(missing == 0 ? 'aktuell' : 'Wochenrunde', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.primary)),
-                const Icon(Icons.chevron_right, size: 18, color: AppColors.primary),
-              ]),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Zustand der gemeinsamen Liste: übernehmen, offline, abgemeldet, neu laden.
-/// Unsichtbar, solange alles stimmt.
-class _SyncBar extends ConsumerWidget {
-  const _SyncBar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final st = ref.watch(shoppingListProvider);
-    if (!st.shared) return const SizedBox.shrink();
-    final ctrl = ref.read(shoppingListProvider.notifier);
-    final household = ref.watch(householdProvider).current?.name ?? 'den Haushalt';
-
-    Widget bar(String text, {Color color = AppColors.surfaceAlt, Color ink = AppColors.inkMuted, List<Widget> actions = const []}) =>
-        Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, 0),
-          child: Container(
-            key: const Key('sync_bar'),
-            padding: const EdgeInsets.fromLTRB(AppSpace.m, AppSpace.s, AppSpace.xs, AppSpace.s),
-            decoration: BoxDecoration(color: color, borderRadius: AppRadius.medium),
-            child: Row(children: [
-              Expanded(child: Text(text, style: AppText.small.copyWith(color: ink))),
-              ...actions,
-            ]),
-          ),
-        );
-
-    if (st.needsReload) {
-      return bar('Es gibt eine neue Version. Bitte die App neu laden.',
-          color: AppColors.warningSoft, ink: AppColors.warning);
-    }
-    if (st.problem == SyncProblem.signedOut) {
-      return bar('Anmeldung abgelaufen. Deine Änderungen bleiben auf dem Gerät.',
-          color: AppColors.warningSoft,
-          ink: AppColors.warning,
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())),
-              child: const Text('Anmelden'),
-            ),
-          ]);
-    }
-    if (st.problem == SyncProblem.offline) {
-      final n = st.pendingCount;
-      return bar(
-          n == 0
-              ? 'Offline. Du siehst den letzten Stand.'
-              : 'Offline. ${n == 1 ? '1 Änderung wartet' : '$n Änderungen warten'} und geht raus, sobald wieder Netz da ist.',
-          actions: [TextButton(onPressed: ctrl.syncNow, child: const Text('Erneut'))]);
-    }
-    if (st.importable > 0) {
-      return bar(
-          '${st.importable == 1 ? '1 Artikel' : '${st.importable} Artikel'} von diesem Gerät in "$household" übernehmen?',
-          color: AppColors.primaryFaint,
-          ink: AppColors.primaryDark,
-          actions: [
-            TextButton(key: const Key('import_no'), onPressed: ctrl.declineImport, child: const Text('Nein')),
-            TextButton(key: const Key('import_yes'), onPressed: ctrl.importLocal, child: const Text('Übernehmen')),
-          ]);
-    }
-    if (st.errorMessage != null) return bar(st.errorMessage!, color: AppColors.dangerSoft, ink: AppColors.danger);
-    return const SizedBox.shrink();
   }
 }
 
@@ -819,6 +572,9 @@ class _SyncBar extends ConsumerWidget {
   );
 }
 
+const _suggestionName = TextStyle(fontSize: 16, height: 1.25, fontFamily: AppText.strong, fontWeight: FontWeight.w500, color: AppColors.primary);
+const _suggestionDetail = TextStyle(fontSize: 13, height: 1.3, color: AppColors.slate);
+
 /// Vorschlag unter dem Eingabefeld: Icon, Grundartikel, darunter
 /// "3 Sorten · ab 1,99 €", rechts der Hinzufügen-Knopf. Antippen legt den
 /// Grundartikel auf die Liste; "Anpassen" darunter führt zu Marke und Sorte.
@@ -845,18 +601,21 @@ class _SuggestionRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: AppSpace.s),
           child: Row(children: [
-            ItemIconBox(ItemIcons.iconFor(g.name, product: g.products.first), size: 36),
+            ItemIconBox(
+              ItemIcons.iconFor(g.name, product: g.products.first),
+              color: basketColor(ItemIcons.categoryFor(g.name, product: g.products.first).id),
+            ),
             const SizedBox(width: AppSpace.m),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong),
+                Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _suggestionName),
                 if (detail.isNotEmpty) ...[
                   const SizedBox(height: 1),
                   Text(
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.tiny.copyWith(fontFeatures: AppText.tab),
+                    style: _suggestionDetail.copyWith(fontFeatures: AppText.tab),
                   ),
                 ],
                 if (g.hasVariants)
@@ -879,8 +638,8 @@ class _SuggestionRow extends StatelessWidget {
               width: 32,
               height: 32,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: AppColors.primaryFaint, shape: BoxShape.circle),
-              child: const Icon(Icons.add_rounded, size: 20, color: AppColors.primary),
+              decoration: const BoxDecoration(color: AppColors.sand, shape: BoxShape.circle),
+              child: const Icon(Icons.add_rounded, size: 20, color: AppColors.bordeaux),
             ),
           ]),
         ),
@@ -905,13 +664,13 @@ class _BasicSuggestionRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: AppSpace.s),
             child: Row(children: [
-              ItemIconBox(item.icon, size: 36),
+              ItemIconBox(item.icon, color: basketColor(item.category)),
               const SizedBox(width: AppSpace.m),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong),
+                  Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _suggestionName),
                   const SizedBox(height: 1),
-                  Text(ItemIcons.byId(item.category).name, maxLines: 1, style: AppText.tiny),
+                  Text(ItemIcons.byId(item.category).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _suggestionDetail),
                 ]),
               ),
               const SizedBox(width: AppSpace.s),
@@ -919,8 +678,8 @@ class _BasicSuggestionRow extends StatelessWidget {
                 width: 32,
                 height: 32,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: AppColors.primaryFaint, shape: BoxShape.circle),
-                child: const Icon(Icons.add_rounded, size: 20, color: AppColors.primary),
+                decoration: const BoxDecoration(color: AppColors.sand, shape: BoxShape.circle),
+                child: const Icon(Icons.add_rounded, size: 20, color: AppColors.bordeaux),
               ),
             ]),
           ),

@@ -41,26 +41,26 @@ void main() {
   group('Icons wie bei Bring!', () {
     test('zusammengesetzte Namen bekommen das richtige Icon', () {
       final cases = {
-        'Gurke': '🥒',
-        'Hackfleisch gemischt (Rind & Schwein) 500g': '🥩',
-        'Thunfisch in eigenem Saft 185g': '🐟',
-        'Basmati Reis 1kg': '🍚',
-        'Kartoffelchips Paprika 200g': '🥔',
-        'Butterkeks 400g': '🍪',
-        'Butterkäse Scheiben 400g': '🧀',
-        'Butter Toastbrot 500g': '🍞',
-        'Apfelsaft naturtrüb 100% 1L': '🧃',
-        'Eistee Zitrone 1,5L': '🧋',
-        'Vollmilchschokolade 100g': '🍫',
-        'Spezialsalz Spülmaschine 2kg': '🧽',
-        'Lachsschinken 100g': '🥓',
-        'Veganes Hack 250g': '🌱',
-        'Wassermelone': '🍉',
-        'Rotwein': '🍷',
-        'Paprika Dreierpack 500g': '🫑',
-        'Rucola 125g': '🥬',
-        'Gehackte Tomaten Dose 400g': '🥫',
-        'saft': '🧃',
+        'Gurke': 'bild:gurke',
+        'Hackfleisch gemischt (Rind & Schwein) 500g': 'bild:hackfleisch',
+        'Thunfisch in eigenem Saft 185g': 'bild:fischdose',
+        'Basmati Reis 1kg': 'bild:reis',
+        'Kartoffelchips Paprika 200g': 'bild:chips',
+        'Butterkeks 400g': 'bild:kekse',
+        'Butterkäse Scheiben 400g': 'bild:kaese',
+        'Butter Toastbrot 500g': 'bild:toast',
+        'Apfelsaft naturtrüb 100% 1L': 'bild:apfelsaft',
+        'Eistee Zitrone 1,5L': 'bild:limonade',
+        'Vollmilchschokolade 100g': 'bild:schokolade',
+        'Spezialsalz Spülmaschine 2kg': 'bild:spezialsalz',
+        'Lachsschinken 100g': 'bild:schinken',
+        'Veganes Hack 250g': 'bild:veggie',
+        'Wassermelone': 'bild:wassermelone',
+        'Rotwein': 'bild:wein',
+        'Paprika Dreierpack 500g': 'bild:paprika',
+        'Rucola 125g': 'bild:salat',
+        'Gehackte Tomaten Dose 400g': 'bild:dosentomaten',
+        'saft': 'bild:saft',
       };
       cases.forEach((text, icon) => expect(ItemIcons.iconFor(text), icon, reason: text));
     });
@@ -78,7 +78,7 @@ void main() {
       expect(wrong, isEmpty);
     });
 
-    test('Freitext ohne Katalog bekommt eine Warengruppe, Unbekanntes das Einkaufswagen-Icon', () {
+    test('Freitext ohne Katalog bekommt eine Warengruppe, Unbekanntes die Einkaufstüte', () {
       expect(ItemIcons.categoryFor('gurke').name, 'Obst & Gemüse');
       expect(ItemIcons.iconFor('Xylophon'), ItemIcons.fallbackIcon);
       expect(ItemIcons.categoryFor('Xylophon').id, ItemIcons.other.id);

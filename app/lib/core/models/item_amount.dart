@@ -149,14 +149,30 @@ final _leadX = RegExp(r'^(\d+)(?:\s*[x×]\s+|[x×]\s*)(.+)$', caseSensitive: fal
 final _trail = RegExp('^(.+?)\\s+$_num\\s*$_unit\\.?\$', caseSensitive: false);
 final _trailX = RegExp(r'^(.+?)\s+[x×]\s*(\d+)$', caseSensitive: false);
 
+// "6 x 1,5 l Wasser" und "Mineralwasser 6 × 1,5 l": Anzahl mal Packungsgröße
+const _size = r'(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(kg|kilo|gramm|gr|g|ml|liter|ltr|l)';
+final _leadMulti = RegExp('^$_size\\.?\\s+(.+)\$', caseSensitive: false);
+final _trailMulti = RegExp('^(.+?)\\s+$_size\\.?\$', caseSensitive: false);
+
+ParsedInput _multi(String name, String count, String size, String unit) => _result(
+    '${name.trim()} ${ItemAmount.formatNumber(_parseNum(size))} ${_unitWords[unit.toLowerCase()]!.label}', _parseNum(count), AmountUnit.stk);
+
 double _parseNum(String s) => double.parse(s.replaceAll(',', '.'));
 
 /// "500 g Erdbeeren", "500g Erdbeeren", "Erdbeeren 500g", "2x Milch",
 /// "Milch x2", "3 Äpfel", "Mehl 1,5 kg". Ohne Menge: Name, keine Angabe.
+/// "6 x 1,5 l Wasser" sind 6 Stück "Wasser 1,5 l": Die Größe gehört zum Namen
+/// wie bei Katalogartikeln, so stimmt die Zahl der Packungen auch ohne Produkt.
 /// Eine nackte Zahl hinten ("Cola 0") bleibt Teil des Namens.
 ParsedInput parseItemInput(String input) {
   final text = input.trim().replaceAll(RegExp(r'\s+'), ' ');
   RegExpMatch? m;
+  if ((m = _leadMulti.firstMatch(text)) != null) {
+    return _multi(m!.group(4)!, m.group(1)!, m.group(2)!, m.group(3)!);
+  }
+  if ((m = _trailMulti.firstMatch(text)) != null) {
+    return _multi(m!.group(1)!, m.group(2)!, m.group(3)!, m.group(4)!);
+  }
   if ((m = _leadX.firstMatch(text)) != null) {
     return _result(m!.group(2)!, _parseNum(m.group(1)!), AmountUnit.stk);
   }

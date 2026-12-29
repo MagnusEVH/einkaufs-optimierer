@@ -90,6 +90,9 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
   int _importable = 0;
   bool _needsReload = false;
 
+  /// Erster Abgleich läuft noch: Eine leere Liste heißt solange „lädt“, nicht „leer“.
+  bool _opening = false;
+
   static const _keyImportAsked = 'list_import_asked_v1';
 
   ListSync? get sync => _sync;
@@ -146,7 +149,16 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
     state = const ShoppingListState(shared: true, isLoading: true);
     _retry = Timer.periodic(const Duration(seconds: 30), (_) => _tick());
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(s.sync()));
-    await s.open();
+    _opening = true;
+    try {
+      await s.open();
+    } finally {
+      // Auch nach einem Fehler nie auf „lädt“ stehen bleiben
+      if (identical(_sync, s)) {
+        _opening = false;
+        _showSync();
+      }
+    }
     if (!identical(_sync, s)) return;
     final asked = await PreferencesStorage.loadJson(_keyImportAsked) == true;
     _importable = asked ? 0 : _local.where((i) => !i.isChecked).length;
@@ -169,6 +181,11 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
     final s = _sync;
     if (s == null) return;
     _ticks++;
+    // Der erste Abruf antwortet nicht: Liste trotzdem zeigen
+    if (_opening) {
+      _opening = false;
+      _showSync();
+    }
     if (s.problem != null || s.pendingCount > 0 || _ticks % 4 == 0) unawaited(s.sync());
   }
 
@@ -177,6 +194,7 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
     if (s == null) return;
     state = ShoppingListState(
       items: [for (final r in s.rows.reversed) _fromRow(r)],
+      isLoading: _opening && !s.loaded && s.problem == null && s.rows.isEmpty,
       shared: true,
       pendingCount: s.pendingCount,
       problem: s.problem,
@@ -295,6 +313,7 @@ class ShoppingListController extends StateNotifier<ShoppingListState> {
     }
     final matched = item.matchedProduct;
     if (matched != null) CatalogService.recordUsage(matched.id);
+    CatalogService.recordUse(item.rawText);
 
     AnalyticsService.trackShoppingListItemAdded(
       item.rawText,

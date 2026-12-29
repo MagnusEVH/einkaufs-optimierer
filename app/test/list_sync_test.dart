@@ -2,6 +2,8 @@
 // ändern, Löschen gegen Ändern, Warteschlange und Zwischenspeicher.
 // Der Fake-Server bildet den Trigger stamp_shopping_item nach.
 
+import 'dart:async';
+
 import 'package:einkaufs_optimierer/core/services/household_service.dart';
 import 'package:einkaufs_optimierer/core/models/item_amount.dart';
 import 'package:einkaufs_optimierer/core/services/list_sync.dart';
@@ -89,7 +91,35 @@ class Device implements ListRemote {
 ListRow row(String id, String text, {double qty = 1}) =>
     ListRow(id: id, householdId: 'h1', rawText: text, quantity: qty);
 
+/// Der erste Abruf antwortet nie, der zweite liefert eine leere Liste.
+class _HangingRemote implements ListRemote {
+  int calls = 0;
+  @override
+  Future<List<Map<String, dynamic>>> fetchSince(String h, DateTime? s) =>
+      ++calls == 1 ? Completer<List<Map<String, dynamic>>>().future : Future.value([]);
+  @override
+  Future<void> insert(Map<String, dynamic> row) async {}
+  @override
+  Future<void> patch(String id, Map<String, dynamic> fields) async {}
+  @override
+  void Function() listen(String h, void Function() c) => () {};
+}
+
 void main() {
+  test('Hängt der erste Abruf, bleibt die Liste nicht auf „lädt“ stehen', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    PreferencesStorage.simulateReload();
+    final c = ShoppingListController(remote: _HangingRemote());
+    unawaited(c.attachHousehold('h1'));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(c.state.isLoading, isTrue);
+    await c.syncNow();
+    expect(c.state.isLoading, isFalse);
+    expect(c.state.items, isEmpty);
+    c.dispose();
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({});

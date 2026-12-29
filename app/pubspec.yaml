@@ -42,4 +42,14 @@ flutter:
     - assets/brands_off.json
     - assets/branding/
     - assets/item_icons/
-    - assets/fonts/ # nur für PDF-Auszüge
+    - assets/fonts/ # Roboto für PDF-Auszüge, Fredoka-Lizenz
+  fonts:
+    # Überschriften (SIL OFL 1.1, Lizenz: assets/fonts/Fredoka-OFL.txt). Variable Schrift: Gewicht über FontVariation.
+    - family: Fredoka
+      fonts:
+        - asset: assets/fonts/Fredoka.ttf
+    # Echter kräftiger Schnitt; ab Gewicht 600 fettet Flutter im Web sonst künstlich (verschmiert).
+    - family: RobotoStrong
+      fonts:
+        - asset: assets/fonts/Roboto-Medium.ttf
+          weight: 500

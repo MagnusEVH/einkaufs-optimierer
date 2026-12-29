@@ -34,6 +34,42 @@ class AppColors {
   static const dangerSoft = Color(0xFFFBEDEB);
   static const info = Color(0xFF2F5D8A);
   static const infoSoft = Color(0xFFEEF2F6);
+
+  // Einkaufsliste (Marke Korbster, helle Fläche)
+  static const ivory = Color(0xFFF5EFE2); // Schrift und Zeichen auf Marine
+  static const ivoryMuted = Color(0xFFDCDDDC);
+  static const paper = Color(0xFFFBF8F2); // Grund der Liste und ihrer Blätter
+  static const sand = Color(0xFFECE6DA); // ruhige Flächen, Platzhalter
+  static const sky = Color(0xFFE1E7F1); // gewählt, fertig
+  static const bordeaux = Color(0xFF7B2233); // sparsam: Fokus, Plus, laufender Einkauf
+  static const brass = Color(0xFFC39A5B);
+  static const slate = Color(0xFF505A6C); // Nebentext auf Papier und Körben
+  static const marineLine = Color(0x2614233F);
+  static const marineTint = Color(0x1414233F); // Kopf eines Korbs
+  static const marineShade = Color(0xFF0B162B); // Schatten unter dem Korb
+  static const off = Color(0xFFDCD8CF); // gesperrter Knopf
+  static const offInk = Color(0xFF525B6B);
+  static const warningDeep = Color(0xFF6B3D08);
+  static const checkBasket = Color(0xFFFFF3DF); // „Bitte prüfen“
+  static const checkHead = Color(0xFFF6E2C1);
+  static const checkBadge = Color(0xFF8A4F0B);
+
+  /// Farbe je Warengruppe, Reihenfolge wie `ItemIcons.categories`, zuletzt „Sonstiges“.
+  static const baskets = [
+    Color(0xFFE3D8E6), // Obst & Gemüse
+    Color(0xFFEAD7B8), // Brot & Backwaren
+    Color(0xFFD0DCEB), // Molkerei & Eier
+    Color(0xFFF3CFC9), // Fleisch, Fisch & Veggie
+    Color(0xFFD2E5E7), // Tiefkühl
+    Color(0xFFE4DED2), // Vorrat & Teigwaren
+    Color(0xFFF1DCC9), // Gewürze & Backen
+    Color(0xFFEDD3DC), // Süßes & Snacks
+    Color(0xFFB1C8E0), // Getränke & Kaffee
+    Color(0xFFD6DAEC), // Drogerie & Haushalt
+    Color(0xFFF5E3DB), // Baby
+    Color(0xFFDCD2C5), // Tierbedarf
+    Color(0xFFEAE6DD), // Sonstiges
+  ];
 }
 
 class AppSpace {
@@ -55,6 +91,10 @@ class AppRadius {
   static final BorderRadius small = BorderRadius.circular(s);
   static final BorderRadius medium = BorderRadius.circular(m);
   static final BorderRadius large = BorderRadius.circular(l);
+
+  /// Korbform der Marke: oben flach, unten rund.
+  static BorderRadius basket(double bottom, {double top = 9}) =>
+      BorderRadius.vertical(top: Radius.circular(top), bottom: Radius.circular(bottom));
 }
 
 /// Schrift: Größe und Farbe machen die Hierarchie, Gewichte 400 bis 600.
@@ -62,6 +102,21 @@ class AppRadius {
 class AppText {
   AppText._();
   static const tab = [FontFeature.tabularFigures()];
+
+  /// Runde Überschrift passend zum Schriftzug. Variable Schrift: Das Gewicht kommt über die Achse, ab 600 würde Flutter im Web zusätzlich künstlich fetten.
+  static const round = TextStyle(
+    fontFamily: 'Fredoka',
+    fontFamilyFallback: ['Roboto'],
+    fontWeight: FontWeight.w400,
+    fontVariations: [FontVariation('wght', 600)],
+    fontSize: 17,
+    height: 1.25,
+    color: AppColors.primary,
+  );
+  /// Kräftige Roboto (echter Schnitt). Immer mit Gewicht 500: ab 600 fettet Flutter im Web künstlich nach.
+  static const strong = 'RobotoStrong';
+  /// Knöpfe der Einkaufsliste.
+  static const button = TextStyle(fontFamily: strong, fontSize: 17, height: 1.2, fontWeight: FontWeight.w500);
   static const title = TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: AppColors.ink);
   static const section = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.inkMuted);
   static const body = TextStyle(fontSize: 15, color: AppColors.ink);

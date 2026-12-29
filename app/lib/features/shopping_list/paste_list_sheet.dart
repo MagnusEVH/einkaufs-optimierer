@@ -14,6 +14,8 @@ import '../../core/services/telemetry.dart';
 import '../../core/services/zettel_scanner.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/item_tile.dart';
+import 'item_sheet.dart' show listSheetButton, listSheetShape;
+import 'list_baskets.dart' show basketColor;
 
 /// Foto wählen und Text erkennen. Null = abgebrochen.
 typedef PhotoTextReader = Future<String?> Function(ImageSource source);
@@ -36,6 +38,8 @@ Future<List<String>?> showPasteListSheet(
   return showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: AppColors.paper,
+    shape: listSheetShape,
     builder: (_) => PasteListSheet(existingNames: existingNames, photoText: photoText),
   );
 }
@@ -144,103 +148,116 @@ class _PasteListSheetState extends State<PasteListSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xs),
-                child: Row(children: [
-                  const Expanded(child: Text('Liste einfügen', style: AppText.title)),
-                  if (_photoReader != null)
-                    PopupMenuButton<ImageSource>(
-                      key: const Key('zettel-foto'),
-                      enabled: !_scanning,
-                      tooltip: 'Zettel fotografieren',
-                      onSelected: _scanPhoto,
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: ImageSource.camera,
-                          child: ListTile(leading: Icon(Icons.photo_camera_outlined), title: Text('Zettel fotografieren')),
+              // Scrollt gemeinsam, damit neben der Tastatur nichts überläuft
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xs),
+                      child: Row(children: [
+                        Expanded(child: Text('Liste einfügen', style: AppText.round.copyWith(fontSize: 21))),
+                        if (_photoReader != null)
+                          PopupMenuButton<ImageSource>(
+                            key: const Key('zettel-foto'),
+                            enabled: !_scanning,
+                            tooltip: 'Zettel fotografieren',
+                            onSelected: _scanPhoto,
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: ImageSource.camera,
+                                child: ListTile(leading: Icon(Icons.photo_camera_outlined), title: Text('Zettel fotografieren')),
+                              ),
+                              PopupMenuItem(
+                                value: ImageSource.gallery,
+                                child: ListTile(leading: Icon(Icons.photo_library_outlined), title: Text('Foto auswählen')),
+                              ),
+                            ],
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpace.s),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(Icons.photo_camera_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 6),
+                                Text('Foto', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500)),
+                              ]),
+                            ),
+                          ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.content_paste_rounded, size: 18),
+                          label: const Text('Einfügen'),
+                          onPressed: _pasteFromClipboard,
                         ),
-                        PopupMenuItem(
-                          value: ImageSource.gallery,
-                          child: ListTile(leading: Icon(Icons.photo_library_outlined), title: Text('Foto auswählen')),
-                        ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpace.s),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.photo_camera_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 6),
-                          Text('Foto', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500)),
-                        ]),
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
+                      child: Text(
+                        _photoReader != null
+                            ? 'Gedruckter Zettel: „Foto“ tippen. Handschrift: iPhone-Kamera aufs Papier, Text-Symbol unten rechts, '
+                                '„Alle kopieren“, dann hier einfügen. Jede Zeile wird ein Artikel, Mengen wie „2x“ oder „500 g“ werden erkannt.'
+                            : 'Zettel: Kamera aufs Papier halten, unten rechts auf das Text-Symbol tippen, '
+                                '„Alle kopieren“, dann hier einfügen. Jede Zeile wird ein Artikel, Mengen wie „2x“ oder „500 g“ werden erkannt.',
+                        style: AppText.small.copyWith(height: 1.35, color: AppColors.slate),
                       ),
                     ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.content_paste_rounded, size: 18),
-                    label: const Text('Einfügen'),
-                    onPressed: _pasteFromClipboard,
-                  ),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.l),
-                child: Text(
-                  _photoReader != null
-                      ? 'Gedruckter Zettel: „Foto“ tippen. Handschrift: iPhone-Kamera aufs Papier, Text-Symbol unten rechts, '
-                          '„Alle kopieren“ – dann hier einfügen. Jede Zeile wird ein Artikel, Mengen wie „2x“ oder „500 g“ werden erkannt.'
-                      : 'Zettel: Kamera aufs Papier halten, unten rechts auf das Text-Symbol tippen, '
-                          '„Alle kopieren“ – dann hier einfügen. Jede Zeile wird ein Artikel, Mengen wie „2x“ oder „500 g“ werden erkannt.',
-                  style: AppText.small,
-                ),
-              ),
-              if (_scanning)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, 0),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    LinearProgressIndicator(),
-                    SizedBox(height: AppSpace.xs),
-                    Text('Zettel wird gelesen … beim ersten Mal lädt die Texterkennung (Internet nötig).', style: AppText.tiny),
+                    if (_scanning)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, 0),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          LinearProgressIndicator(),
+                          SizedBox(height: AppSpace.xs),
+                          Text('Zettel wird gelesen … beim ersten Mal lädt die Texterkennung (Internet nötig).', style: AppText.tiny),
+                        ]),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, AppSpace.s),
+                      child: TextField(
+                        controller: _controller,
+                        minLines: 3,
+                        maxLines: 6,
+                        keyboardType: TextInputType.multiline,
+                        style: const TextStyle(fontSize: 17, height: 1.4, letterSpacing: 0, color: AppColors.primary),
+                        decoration: const InputDecoration(
+                          hintText: 'Milch\n2x Butter\n500 g Erdbeeren',
+                          hintStyle: TextStyle(fontSize: 17, height: 1.4, letterSpacing: 0, color: AppColors.slate),
+                          fillColor: AppColors.surface,
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(AppRadius.m)),
+                            borderSide: BorderSide(color: AppColors.slate),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(AppRadius.m)),
+                            borderSide: BorderSide(color: AppColors.bordeaux, width: 2),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_items.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(AppSpace.l, 0, AppSpace.l, AppSpace.xs),
+                        child: Text('${_items.length} erkannt', style: AppText.tiny),
+                      ),
+                    for (final (i, it) in _items.indexed)
+                      CheckboxListTile(
+                        visualDensity: VisualDensity.standard,
+                        value: !_off.contains(i),
+                        onChanged: (v) => setState(() => v == true ? _off.remove(i) : _off.add(i)),
+                        secondary: ItemIconBox(ItemIcons.iconFor(it.name), color: basketColor(ItemIcons.categoryFor(it.name).id)),
+                        title: Text(it.name,
+                            style: const TextStyle(fontSize: 16, fontFamily: AppText.strong, fontWeight: FontWeight.w500, color: AppColors.primary)),
+                        subtitle: (it.amount.isDefault && !it.duplicate)
+                            ? null
+                            : Text([
+                                if (!it.amount.isDefault) it.amount.label,
+                                if (it.duplicate) 'steht schon auf der Liste',
+                              ].join(' · ')),
+                      ),
                   ]),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, AppSpace.s),
-                child: TextField(
-                  controller: _controller,
-                  minLines: 3,
-                  maxLines: 6,
-                  keyboardType: TextInputType.multiline,
-                  decoration: const InputDecoration(hintText: 'Milch\n2x Butter\n500 g Erdbeeren'),
-                ),
-              ),
-              if (_items.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpace.l, 0, AppSpace.l, AppSpace.xs),
-                  child: Text('${_items.length} erkannt', style: AppText.tiny),
-                ),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: _items.length,
-                  itemBuilder: (context, i) {
-                    final it = _items[i];
-                    final on = !_off.contains(i);
-                    return CheckboxListTile(
-                      dense: true,
-                      value: on,
-                      onChanged: (v) => setState(() => v == true ? _off.remove(i) : _off.add(i)),
-                      secondary: ItemIcon(ItemIcons.iconFor(it.name), size: 22),
-                      title: Text(it.name, style: const TextStyle(fontWeight: FontWeight.w500)),
-                      subtitle: (it.amount.isDefault && !it.duplicate)
-                          ? null
-                          : Text([
-                              if (!it.amount.isDefault) it.amount.label,
-                              if (it.duplicate) 'steht schon auf der Liste',
-                            ].join(' · ')),
-                    );
-                  },
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.all(AppSpace.l),
                 child: FilledButton(
+                  style: listSheetButton,
                   onPressed: chosen.isEmpty
                       ? null
                       : () {

@@ -16,14 +16,10 @@ class AmountEditor extends StatelessWidget {
 
   const AmountEditor({super.key, required this.amount, required this.suggested, required this.onChanged});
 
+  // Zwei Reihen: Gezähltes, darunter Gewicht und Volumen
   static const _units = [
-    AmountUnit.stk,
-    AmountUnit.g,
-    AmountUnit.kg,
-    AmountUnit.ml,
-    AmountUnit.l,
-    AmountUnit.pck,
-    AmountUnit.bund,
+    [AmountUnit.stk, AmountUnit.pck, AmountUnit.bund],
+    [AmountUnit.g, AmountUnit.kg, AmountUnit.ml, AmountUnit.l],
   ];
 
   /// Startwert beim Wechsel der Einheit.
@@ -41,17 +37,19 @@ class AmountEditor extends StatelessWidget {
       SizedBox(
         height: 44,
         child: Row(children: [
-          const Text('Menge', style: AppText.section),
+          const Text('Menge', style: AppText.round),
           const SizedBox(width: AppSpace.s),
-          const Text('freiwillig', style: AppText.tiny),
-          const Spacer(),
+          const Expanded(
+            child: Text('freiwillig',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: AppColors.slate)),
+          ),
           if (!none)
             TextButton(
               key: const Key('amount_clear'),
               style: TextButton.styleFrom(
                 minimumSize: const Size(44, 44),
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.s),
-                textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                textStyle: AppText.button.copyWith(fontSize: 15, decoration: TextDecoration.underline),
               ),
               onPressed: () => onChanged(ItemAmount.none),
               child: const Text('Keine Angabe'),
@@ -62,7 +60,7 @@ class AmountEditor extends StatelessWidget {
       // Wert mit Plus/Minus
       Container(
         padding: const EdgeInsets.all(AppSpace.xs),
-        decoration: BoxDecoration(color: AppColors.surfaceAlt, borderRadius: AppRadius.medium),
+        decoration: BoxDecoration(color: AppColors.sand, borderRadius: AppRadius.basket(28, top: 12)),
         child: Row(children: [
           _StepButton(
             key: const Key('amount_minus'),
@@ -80,8 +78,8 @@ class AmountEditor extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: none
-                    ? AppText.body.copyWith(color: AppColors.inkSubtle)
-                    : AppText.title.copyWith(fontFeatures: AppText.tab, color: AppColors.ink),
+                    ? AppText.body.copyWith(fontSize: 16, color: AppColors.slate)
+                    : AppText.round.copyWith(fontSize: 22),
               ),
             ),
           ),
@@ -96,13 +94,11 @@ class AmountEditor extends StatelessWidget {
       ),
       const SizedBox(height: AppSpace.m),
       // Einheit
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        child: Row(children: [
-          for (final u in _units)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpace.xs),
+      for (final row in _units)
+        Row(children: [
+          for (final (i, u) in row.indexed) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
               child: _Pill(
                 key: Key('amount_unit_${u.code}'),
                 label: u.label,
@@ -110,10 +106,11 @@ class AmountEditor extends StatelessWidget {
                 onTap: () => onChanged(ItemAmount(_start(u), u).normalized()),
               ),
             ),
+          ],
         ]),
-      ),
+      const SizedBox(height: AppSpace.xs),
       // Schnellwahl
-      Wrap(spacing: AppSpace.xs, children: [
+      Wrap(spacing: 6, children: [
         for (final q in unit.quick)
           _Pill(
             key: Key('amount_quick_${unit.code}_${ItemAmount.formatNumber(q)}'),
@@ -127,7 +124,7 @@ class AmountEditor extends StatelessWidget {
   }
 }
 
-/// Runder Plus/Minus-Knopf, 44 px.
+/// Plus/Minus-Knopf in Korbform, 48 px hoch.
 class _StepButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
@@ -136,27 +133,24 @@ class _StepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
       icon: Icon(icon),
       style: IconButton.styleFrom(
-        fixedSize: const Size(44, 44),
-        minimumSize: const Size(44, 44),
-        backgroundColor: AppColors.surface,
-        disabledBackgroundColor: AppColors.surface.withValues(alpha: 0.5),
-        foregroundColor: AppColors.primaryDark,
-        disabledForegroundColor: AppColors.lineStrong,
-        side: BorderSide(color: enabled ? AppColors.lineStrong : AppColors.line),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.small),
+        fixedSize: const Size(76, 48),
+        minimumSize: const Size(76, 48),
+        backgroundColor: AppColors.primary,
+        disabledBackgroundColor: AppColors.off,
+        foregroundColor: AppColors.ivory,
+        disabledForegroundColor: AppColors.offInk,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.basket(24)),
       ),
     );
   }
 }
 
-/// Kompakter Auswahlknopf. Sichtbar 36 px hoch, antippbar 44 px.
-/// Gewählt: blauer Grund, Rahmen und fette Schrift (nicht nur Farbe).
+/// Auswahlknopf, 44 px hoch. Gewählt: marineblauer Grund und fette Schrift.
 class _Pill extends StatelessWidget {
   final String label;
   final bool selected;
@@ -166,8 +160,8 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = selected ? AppColors.primarySoft : (outlined ? AppColors.surface : AppColors.surfaceAlt);
-    final border = selected ? AppColors.primary : (outlined ? AppColors.lineStrong : Colors.transparent);
+    final bg = selected ? AppColors.primary : (outlined ? AppColors.surface : AppColors.sand);
+    final border = selected ? AppColors.primary : (outlined ? AppColors.marineLine : Colors.transparent);
     return Semantics(
       button: true,
       selected: selected,
@@ -177,27 +171,28 @@ class _Pill extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+          padding: const EdgeInsets.symmetric(vertical: 3),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            height: 36,
-            constraints: const BoxConstraints(minWidth: 44),
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.m),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: AppRadius.small,
-              border: Border.all(color: border, width: selected ? 1.5 : 1),
+              borderRadius: outlined ? AppRadius.basket(18, top: 8) : AppRadius.basket(9),
+              border: Border.all(color: border),
             ),
             // widthFactor 1: so breit wie der Text, nicht wie die Zeile
             child: Align(
               widthFactor: 1,
+              heightFactor: 1,
               child: Text(
                 label,
+                maxLines: 1,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 15,
                   fontFeatures: AppText.tab,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? AppColors.primaryDark : AppColors.ink,
+                  fontFamily: selected ? AppText.strong : null, fontWeight: selected ? FontWeight.w500 : FontWeight.w500,
+                  color: selected ? AppColors.ivory : AppColors.primary,
                 ),
               ),
             ),

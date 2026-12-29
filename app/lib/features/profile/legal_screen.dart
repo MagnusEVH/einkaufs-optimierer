@@ -26,6 +26,8 @@ class LegalScreen extends StatelessWidget {
     ('Preise (teilweise)', 'Preise aus Open Prices (Open Food Facts), verfügbar unter der Open Database License (ODbL 1.0).',
         'https://prices.openfoodfacts.org'),
     ('Prospekt-Angebote', 'Angebote via PrijsProfeet.', 'https://www.prijsprofeet.de'),
+    ('Schrift der Überschriften', 'Fredoka © The Fredoka Project Authors, SIL Open Font License 1.1.',
+        'https://github.com/google/fonts/blob/main/ofl/fredoka/OFL.txt'),
   ];
 
   @override

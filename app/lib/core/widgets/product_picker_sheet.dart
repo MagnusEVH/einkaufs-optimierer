@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../services/catalog_service.dart';
+import '../services/item_icons.dart';
 import '../theme/app_theme.dart';
+import 'item_tile.dart';
 
 /// Rückfrage: passende Katalogprodukte zu einem Freitext zur Auswahl anbieten.
 /// Liefert das gewählte Produkt oder null ("So lassen").
@@ -23,6 +25,7 @@ Future<Product?> showProductPicker(
   return showModalBottomSheet<Product>(
     context: context,
     showDragHandle: true,
+    backgroundColor: AppColors.paper,
     builder: (ctx) => SafeArea(
       child: ListView(
         shrinkWrap: true,
@@ -31,7 +34,7 @@ Future<Product?> showProductPicker(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
               'Welches Produkt meinst du mit „$rawText“?',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              style: AppText.round.copyWith(fontSize: 19),
             ),
           ),
           if (options.isEmpty)
@@ -41,7 +44,7 @@ Future<Product?> showProductPicker(
               subtitle: Text(emptyHint),
             ),
           ...options.map((p) => ListTile(
-                leading: Icon(p.isBio ? Icons.eco_outlined : Icons.shopping_basket_outlined, color: AppColors.primary),
+                leading: ItemIconBox(ItemIcons.iconFor(p.name, product: p)),
                 title: Text(p.name),
                 subtitle: p.brand != null ? Text(p.brand!) : null,
                 onTap: () => Navigator.pop(ctx, p),

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import '../models/item_amount.dart';
 import '../models/product.dart';
 import 'brand_directory.dart';
 import 'preferences_storage.dart';
@@ -22,32 +23,88 @@ class CatalogService {
   static const _keyUsage = 'product_usage_v1';
   static final Map<String, ({int count, DateTime last})> _usage = {};
 
+  // Dasselbe je Grundartikel (Schlüssel = Name), für "Wie gewohnt". Auch
+  // Artikel ohne Preis zählen. Nur bekannte Artikel, nie der getippte Text.
+  static const _keyItemUsage = 'item_usage_v1';
+  static final Map<String, ({int count, DateTime last})> _itemUsage = {};
+
   static Future<void> loadUsage() async {
-    final raw = await PreferencesStorage.loadJson(_keyUsage);
-    _usage.clear();
+    await _loadUsageMap(_keyUsage, _usage);
+    await _loadUsageMap(_keyItemUsage, _itemUsage);
+  }
+
+  static Future<void> _loadUsageMap(String key, Map<String, ({int count, DateTime last})> into) async {
+    final raw = await PreferencesStorage.loadJson(key);
+    into.clear();
     if (raw is! Map) return;
     raw.forEach((id, v) {
-      if (v is Map && v['n'] is int && v['t'] is int) {
-        _usage[id as String] = (count: v['n'] as int, last: DateTime.fromMillisecondsSinceEpoch(v['t'] as int));
+      // Kaputte Zeitwerte überspringen, sonst startet die Liste nicht
+      if (v is Map && v['n'] is int && v['t'] is int && (v['t'] as int).abs() <= 8640000000000000) {
+        into[id as String] = (count: v['n'] as int, last: DateTime.fromMillisecondsSinceEpoch(v['t'] as int));
       }
     });
   }
 
-  /// Merkt sich, dass [productId] auf die Liste kam.
-  static Future<void> recordUsage(String productId, {DateTime? now}) async {
-    final old = _usage[productId];
-    _usage[productId] = (count: (old?.count ?? 0) + 1, last: now ?? DateTime.now());
-    await PreferencesStorage.saveJson(_keyUsage, {
-      for (final e in _usage.entries) e.key: {'n': e.value.count, 't': e.value.last.millisecondsSinceEpoch},
+  static Future<void> _count(String key, Map<String, ({int count, DateTime last})> usage, String id, DateTime? now) {
+    usage[id] = (count: (usage[id]?.count ?? 0) + 1, last: now ?? DateTime.now());
+    return PreferencesStorage.saveJson(key, {
+      for (final e in usage.entries) e.key: {'n': e.value.count, 't': e.value.last.millisecondsSinceEpoch},
     });
   }
 
+  /// Merkt sich, dass [productId] auf die Liste kam.
+  static Future<void> recordUsage(String productId, {DateTime? now}) => _count(_keyUsage, _usage, productId, now);
+
+  /// Merkt sich, dass der Artikel [name] auf die Liste kam ("Klopapier" zählt
+  /// als Toilettenpapier, "Nudeln · Barilla" als Nudeln). Unbekanntes wird
+  /// nicht gemerkt. Bleibt auf dem Gerät.
+  static Future<void> recordUse(String name, {DateTime? now}) async {
+    final item = Grundartikel.find(name.split(facetSeparator).first);
+    if (item != null) await _count(_keyItemUsage, _itemUsage, item.name, now);
+  }
+
   @visibleForTesting
-  static void clearUsage() => _usage.clear();
+  static void clearUsage() {
+    _usage.clear();
+    _itemUsage.clear();
+  }
+
+  static const _usualDefaults = ['Milch', 'Brot', 'Bananen', 'Eier', 'Butter', 'Tomaten', 'Nudeln', 'Kaffee'];
+
+  /// "Wie gewohnt": was auf diesem Gerät oft und kürzlich auf die Liste kam,
+  /// aufgefüllt mit üblichen Artikeln, ohne Doppelte.
+  static List<Grundartikel> usualItems({int limit = 8}) {
+    final now = DateTime.now();
+    // Ältere Zählung je Produkt mitnehmen. Seit [recordUse] zählt ein Artikel
+    // in beiden, daher der höhere Wert statt der Summe.
+    final byProduct = <String, double>{};
+    for (final p in _cachedProducts) {
+      if (!_usage.containsKey(p.id)) continue;
+      final item = Grundartikel.ofProduct(genericName(p), p.aliases);
+      if (item != null) byProduct[item.name] = (byProduct[item.name] ?? 0) + _score(_usage[p.id], now);
+    }
+    final scores = {
+      for (final name in {..._itemUsage.keys, ...byProduct.keys})
+        name: math.max(_score(_itemUsage[name], now), byProduct[name] ?? 0),
+    };
+    final own = scores.keys.toList()
+      ..sort((a, b) {
+        final byScore = scores[b]!.compareTo(scores[a]!);
+        return byScore != 0 ? byScore : a.compareTo(b);
+      });
+    final names = <String>{};
+    final result = <Grundartikel>[];
+    for (final n in [...own, ..._usualDefaults]) {
+      final item = Grundartikel.exact(n);
+      if (item != null && names.add(item.name)) result.add(item);
+    }
+    return result.take(limit).toList();
+  }
 
   /// Häufigkeit mit Halbwertszeit 30 Tage: oft und kürzlich zählt am meisten.
-  static double _usageScore(String productId, DateTime now) {
-    final u = _usage[productId];
+  static double _usageScore(String productId, DateTime now) => _score(_usage[productId], now);
+
+  static double _score(({int count, DateTime last})? u, DateTime now) {
     if (u == null) return 0;
     final days = now.difference(u.last).inHours / 24;
     return u.count * math.pow(0.5, days / 30).toDouble();

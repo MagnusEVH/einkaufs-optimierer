@@ -3,6 +3,7 @@
 import 'package:einkaufs_optimierer/core/models/item_amount.dart';
 import 'package:einkaufs_optimierer/core/models/product.dart';
 import 'package:einkaufs_optimierer/core/services/catalog_service.dart';
+import 'package:einkaufs_optimierer/core/services/item_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Product _p(String name, {String? brand, double amount = 1, String unit = 'piece'}) =>
@@ -39,6 +40,29 @@ void main() {
       expectParsed('Mehl 1 kg', 'Mehl', '1 kg');
       expectParsed('Milch x2', 'Milch', '2×');
       expectParsed('Sahne 200 ml', 'Sahne', '200 ml');
+    });
+    test('Anzahl mal Packungsgröße: Größe steht im Namen', () {
+      expectParsed('Mineralwasser 6 × 1,5 l', 'Mineralwasser 1,5 l', '6×');
+      expectParsed('Mineralwasser 6x1,5l', 'Mineralwasser 1,5 l', '6×');
+      expectParsed('6 x 1,5 l Wasser', 'Wasser 1,5 l', '6×');
+      expectParsed('6x1.5L Wasser', 'Wasser 1,5 l', '6×');
+      expectParsed('Cola 6 x 330 ml', 'Cola 330 ml', '6×');
+      expectParsed('2 x 500 g Nudeln', 'Nudeln 500 g', '2×');
+      // Ohne Größe bleibt es die Anzahl
+      expectParsed('6 x Wasser', 'Wasser', '6×');
+      expectParsed('Wasser 1,5 l', 'Wasser', '1,5 l');
+    });
+    test('6 × 1,5 l Mineralwasser sind sechs Flaschen', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      await CatalogService.loadCatalog();
+      final p = parseItemInput('Mineralwasser 6 × 1,5 l');
+      final wasser = CatalogService.matchRawText(p.name);
+      expect(wasser?.name, contains('1,5L'));
+      expect(packsNeeded(p.amount, wasser), 6);
+      // Auch ohne zugeordnetes Produkt bleibt die Anzahl erhalten
+      expect(packsNeeded(parseItemInput('3 x 400 g Unbekanntes').amount, null), 3);
+      expect(ItemIcons.iconFor('Mineralwasser 1,5 l'), 'bild:wasser');
+      expect(ItemIcons.iconFor('Nudeln 500 g'), 'bild:nudeln');
     });
     test('Einheit, die nach einem Wort aussieht, bleibt Name', () {
       expectParsed('2 Lauch', 'Lauch', '2×');
