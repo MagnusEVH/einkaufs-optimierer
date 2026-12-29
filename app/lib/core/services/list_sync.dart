@@ -227,6 +227,9 @@ class ListSync {
 
   SyncProblem? problem;
 
+  /// Schon einmal erfolgreich vom Server gelesen.
+  bool loaded = false;
+
   /// Letzte verworfene Änderung (z. B. keine Rechte mehr), für einen Hinweis.
   String? droppedMessage;
 
@@ -350,6 +353,7 @@ class ListSync {
     try {
       fresh = await remote.fetchSince(householdId, since);
       problem = null;
+      loaded = true;
     } on SyncFailure catch (e) {
       problem = e.problem ?? SyncProblem.offline;
       _notify();

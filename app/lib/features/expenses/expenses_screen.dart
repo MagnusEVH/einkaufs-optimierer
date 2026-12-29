@@ -19,6 +19,7 @@ import '../../core/services/item_icons.dart';
 import '../../core/services/participant_service.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/item_icon.dart';
 import '../export/export_sheet.dart';
 import 'group_balance.dart';
 import 'group_overview.dart';
@@ -338,7 +339,7 @@ class _BarRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            if (share.icon != null) ...[Text(share.icon!, style: const TextStyle(fontSize: 15)), const SizedBox(width: 6)],
+            if (share.icon != null) ...[ItemIcon(share.icon!, size: 15), const SizedBox(width: 6)],
             Expanded(child: Text(share.label, style: AppText.body, overflow: TextOverflow.ellipsis)),
             Text(euro(share.cents), style: AppText.price),
           ]),
@@ -460,13 +461,13 @@ class PurchaseDetailScreen extends ConsumerWidget {
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              leading: Text(
+              leading: ItemIcon(
                 l.kind != LineKind.artikel
                     ? '·'
                     : l.category == ExpenseStats.fuelId
                         ? ExpenseStats.fuelIcon
                         : ItemIcons.byId(l.category ?? 'sonstiges').icon,
-                style: const TextStyle(fontSize: 20),
+                size: 20,
               ),
               title: Text(l.title),
               subtitle: l.amountLabel == null && l.kind == LineKind.artikel

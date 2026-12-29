@@ -63,7 +63,7 @@ class _RefinePickerState extends State<RefinePicker> {
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Anpassen', style: AppText.section),
+      const Text('Anpassen', style: AppText.round),
       const SizedBox(height: AppSpace.s),
       Wrap(
         spacing: AppSpace.xs,
@@ -71,14 +71,14 @@ class _RefinePickerState extends State<RefinePicker> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (var i = 0; i < crumbs.length; i++) ...[
-            if (i > 0) const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.inkMuted),
+            if (i > 0) const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
             crumbs[i],
           ],
         ],
       ),
       const SizedBox(height: AppSpace.m),
       if (next != null) ...[
-        Text('${next.title} wählen', style: AppText.small),
+        Text('${next.title} wählen', style: AppText.small.copyWith(color: AppColors.slate)),
         const SizedBox(height: AppSpace.s),
         ChoiceRow(
           key: Key('refine_any_${next.name}'),
@@ -117,21 +117,21 @@ class _Crumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: active ? AppColors.primaryFaint : AppColors.surface,
+        color: active ? AppColors.sky : AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.small,
-          side: BorderSide(color: active ? AppColors.primary : AppColors.line),
+          side: BorderSide(color: active ? Colors.transparent : AppColors.marineLine),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: AppSpace.m),
             child: Text(
               label,
-              style: AppText.small.copyWith(
-                color: active ? AppColors.primaryDark : AppColors.ink,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              style: AppText.body.copyWith(
+                color: AppColors.primary,
+                fontFamily: active ? AppText.strong : null, fontWeight: active ? FontWeight.w500 : FontWeight.w400,
               ),
             ),
           ),
@@ -160,15 +160,15 @@ class _Done extends StatelessWidget {
     return Container(
       key: const Key('refine_done'),
       padding: const EdgeInsets.all(AppSpace.m),
-      decoration: BoxDecoration(color: AppColors.primaryFaint, borderRadius: AppRadius.medium),
+      decoration: BoxDecoration(color: AppColors.sky, borderRadius: AppRadius.medium),
       child: Row(children: [
         const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 22),
         const SizedBox(width: AppSpace.m),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(refinement.label, style: AppText.bodyStrong.copyWith(color: AppColors.primaryDark)),
+            Text(refinement.label, style: AppText.bodyStrong.copyWith(fontSize: 16, color: AppColors.primary)),
             const SizedBox(height: 1),
-            Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.tiny),
+            Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.small.copyWith(color: AppColors.slate)),
           ]),
         ),
       ]),

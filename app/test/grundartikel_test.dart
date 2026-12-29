@@ -58,7 +58,7 @@ void main() {
   });
 
   test('Icon und Warengruppe kommen aus dem Katalog', () {
-    expect(ItemIcons.iconFor('Klopapier'), '🧻');
+    expect(ItemIcons.iconFor('Klopapier'), 'bild:toilettenpapier');
     expect(ItemIcons.categoryFor('Katzenfutter').name, 'Tierbedarf');
     expect(ItemIcons.categoryFor('Pommes').name, 'Tiefkühl');
     expect(ItemIcons.categoryFor('Backpulver').name, 'Gewürze & Backen');

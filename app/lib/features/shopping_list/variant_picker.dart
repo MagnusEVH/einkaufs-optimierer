@@ -39,10 +39,10 @@ class ChoiceRow extends StatelessWidget {
       label: [title, if (subtitle != null) subtitle!, if (price != null) price!].join(', '),
       excludeSemantics: true,
       child: Material(
-        color: selected ? AppColors.primaryFaint : AppColors.surface,
+        color: selected ? AppColors.sky : AppColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.medium,
-          side: BorderSide(color: selected ? AppColors.primary : AppColors.line, width: selected ? 1.5 : 1),
+          side: BorderSide(color: selected ? AppColors.primary : AppColors.marineLine, width: selected ? 1.5 : 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -55,7 +55,7 @@ class ChoiceRow extends StatelessWidget {
                 Icon(
                   selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
                   size: 22,
-                  color: selected ? AppColors.primary : AppColors.lineStrong,
+                  color: selected ? AppColors.primary : AppColors.slate,
                 ),
                 const SizedBox(width: AppSpace.m),
                 Expanded(
@@ -68,13 +68,14 @@ class ChoiceRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.body.copyWith(
-                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                          color: selected ? AppColors.primaryDark : AppColors.ink,
+                          fontSize: 16,
+                          fontFamily: selected ? AppText.strong : null, fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                          color: AppColors.primary,
                         ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 1),
-                        Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.tiny),
+                        Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.small.copyWith(color: AppColors.slate)),
                       ],
                     ],
                   ),
@@ -83,10 +84,10 @@ class ChoiceRow extends StatelessWidget {
                   const SizedBox(width: AppSpace.m),
                   Text(
                     price!,
-                    style: AppText.small.copyWith(
+                    style: AppText.body.copyWith(
                       fontFeatures: AppText.tab,
                       fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-                      color: selected ? AppColors.primaryDark : AppColors.inkMuted,
+                      color: AppColors.primary,
                     ),
                   ),
                 ],

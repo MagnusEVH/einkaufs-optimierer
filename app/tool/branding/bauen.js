@@ -63,6 +63,8 @@ if (!neu.includes(START)) throw new Error('Platz für das Logo in index.html feh
 fs.writeFileSync(seite, neu);
 // Für die App: eine große Vorlage, die weich verkleinert wird. Als Pfad gezeichnet hätten Kurven in Flutter Web Treppen
 png(LOGO, 'assets/branding/korbster.png', 1184, 1056);
+// Derselbe Korb für marineblauen Grund (Kopf der Einkaufsliste)
+png(svg('26 38 148 132', korb(MARINE, MARINE.g)), 'assets/branding/korbster_marine.png', 1184, 1056);
 png(SCHRIFT, 'assets/branding/korbster_schrift.png', 1990, 380);
 png(kachel(46, 1.12), 'web/favicon.png', 32, 32);
 png(kachel(46, 1), 'web/icons/Icon-192.png', 192, 192);

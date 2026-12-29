@@ -10,6 +10,7 @@ import '../../core/services/location_service.dart';
 import '../../core/services/my_stores_service.dart';
 import '../../core/services/optimizer_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/item_icon.dart';
 import 'chain_style.dart';
 import '../../core/services/store_directory.dart';
 
@@ -163,7 +164,7 @@ class _CategoryOrderSheetState extends State<_CategoryOrderSheet> {
                 for (final id in _order)
                   ListTile(
                     key: ValueKey(id),
-                    leading: Text(ItemIcons.byId(id).icon, style: const TextStyle(fontSize: 24)),
+                    leading: ItemIcon(ItemIcons.byId(id).icon, size: 24),
                     title: Text(ItemIcons.byId(id).name),
                     trailing: const Icon(Icons.drag_handle_rounded),
                   ),
