@@ -7,15 +7,16 @@
  *   App (so lief nach PR #28 die alte Suche weiter). Der Download bleibt klein:
  *   Der Browser fragt per ETag nach und bekommt "304 unverändert".
  * - Schriften und Texterkennung (fonts/, vendor/): ändern ihren Inhalt nie,
- *   also sofort aus dem Cache.
+ *   also sofort aus dem Cache. Nicht assets/fonts/: Die Symbolschrift enthält nur
+ *   benutzte Symbole und ist nach jedem Bau anders, alt fehlen neue Symbole.
  * - Nichts kommt von Dritten und nichts geht an Dritte; zwischengespeichert werden nur GET-Antworten.
  */
 'use strict';
 
-const CACHE = 'eo-v7';
+const CACHE = 'eo-v8';
 const SHELL_TIMEOUT_MS = 3000;
 // Ordner mit fester Version (neue Version = neuer Dateiname oder neuer CACHE)
-const FIXED = /\/(fonts|vendor)\//;
+const FIXED = /^(?!.*\/assets\/).*\/(fonts|vendor)\//;
 
 self.addEventListener('install', () => self.skipWaiting());
 
