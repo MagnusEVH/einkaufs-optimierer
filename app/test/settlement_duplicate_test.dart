@@ -4,12 +4,17 @@
 import 'dart:async';
 
 import 'package:einkaufs_optimierer/core/models/purchase.dart';
+import 'package:einkaufs_optimierer/core/services/expense_service.dart';
 import 'package:einkaufs_optimierer/core/services/participant_service.dart';
+import 'package:einkaufs_optimierer/core/services/preferences_storage.dart';
 import 'package:einkaufs_optimierer/core/services/settlement_service.dart';
 import 'package:einkaufs_optimierer/features/expenses/group_balance.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'expense_service_test.dart' show FakeRemote;
 
 const _hh = 'hh-1';
 const _anna = 'p-anna', _ben = 'p-ben';
@@ -117,6 +122,22 @@ Future<void> _byHand(WidgetTester tester, String amount) async {
 }
 
 void main() {
+  test('syncedBook holt neue Belege der Gruppe, ohne Netz gilt der bekannte Stand', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    PreferencesStorage.simulateReload();
+    final remote = FakeRemote()..uid = 'u-anna';
+    final c = ProviderContainer(overrides: [expenseRemoteProvider.overrideWithValue(remote)]);
+    addTearDown(c.dispose);
+    final expenses = c.read(expensesProvider.notifier);
+    await expenses.ready();
+    expect(await expenses.syncedBook(_hh), isEmpty);
+    remote.rows['buy-1'] = {..._buy(2340).toServer(), 'updated_at': '2026-12-20T10:00:00Z'};
+    expect(await expenses.syncedBook(_hh), hasLength(1));
+    remote.offline = true;
+    expect(await expenses.syncedBook(_hh), hasLength(1));
+  });
+
   group('Erledigt', () {
     testWidgets('schon vom anderen Handy eingetragen: nicht noch einmal, kurz Bescheid', (tester) async {
       final server = _Server();
