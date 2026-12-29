@@ -195,6 +195,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   const SizedBox(height: AppSpace.m),
                   _Notice(text: '${state.unsaved} ${state.unsaved == 1 ? 'Einkauf ist' : 'Einkäufe sind'} nicht gespeichert. Unten antippen und erneut senden.'),
                 ],
+                if (state.undeleted > 0) ...[
+                  const SizedBox(height: AppSpace.m),
+                  _Notice(text: '${state.undeleted} ${state.undeleted == 1 ? 'Einkauf ließ' : 'Einkäufe ließen'} sich nicht löschen. Unten antippen und erneut versuchen.'),
+                ],
                 if (inMonth.isEmpty) ...[
                   const SizedBox(height: AppSpace.xl),
                   const Text('In diesem Monat noch keine Ausgaben.', textAlign: TextAlign.center, style: AppText.body),
@@ -375,7 +379,7 @@ class _ReceiptTile extends ConsumerWidget {
     final status = switch (p.sync) {
       SyncState.synced => null,
       SyncState.pending => 'nur auf diesem Gerät',
-      SyncState.rejected => 'nicht gespeichert',
+      SyncState.rejected => p.deleteFailed ? 'nicht gelöscht' : 'nicht gespeichert',
     };
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -437,19 +441,7 @@ class PurchaseDetailScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xxxl),
         children: [
-          if (p.sync == SyncState.rejected)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.m),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                _Notice(text: 'Nicht gespeichert: ${p.syncError ?? 'vom Server abgelehnt'}'),
-                const SizedBox(height: AppSpace.s),
-                OutlinedButton(
-                  key: const Key('purchase-retry'),
-                  onPressed: () => ref.read(expensesProvider.notifier).retry(p.id),
-                  child: const Text('Erneut senden'),
-                ),
-              ]),
-            ),
+          if (p.sync == SyncState.rejected) _RejectedBox(p),
           _Tile(children: [
             Text(euro(p.totalCents), style: AppText.figure),
             const SizedBox(height: AppSpace.xs),
@@ -477,6 +469,56 @@ class PurchaseDetailScreen extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Vom Server abgelehnt: Grund, erneut versuchen oder die eigene Änderung aufgeben.
+class _RejectedBox extends ConsumerWidget {
+  final Purchase p;
+  const _RejectedBox(this.p);
+
+  Future<void> _discard(BuildContext context, ExpensesController ctrl) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Änderung verwerfen?'),
+        content: const Text('Deine Änderung geht verloren. Es gilt wieder die gespeicherte Fassung.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Verwerfen')),
+        ],
+      ),
+    );
+    if (ok == true) await ctrl.discard(p.id);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ctrl = ref.read(expensesProvider.notifier);
+    final server = ctrl.serverVersion(p.id);
+    final reason = p.syncError ?? 'vom Server abgelehnt';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.m),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _Notice(
+          text: p.deleteFailed
+              ? 'Nicht gelöscht: $reason'
+              : 'Nicht gespeichert: $reason${server == null ? '' : '\nHier siehst du deine Änderung. Gespeichert ist noch die alte Fassung über ${euro(server.totalCents)}.'}',
+        ),
+        const SizedBox(height: AppSpace.s),
+        OutlinedButton(
+          key: const Key('purchase-retry'),
+          onPressed: () => ctrl.retry(p.id),
+          child: Text(p.deleteFailed ? 'Erneut löschen' : 'Erneut senden'),
+        ),
+        if (server != null)
+          TextButton(
+            key: const Key('purchase-discard'),
+            onPressed: () => p.deleteFailed ? ctrl.discard(p.id) : _discard(context, ctrl),
+            child: Text(p.deleteFailed ? 'Beleg behalten' : 'Änderung verwerfen'),
+          ),
+      ]),
     );
   }
 }
