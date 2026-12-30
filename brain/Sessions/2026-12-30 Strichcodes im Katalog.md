@@ -2,7 +2,7 @@
 type: session
 datum: 2026-12-30
 agent: Claude Code
-prs: []
+prs: [121]
 tags: [session]
 ---
 # 2026-12-30 – Strichcodes im Katalog
