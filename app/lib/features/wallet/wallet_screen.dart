@@ -8,6 +8,7 @@ import '../my_apps/my_apps_screen.dart';
 import '../../core/models/loyalty_wallet.dart';
 import '../../core/models/store.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/german_number.dart';
 import '../../core/services/wallet_service.dart';
 import 'weekly_round_card.dart';
 import 'receipt_inbox_card.dart';
@@ -143,8 +144,8 @@ class _WalletScreenState extends State<WalletScreen> {
                   onPressed: () {
                     final title = titleController.text.trim();
                     if (title.isEmpty) return;
-                    final val = double.tryParse(valueController.text) ?? 10.0;
-                    final minSpendEuro = double.tryParse(minSpendController.text) ?? 0.0;
+                    final val = parseGermanNumber(valueController.text) ?? 10.0;
+                    final minSpendEuro = parseGermanNumber(minSpendController.text) ?? 0.0;
 
                     WalletService.addCoupon(UserCoupon(
                       id: 'coup-${DateTime.now().millisecondsSinceEpoch}',

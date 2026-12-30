@@ -7,6 +7,7 @@
 
 import 'dart:math' as math;
 
+import '../services/german_number.dart';
 import 'product.dart';
 
 /// Einheiten wie auf dem Server (Spalte `shopping_items.unit`).
@@ -154,10 +155,16 @@ const _size = r'(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(kg|kilo|gramm|gr|g|ml|liter
 final _leadMulti = RegExp('^$_size\\.?\\s+(.+)\$', caseSensitive: false);
 final _trailMulti = RegExp('^(.+?)\\s+$_size\\.?\$', caseSensitive: false);
 
-ParsedInput _multi(String name, String count, String size, String unit) => _result(
-    '${name.trim()} ${ItemAmount.formatNumber(_parseNum(size))} ${_unitWords[unit.toLowerCase()]!.label}', _parseNum(count), AmountUnit.stk);
+ParsedInput _multi(String name, String count, String size, String unit) {
+  final u = _unitWords[unit.toLowerCase()]!;
+  return _result('${name.trim()} ${ItemAmount.formatNumber(_parseNum(size, u))} ${u.label}', _parseNum(count), AmountUnit.stk);
+}
 
-double _parseNum(String s) => double.parse(s.replaceAll(',', '.'));
+/// "1.500 g" sind 1500 g; "1.500 kg" oder "1.500 l" bleiben 1,5.
+double _parseNum(String s, [AmountUnit? unit]) {
+  final small = unit == AmountUnit.g || unit == AmountUnit.ml;
+  return parseGermanNumber(s, threeDecimals: !small) ?? double.parse(s.replaceAll(',', '.'));
+}
 
 /// "500 g Erdbeeren", "500g Erdbeeren", "Erdbeeren 500g", "2x Milch",
 /// "Milch x2", "3 Äpfel", "Mehl 1,5 kg". Ohne Menge: Name, keine Angabe.
@@ -181,10 +188,11 @@ ParsedInput parseItemInput(String input) {
   }
   if ((m = _lead.firstMatch(text)) != null) {
     final unit = m!.group(2) == null ? AmountUnit.stk : _unitWords[m.group(2)!.toLowerCase()]!;
-    return _result(m.group(3)!, _parseNum(m.group(1)!), unit);
+    return _result(m.group(3)!, _parseNum(m.group(1)!, unit), unit);
   }
   if ((m = _trail.firstMatch(text)) != null) {
-    return _result(m!.group(1)!, _parseNum(m.group(2)!), _unitWords[m.group(3)!.toLowerCase()]!);
+    final unit = _unitWords[m!.group(3)!.toLowerCase()]!;
+    return _result(m.group(1)!, _parseNum(m.group(2)!, unit), unit);
   }
   return ParsedInput(text, ItemAmount.none);
 }

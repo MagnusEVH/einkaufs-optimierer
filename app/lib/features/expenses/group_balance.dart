@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/purchase.dart';
 import '../../core/models/settlement.dart';
 import '../../core/services/expense_rights.dart';
+import '../../core/services/german_number.dart';
 import '../../core/services/household_service.dart';
 import '../../core/services/participant_service.dart';
 import '../../core/services/settlement_service.dart';
@@ -223,9 +224,7 @@ class _SettlementDialogState extends State<_SettlementDialog> {
   }
 
   int? get _cents {
-    final t = _amount.text.trim().replaceAll('€', '').trim();
-    if (t.isEmpty) return null;
-    final v = num.tryParse(t.contains(',') ? t.replaceAll('.', '').replaceAll(',', '.') : t);
+    final v = parseGermanNumber(_amount.text.replaceAll('€', ''));
     if (v == null || v <= 0 || v > 100000) return null;
     return (v * 100).round();
   }
