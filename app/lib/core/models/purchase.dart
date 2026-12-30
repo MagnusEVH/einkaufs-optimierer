@@ -211,6 +211,8 @@ class Purchase {
   // Nur lokal
   final SyncState sync;
   final String? syncError;
+  /// Der Server hat das Löschen abgelehnt: Der Beleg gilt weiter.
+  final bool deleteFailed;
 
   const Purchase({
     required this.id,
@@ -233,6 +235,7 @@ class Purchase {
     this.deleted = false,
     this.sync = SyncState.pending,
     this.syncError,
+    this.deleteFailed = false,
   });
 
   bool get isPersonal => householdId == null;
@@ -249,6 +252,7 @@ class Purchase {
     SyncState? sync,
     String? syncError,
     bool clearSyncError = false,
+    bool? deleteFailed,
     DateTime? updatedAt,
     Object? householdId = _keep,
     Object? paidBy = _keep,
@@ -278,6 +282,7 @@ class Purchase {
         deleted: deleted ?? this.deleted,
         sync: sync ?? this.sync,
         syncError: clearSyncError ? null : (syncError ?? this.syncError),
+        deleteFailed: deleteFailed ?? this.deleteFailed,
       );
 
   static String _date(DateTime d) =>
@@ -310,6 +315,7 @@ class Purchase {
         if (deleted) 'deleted': true,
         'sync': sync.name,
         if (syncError != null) 'sync_error': syncError,
+        if (deleteFailed) 'delete_failed': true,
       };
 
   /// Aus lokaler Ablage oder einer Serverzeile (purchases).
@@ -340,6 +346,7 @@ class Purchase {
       deleted: j['deleted'] == true || j['deleted_at'] != null,
       sync: sync ?? SyncState.values.firstWhere((s) => s.name == j['sync'], orElse: () => SyncState.pending),
       syncError: j['sync_error']?.toString(),
+      deleteFailed: j['delete_failed'] == true,
     );
   }
 }

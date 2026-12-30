@@ -193,7 +193,10 @@ class ExpensesState {
       return d != 0 ? d : b.updatedAt.compareTo(a.updatedAt);
     });
 
-  int get unsaved => all.where((p) => !p.deleted && p.sync == SyncState.rejected).length;
+  int get unsaved => all.where((p) => !p.deleted && p.sync == SyncState.rejected && !p.deleteFailed).length;
+
+  /// Belege, deren Löschen der Server abgelehnt hat.
+  int get undeleted => all.where((p) => !p.deleted && p.sync == SyncState.rejected && p.deleteFailed).length;
 
   /// Sichtbare Einkäufe eines Buchs: null = persönlich, sonst die Gruppe.
   List<Purchase> inBook(String? householdId) =>
@@ -211,6 +214,10 @@ class ExpensesController extends Notifier<ExpensesState> {
   Future<void>? _loading;
   bool _syncing = false;
   bool _syncAgain = false;
+
+  /// Serverfassung der Belege, deren Änderung oder Löschen abgelehnt wurde
+  /// (Stand des letzten Abgleichs). Sie zählt nicht mit, siehe [discard].
+  Map<String, Purchase> _serverVersions = const {};
 
   @override
   ExpensesState build() {
@@ -240,6 +247,17 @@ class ExpensesController extends Notifier<ExpensesState> {
     return out;
   }
 
+  /// Je ID ein Eintrag, die eigene, nicht gespeicherte Fassung geht vor.
+  /// Frühere Versionen haben nach einer Ablehnung beide Fassungen abgelegt.
+  static List<Purchase> _onePerId(List<Purchase> list) {
+    final byId = <String, Purchase>{};
+    for (final p in list) {
+      final known = byId[p.id];
+      if (known == null || (known.sync == SyncState.synced && p.sync != SyncState.synced)) byId[p.id] = p;
+    }
+    return byId.values.toList();
+  }
+
   Future<void> _persist() => PreferencesStorage.saveJson(_keyFor(_uid), state.all.map((p) => p.toJson()).toList());
 
   /// Läuft der Abgleich noch für dasselbe Konto? (Abmelden/Wechsel mittendrin)
@@ -247,7 +265,8 @@ class ExpensesController extends Notifier<ExpensesState> {
 
   Future<void> _load() async {
     _uid = _remote.userId;
-    var list = await _read(_keyFor(_uid));
+    _serverVersions = const {};
+    var list = _onePerId(await _read(_keyFor(_uid)));
     if (_uid != null) {
       // Ohne Konto erfasste Ausgaben gehen beim Anmelden ins persönliche Buch
       final local = await _read(_localKey);
@@ -265,7 +284,8 @@ class ExpensesController extends Notifier<ExpensesState> {
   /// Neuer oder geänderter Einkauf: sofort lokal, dann zum Server.
   Future<void> save(Purchase p) async {
     await ready();
-    final next = p.copyWith(sync: SyncState.pending, clearSyncError: true, updatedAt: DateTime.now());
+    final next = p.copyWith(
+        sync: SyncState.pending, clearSyncError: true, deleteFailed: false, updatedAt: DateTime.now());
     state = ExpensesState(all: [next, ...state.all.where((x) => x.id != p.id)], loaded: true);
     await _persist();
     Telemetry.track('expense_saved', props: {'lines': p.lines.length});
@@ -283,15 +303,28 @@ class ExpensesController extends Notifier<ExpensesState> {
     state = ExpensesState(
       all: localOnly
           ? state.all.where((x) => x.id != id).toList()
-          : state.all.map((x) => x.id == id ? x.copyWith(deleted: true, sync: SyncState.pending, clearSyncError: true) : x).toList(),
+          : state.all.map((x) => x.id == id ? x.copyWith(deleted: true, deleteFailed: false, sync: SyncState.pending, clearSyncError: true) : x).toList(),
       loaded: true,
     );
     await _persist();
     await sync();
   }
 
-  /// Abgelehnten Einkauf erneut senden.
+  /// Serverfassung eines abgelehnten Belegs, null = dort nicht (bekannt).
+  Purchase? serverVersion(String id) => _serverVersions[id];
+
+  /// Abgelehnte Änderung aufgeben: Es gilt wieder die Fassung vom Server.
+  Future<void> discard(String id) async {
+    final server = _serverVersions[id];
+    final own = state.all.where((x) => x.id == id).firstOrNull;
+    if (server == null || own?.sync != SyncState.rejected) return;
+    _replace(server);
+    await _persist();
+  }
+
+  /// Abgelehnten Einkauf erneut senden, abgelehntes Löschen erneut versuchen.
   Future<void> retry(String id) async {
+    if (state.all.any((x) => x.id == id && x.deleteFailed)) return delete(id);
     state = ExpensesState(
       all: state.all.map((x) => x.id == id ? x.copyWith(sync: SyncState.pending, clearSyncError: true) : x).toList(),
       loaded: true,
@@ -359,7 +392,9 @@ class ExpensesController extends Notifier<ExpensesState> {
         }
       } on ExpenseRejected catch (e) {
         if (!_same(runUid)) return false;
-        _replaceIfUnchanged(p, p.copyWith(sync: SyncState.rejected, syncError: e.message));
+        // Abgelehntes Löschen: Der Beleg gilt weiter, also wieder zeigen
+        _replaceIfUnchanged(
+            p, p.copyWith(deleted: false, deleteFailed: p.deleted, sync: SyncState.rejected, syncError: e.message));
       } catch (e) {
         debugPrint('[Expenses] Offline, später erneut: $e');
         return false;
@@ -379,15 +414,26 @@ class ExpensesController extends Notifier<ExpensesState> {
     if (!_same(runUid)) return false;
     final server = {for (final r in rows) r['id'].toString(): Purchase.fromJson(r, sync: SyncState.synced)};
     final next = <Purchase>[];
+    final kept = <String, Purchase>{};
     for (final p in state.all) {
       if (p.sync != SyncState.synced) {
-        next.add(p); // Eigene, noch nicht gesendete Änderung geht vor
+        // Eigene, noch nicht gesendete Änderung geht vor. Die Serverfassung
+        // kommt nicht zusätzlich in die Liste, sonst zählt der Beleg doppelt.
+        final theirs = server.remove(p.id);
+        if (theirs != null) kept[p.id] = theirs;
+        if (!p.deleteFailed) {
+          next.add(p);
+        } else if (theirs != null) {
+          next.add(theirs.copyWith(sync: p.sync, syncError: p.syncError, deleteFailed: true));
+        }
+        // Löschen abgelehnt, aber inzwischen anderswo gelöscht → weg
       } else if (server.containsKey(p.id)) {
         next.add(server.remove(p.id)!);
       }
       // synced, aber nicht mehr auf dem Server: anderswo gelöscht → weg
     }
     next.addAll(server.values);
+    _serverVersions = kept;
     state = ExpensesState(all: next, loaded: true);
     return true;
   }
