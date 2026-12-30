@@ -228,7 +228,7 @@ class ProgramCard extends StatelessWidget {
                   : Row(children: [
                       Expanded(
                         child: Text(
-                          balance.valueCents != null ? '${euro(balance.valueCents!)} Guthaben' : '${balance.points} Punkte',
+                          balance.valueCents != null ? '${euro(balance.valueCents!)} Guthaben' : counted(balance.points ?? 0, 'Punkt', 'Punkte'),
                           style: AppText.bodyStrong.copyWith(fontSize: 18),
                         ),
                       ),
@@ -277,7 +277,7 @@ class ProgramCard extends StatelessWidget {
     final parts = <String>[];
     if (c.earnedCents != null) parts.add('+${euro(c.earnedCents!)} gesammelt');
     if (c.redeemedCents != null) parts.add('${euro(c.redeemedCents!)} eingelöst');
-    if (c.points != null) parts.add('${c.points} Punkte');
+    if (c.points != null) parts.add(counted(c.points!, 'Punkt', 'Punkte'));
     if (c.scanned) {
       return 'Bon vom ${_date(c.date)}: an der Kasse gescannt${parts.isEmpty ? '' : ', ${parts.join(', ')}'}';
     }

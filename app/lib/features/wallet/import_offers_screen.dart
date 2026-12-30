@@ -78,7 +78,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
     if (batch.isReceipt) {
       count = await OfferImportService.saveReceipt(batch);
       final parts = <String>[
-        if (count > 0) '$count Bonpreise',
+        if (count > 0) counted(count, 'Bonpreis', 'Bonpreise'),
       ];
       if (_asExpense) {
         var purchase = PurchaseBuilder.fromReceipt(batch, owner: SupabaseService.currentUser?.id);
@@ -109,7 +109,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
       final kept = await OfferImportService.saveOffers(batch);
       WalletService.setImportedOffers(kept);
       count = batch.candidates.where((c) => c.selected).length;
-      message = '$count Angebote von ${batch.host} übernommen';
+      message = '${counted(count, 'Angebot', 'Angebote')} von ${batch.host} übernommen';
     }
     await OfferImportService.clearBuffered();
     if (!mounted) return;
@@ -268,7 +268,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                       )
                     else
                       Text(
-                        '${batch.candidates.length} erkannt, $matched dem Katalog zugeordnet. '
+                        '${batch.candidates.length} erkannt, $matched einem Produkt zugeordnet. '
                         '${batch.isReceipt ? 'Zugeordnete Bonpreise gelten 60 Tage lang für diese Kette, Rabattpreise nicht. ' : 'Nur zugeordnete Angebote fließen in die Optimierung ein. '
                             'Frühere Übernahmen von ${batch.chain.displayName} für diesen Zeitraum werden ersetzt. '}'
                         'Deine Zuordnungen merkt sich die App für das nächste Mal. '
@@ -295,7 +295,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                   },
                   title: const Text('Als Ausgabe speichern'),
                   subtitle: Text(
-                    'Endpreis ${euro(expense.totalCents)} · ${expense.lines.length} Zeilen. '
+                    'Endpreis ${euro(expense.totalCents)} · ${counted(expense.lines.length, 'Zeile', 'Zeilen')}. '
                     'Erscheint im Tab Ausgaben.',
                   ),
                 ),
@@ -339,7 +339,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                           InkWell(
                             onTap: () => _pick(c),
                             child: Text(
-                              c.product != null ? '→ ${c.product!.name} (ändern)' : '→ Kein Katalogprodukt – tippen zum Zuordnen',
+                              c.product != null ? '→ ${c.product!.name} (ändern)' : '→ Kein passendes Produkt, tippen zum Zuordnen',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
@@ -359,8 +359,8 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
             child: FilledButton.icon(
               icon: const Icon(Icons.download_done_rounded),
               label: Text(batch.isReceipt
-                  ? (pricesOnly || selected == 0 ? 'Ausgabe speichern' : '$selected Bonpreise übernehmen')
-                  : '$selected Angebote übernehmen'),
+                  ? (pricesOnly || selected == 0 ? 'Ausgabe speichern' : '${counted(selected, 'Bonpreis', 'Bonpreise')} übernehmen')
+                  : '${counted(selected, 'Angebot', 'Angebote')} übernehmen'),
               onPressed: _saving || !canSave ? null : _save,
             ),
           ),

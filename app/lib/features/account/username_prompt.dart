@@ -83,7 +83,7 @@ class _UsernameDialogState extends State<_UsernameDialog> {
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text(
               'Neu: Jedes Konto hat einen Benutzernamen. Er steht in Gruppen und bei Einladungen. '
-              'Ändern kannst du ihn später unter Haushalt.',
+              'Ändern kannst du ihn später im Tab Liste: oben auf den Namen tippen, dann aufs Zahnrad, unter „Du“.',
               style: AppText.small,
             ),
             const SizedBox(height: AppSpace.m),

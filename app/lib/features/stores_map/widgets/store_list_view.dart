@@ -83,12 +83,6 @@ class StoreListView extends StatelessWidget {
                                 color: AppColors.primary),
                           ),
                           ),
-                          if (store.clusterNum != null)
-                          Text(
-                            'Cluster ${store.clusterNum}',
-                            style: const TextStyle(
-                                fontSize: 12, color: AppColors.inkSubtle),
-                          ),
                         ],
                       ),
                     ],
@@ -99,7 +93,7 @@ class StoreListView extends StatelessWidget {
                     backgroundColor: AppColors.primarySoft,
                     foregroundColor: AppColors.primaryDark,
                   ),
-                  tooltip: 'Von hier ausplanen',
+                  tooltip: 'Einkauf hier beginnen',
                   icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                   onPressed: store.chain.hasPrices ? () => onPlanFromStore(store) : null,
                 ),

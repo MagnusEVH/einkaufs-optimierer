@@ -165,7 +165,7 @@ class BasketLines extends StatelessWidget {
   Widget _line(BuildContext context, ShoppingListItem it) {
     final l = ItemLabel.of(it);
     final hint = group.check
-        ? (it.matchedProduct == null ? 'Kein Katalog-Treffer, tippen' : 'Unsicher, tippen zum Prüfen')
+        ? (it.matchedProduct == null ? 'Kein passendes Produkt, tippen' : 'Unsicher, tippen zum Prüfen')
         : l.kind;
     void open() => actions.onOpen(it);
     return Dismissible(

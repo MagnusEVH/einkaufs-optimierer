@@ -153,7 +153,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   key: const Key('profile_invite_app'),
                   leading: const Icon(Icons.person_add_alt_1_outlined),
                   title: const Text('Leute in die App einladen'),
-                  subtitle: const Text('Mit eigener Liste. In eine Gruppe lädst du unter Haushalt ein.'),
+                  subtitle: const Text('Mit eigener Liste. In eine Gruppe lädst du im Tab Liste ein: oben auf den Namen tippen, dann aufs Zahnrad.'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _inviteToApp,
                 ),
@@ -359,8 +359,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 ListTile(
-                  title: const Text('Fahrtkosten-Abzug je Kilometer'),
-                  subtitle: Text('${(_costPerKm / 100.0).toStringAsFixed(2)} € / km Umwegstrafe'),
+                  title: const Text('Fahrtkosten je Kilometer'),
+                  subtitle: Text('${euro(_costPerKm.round())} pro km'),
                 ),
                 Slider(
                   value: _costPerKm,
@@ -368,7 +368,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   max: 100.0,
                   divisions: 20,
                   activeColor: AppColors.primary,
-                  label: '${(_costPerKm / 100.0).toStringAsFixed(2)} €/km',
+                  label: '${euro(_costPerKm.round())} pro km',
                   onChanged: (val) {
                     setState(() => _costPerKm = val);
                     _savePreferences();
@@ -377,11 +377,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const Divider(height: 1),
                 ListTile(
                   title: const Text('Maximale Stopps je Einkauf'),
-                  subtitle: Text('Bis zu $_maxStops Filialen'),
+                  subtitle: Text(_maxStops == 1 ? 'Nur eine Filiale' : 'Bis zu $_maxStops Filialen'),
                   trailing: DropdownButton<int>(
                     value: _maxStops,
                     items: [1, 2, 3, 4]
-                        .map((e) => DropdownMenuItem(value: e, child: Text('$e Stopps')))
+                        .map((e) => DropdownMenuItem(value: e, child: Text(counted(e, 'Stopp', 'Stopps'))))
                         .toList(),
                     onChanged: (val) {
                       if (val != null) {

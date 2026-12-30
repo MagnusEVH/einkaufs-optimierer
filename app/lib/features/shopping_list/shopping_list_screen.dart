@@ -14,6 +14,7 @@ import '../../core/models/item_amount.dart';
 import '../../core/models/list_item.dart';
 import '../../core/services/item_icons.dart';
 import '../../core/services/preferences_storage.dart';
+import '../../core/services/household_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/item_tile.dart';
 import '../optimizer/optimizer_screen.dart';
@@ -194,12 +195,16 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   Future<void> _openItemById(String id, {bool refine = false}) => showItemSheet(context, id, refine: refine);
 
   void _confirmClear() {
+    // Angemeldet gehört die Liste dem gewählten Haushalt: Leeren trifft alle darin
+    final shared = ref.read(shoppingListProvider).shared ? ref.read(householdProvider).current?.name : null;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.paper,
         title: Text('Liste leeren?', style: AppText.round.copyWith(fontSize: 21)),
-        content: const Text('Alle Artikel werden von der Liste entfernt.'),
+        content: Text(shared == null
+            ? 'Alle Artikel werden von der Liste entfernt.'
+            : 'Alle Artikel werden von der Liste entfernt, auch bei allen, mit denen du „$shared“ teilst.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
           FilledButton(

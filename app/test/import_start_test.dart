@@ -32,7 +32,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ImportOffersScreen), findsOneWidget);
-    expect(find.text('1 Angebote übernehmen'), findsOneWidget);
+    expect(find.text('1 Angebot übernehmen'), findsOneWidget);
     expect(OfferImportService.pending, isNull, reason: 'nur einmal anzeigen');
     await tester.pump(const Duration(seconds: 13)); // Standort-Zeitgrenze ablaufen lassen
   });

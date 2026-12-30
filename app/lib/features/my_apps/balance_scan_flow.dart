@@ -43,7 +43,7 @@ Future<void> scanBalanceFlow(BuildContext context, LoyaltyProgram program) async
   Navigator.of(context, rootNavigator: true).pop();
 
   if (result != null) {
-    final value = result.valueCents != null ? '${euro(result.valueCents!)} Guthaben' : '${result.points} Punkte';
+    final value = result.valueCents != null ? '${euro(result.valueCents!)} Guthaben' : counted(result.points ?? 0, 'Punkt', 'Punkte');
     messenger.showSnackBar(SnackBar(content: Text('${program.name}: $value gespeichert')));
   } else {
     messenger.showSnackBar(SnackBar(
