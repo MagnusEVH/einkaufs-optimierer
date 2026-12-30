@@ -67,7 +67,8 @@ Einstieg für Nutzer und Agenten. Regeln: [AGENTS.md](../AGENTS.md) · Ablauf: [
 - Echte Preise: Herkunft an jedem Preis, faire Empfehlung, kompakter Preisspeicher, verlässlicher Tageslauf (Branch `claude/echte-preise`, nicht live)
 - Prospekte: Lidl und Kaufland automatisch, übrige per PDF, aus dem Projekt `prospekt_pipeline` für alle Konten, nur Anzeige (PR #103, nicht live)
 - Neue Einkaufsliste: großer Korb zum Start, farbige Körbe je Warengruppe, eigene Bilder für alle 788 Artikel (Branch `claude/einkaufsliste-design-d`): [[Einkaufsliste mit Korb und eigenen Bildern]]
-- Letzte Session: [[2026-12-30 Funde der Nachtschicht]]
+- Offene Preise: geprüfte Strichcodes je Katalogprodukt, 92 statt 81 Artikel zugeordnet (Branch `claude/loop-ean-zuordnung`)
+- Letzte Session: [[2026-12-30 Strichcodes im Katalog]]
 
 ## Offene Baustellen
 - [[Supabase-Anbindung]] – mittel, in Arbeit (live, offen nur noch das Backup)
