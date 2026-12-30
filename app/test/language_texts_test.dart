@@ -137,6 +137,7 @@ void main() {
       }, container: expenses);
       await onSmallPhone(tester, () => ImportOffersScreen(batch: all('receipt')), () async {
         expect(find.text(prices), findsOneWidget);
+        await scrollTo(tester, find.textContaining(lines));
         expect(find.textContaining(lines), findsOneWidget);
       }, container: expenses);
     });
