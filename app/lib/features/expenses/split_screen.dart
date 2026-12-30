@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/models/purchase.dart';
+import '../../core/services/german_number.dart';
 import '../../core/services/participant_service.dart';
 import '../../core/services/split_calculator.dart';
 import '../../core/theme/app_theme.dart';
@@ -304,26 +305,22 @@ class _LineSheetState extends State<_LineSheet> {
           if (p.isFormer && !widget.active.contains(p) && widget.line.forParticipants.contains(p.id)) p,
       ];
 
-  num? _num(String s) => num.tryParse(s.trim().replaceAll('.', '').replaceAll(',', '.'));
-
-  // Komma als Dezimaltrenner; „45.32“ aus der Zwischenablage auch
-  num? _decimal(String s) {
-    final t = s.trim();
-    if (t.isEmpty) return null;
-    return t.contains(',') ? _num(t) : num.tryParse(t);
-  }
+  // „1.200“ g oder Stück sind 1200; kg und Liter stehen auf Bons mit drei
+  // Nachkommastellen („1.234 kg“), ebenso der Preis je Einheit („1.799“ €/l).
+  num? get _quantity => parseGermanNumber(_qty.text, threeDecimals: _unit == LineUnit.kg || _unit == LineUnit.l);
+  num? get _unitPrice => parseGermanNumber(_price.text, threeDecimals: true);
 
   String? get _error {
-    final q = _decimal(_qty.text);
+    final q = _quantity;
     if (_qty.text.trim().isNotEmpty && (q == null || q <= 0 || q > 100000)) return 'Menge prüfen';
-    final p = _decimal(_price.text);
+    final p = _unitPrice;
     if (_price.text.trim().isNotEmpty && (p == null || p < 0 || p > 100000)) return 'Preis je Einheit prüfen';
     return null;
   }
 
   void _done() {
-    final q = _decimal(_qty.text);
-    final p = _decimal(_price.text);
+    final q = _quantity;
+    final p = _unitPrice;
     Navigator.pop(
       context,
       widget.line.copyWith(
