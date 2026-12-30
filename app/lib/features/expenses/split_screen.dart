@@ -2,7 +2,7 @@
 //
 // Bon in der Gruppe aufteilen (Plan „Kosten teilen und Ausgaben“, Schritt B):
 // Wer hat bezahlt, Positionen auf eine Person, auf mehrere (z. B. 2 von 3)
-// oder auf alle. Pfand, Leergut und Rabatt folgen ihrem Artikel. Unten steht
+// oder auf alle. Pfand und Rabatt folgen ihrem Artikel. Unten steht
 // live der Anteil je Person (SplitCalculator, auf den Cent genau). Hier lassen
 // sich auch Menge und Preis je Einheit korrigieren (z. B. Liter beim Tanken).
 //
@@ -18,23 +18,37 @@ import '../../core/services/participant_service.dart';
 import '../../core/services/split_calculator.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Wen „alle“ bei diesem Einkauf umfasst: die Aktiven. Bei Belegen, die schon
-/// auf dem Server liegen, auch gelöschte Konten, die dort mitzählen – sonst
+/// Liegt schon auf dem Server (nicht nur auf diesem Handy).
+bool _onServer(Purchase p) => p.sync == SyncState.synced || p.createdBy != null || p.updatedBy != null;
+
+/// Wer bei diesem Beleg bisher mitzählt.
+Set<String> _counted(Purchase p) => {...?(p.weights ?? p.shares)?.keys};
+
+/// Anteil am Gemeinsamen, solange nichts eingestellt ist: 1. Wer bei einem alten
+/// Beleg nicht dabei war (neues Mitglied), startet mit 0.
+num _startWeight(Purchase p, String id) {
+  final set = p.weights?[id];
+  if (set != null) return set;
+  final counted = _counted(p);
+  return _onServer(p) && counted.isNotEmpty && !counted.contains(id) ? 0 : 1;
+}
+
+/// Wer bei diesem Einkauf zur Wahl steht: die Aktiven. Bei Belegen, die schon
+/// auf dem Server liegen, auch Ehemalige, die dort mitzählen – sonst
 /// verschiebt „Aufteilung ändern“ alte Schulden. Einen neuen Bon mit ihnen
 /// lehnt der Server ab.
 List<Participant> splitMembers(Purchase p, List<Participant> participants) {
-  final onServer = p.sync == SyncState.synced || p.createdBy != null || p.updatedBy != null;
-  final counted = {...?(p.weights ?? p.shares)?.keys};
+  final counted = _onServer(p) ? _counted(p) : const <String>{};
   return [
     for (final x in participants)
-      if (!x.isFormer || (onServer && x.accountDeleted && counted.contains(x.id))) x
+      if (!x.isFormer || counted.contains(x.id)) x
   ];
 }
 
 /// Rechnet Gewichte und Anteile für einen Gruppen-Einkauf neu.
 Purchase applySplit(Purchase p, {required List<Participant> participants, required String paidBy, Map<String, num>? weights}) {
   final active = [for (final x in splitMembers(p, participants)) x.id];
-  final w = <String, num>{for (final id in active) id: weights?[id] ?? 1};
+  final w = <String, num>{for (final id in active) id: weights?[id] ?? _startWeight(p, id)};
   final shares = SplitCalculator.computeShares(
     lines: p.lines,
     totalCents: p.totalCents,
@@ -63,7 +77,7 @@ class _SplitScreenState extends State<SplitScreen> {
   late final List<PurchaseLine> _lines = [...widget.purchase.lines];
   late String _paidBy = widget.paidBy;
   late final Map<String, num> _weights = {
-    for (final p in _active) p.id: widget.purchase.weights?[p.id] ?? 1,
+    for (final p in _active) p.id: _startWeight(widget.purchase, p.id),
   };
 
   late final List<Participant> _active = splitMembers(widget.purchase, widget.participants);
@@ -352,7 +366,7 @@ class _LineSheetState extends State<_LineSheet> {
               contentPadding: EdgeInsets.zero,
               value: _who.isEmpty,
               title: const Text('Alle (gemeinsam)'),
-              subtitle: l.kind == LineKind.artikel ? null : const Text('Pfand, Leergut und Rabatt folgen sonst dem Artikel darüber'),
+              subtitle: l.kind == LineKind.pfand || l.kind == LineKind.rabatt ? const Text('Pfand und Rabatt folgen sonst dem Artikel darüber') : null,
               onChanged: (_) => setState(_who.clear),
             ),
             for (final p in _choices)

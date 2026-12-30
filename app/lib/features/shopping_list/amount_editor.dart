@@ -103,6 +103,7 @@ class AmountEditor extends StatelessWidget {
                 key: Key('amount_unit_${u.code}'),
                 label: u.label,
                 selected: !none && u == unit,
+                fit: true,
                 onTap: () => onChanged(ItemAmount(_start(u), u).normalized()),
               ),
             ),
@@ -155,11 +156,24 @@ class _Pill extends StatelessWidget {
   final String label;
   final bool selected;
   final bool outlined;
+
+  /// Feste Breite: Passt das Wort bei großer Schrift nicht, wird es kleiner statt abgeschnitten.
+  final bool fit;
   final VoidCallback onTap;
-  const _Pill({super.key, required this.label, required this.selected, required this.onTap, this.outlined = false});
+  const _Pill({super.key, required this.label, required this.selected, required this.onTap, this.outlined = false, this.fit = false});
 
   @override
   Widget build(BuildContext context) {
+    final text = Text(
+      label,
+      maxLines: 1,
+      style: TextStyle(
+        fontSize: 15,
+        fontFeatures: AppText.tab,
+        fontFamily: selected ? AppText.strong : null, fontWeight: FontWeight.w500,
+        color: selected ? AppColors.ivory : AppColors.primary,
+      ),
+    );
     final bg = selected ? AppColors.primary : (outlined ? AppColors.surface : AppColors.sand);
     final border = selected ? AppColors.primary : (outlined ? AppColors.marineLine : Colors.transparent);
     return Semantics(
@@ -176,7 +190,7 @@ class _Pill extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.m),
+            padding: EdgeInsets.symmetric(horizontal: fit ? AppSpace.xs : AppSpace.m),
             decoration: BoxDecoration(
               color: bg,
               borderRadius: outlined ? AppRadius.basket(18, top: 8) : AppRadius.basket(9),
@@ -186,16 +200,7 @@ class _Pill extends StatelessWidget {
             child: Align(
               widthFactor: 1,
               heightFactor: 1,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontFeatures: AppText.tab,
-                  fontFamily: selected ? AppText.strong : null, fontWeight: selected ? FontWeight.w500 : FontWeight.w500,
-                  color: selected ? AppColors.ivory : AppColors.primary,
-                ),
-              ),
+              child: fit ? FittedBox(fit: BoxFit.scaleDown, child: text) : text,
             ),
           ),
         ),

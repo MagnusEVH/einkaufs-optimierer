@@ -11,9 +11,10 @@
 // Regeln je Zeile:
 // - `for` gesetzt (1..n Personen): zu gleichen Teilen auf genau diese.
 // - `for` leer:
-//   - Pfand, Leergut, Rabatt folgen dem nächsten Artikel darüber (was der
-//     trägt, tragen auch sie; kein Artikel darüber = alle),
-//   - Artikel, Differenz, Nicht lesbar: alle nach Gewichten.
+//   - Pfand und Rabatt folgen dem nächsten Artikel darüber (was der trägt,
+//     tragen auch sie; kein Artikel darüber = alle),
+//   - Artikel, Leergut, Differenz, Nicht lesbar: alle nach Gewichten. Leergut
+//     gehört selten zu dem Artikel, der zufällig darüber steht.
 // - Ein ausdrückliches `for` gilt immer, auch bei Pfand & Co.
 // - Weicht die Zeilensumme vom Endpreis ab, wird der Rest wie eine
 //   Differenzzeile von allen getragen.
@@ -54,7 +55,7 @@ class SplitCalculator {
       Set<String> eff;
       if (l.forParticipants.isNotEmpty) {
         eff = l.forParticipants;
-      } else if (l.kind == LineKind.pfand || l.kind == LineKind.leergut || l.kind == LineKind.rabatt) {
+      } else if (l.kind == LineKind.pfand || l.kind == LineKind.rabatt) {
         eff = lastArticle;
       } else {
         eff = const {};

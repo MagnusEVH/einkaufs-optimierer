@@ -18,6 +18,7 @@ import '../../core/services/supabase_service.dart';
 import '../../core/services/telemetry.dart';
 import '../../core/services/where_to_buy.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/named_field.dart';
 import 'chain_style.dart';
 
 class WhereToBuyScreen extends StatefulWidget {
@@ -153,12 +154,12 @@ class _WhereToBuyScreenState extends State<WhereToBuyScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, AppSpace.xl),
         children: [
-          TextField(
+          NamedField(name: 'Produkt suchen', child: TextField(
             controller: _query,
             autofocus: widget.initialQuery.isEmpty,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'z. B. Kimchi, Pelmeni, Sucuk, Tempeh',
+              hint: const QuietHint('z. B. Kimchi, Pelmeni, Sucuk, Tempeh'),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: IconButton(
                 tooltip: 'Suchen',
@@ -168,7 +169,7 @@ class _WhereToBuyScreenState extends State<WhereToBuyScreen> {
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: _search,
-          ),
+          )),
           if (_suggestions.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: AppSpace.s),

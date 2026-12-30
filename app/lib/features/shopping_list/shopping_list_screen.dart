@@ -223,9 +223,10 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     );
   }
 
-  /// Auch unter anderem Namen: „Klopapier“ ist Toilettenpapier.
+  /// Auch unter anderem Namen oder mit Größe: „Klopapier“ ist Toilettenpapier,
+  /// „Butter 250 g“ ist Butter.
   bool _isOnList(Grundartikel a, List<ShoppingListItem> items) => items
-      .any((it) => !it.isChecked && Grundartikel.exact(it.rawText.split(facetSeparator).first)?.name == a.name);
+      .any((it) => !it.isChecked && Grundartikel.exact(withoutSize(it.rawText.split(facetSeparator).first))?.name == a.name);
 
   /// „Wie gewohnt“ angetippt: gleich auf die Liste.
   void _addUsual(Grundartikel a) => _added(ref.read(shoppingListProvider.notifier).addItem('', name: a.name));
@@ -400,7 +401,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       iconOf: itemIcon,
       onOpen: _openItem,
       onRemove: (it) => ref.read(shoppingListProvider.notifier).removeItem(it.id),
-      freshId: _freshId,
+      isFresh: (it) => it.id == _freshId,
+      // Ohne setState: Beim Zurückscrollen soll das Bild nicht noch einmal fallen
+      onLanded: () => _freshId = null,
     );
     const gap = SizedBox(height: AppSpace.s);
     if (_tiles) {
@@ -629,7 +632,7 @@ class _SuggestionRow extends StatelessWidget {
                     onPressed: onRefine,
                     style: TextButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
-                      minimumSize: const Size(0, 32),
+                      minimumSize: const Size(44, 44),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       visualDensity: VisualDensity.compact,
                     ),

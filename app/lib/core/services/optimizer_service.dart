@@ -13,6 +13,8 @@ import '../models/store.dart';
 import '../models/user_preferences.dart';
 import 'catalog_service.dart';
 import 'chain_offer_service.dart';
+import 'grundartikel.dart';
+import 'item_icons.dart';
 import 'known_price_service.dart';
 import 'leaflet_price_service.dart';
 import 'location_service.dart';
@@ -219,7 +221,7 @@ class OptimizerService {
   /// Stückpreis samt Herkunft, oder null, wenn die Kette keinen Preis dafür hat.
   ///
   /// Regalpreis: eigener Bon > Gemeinschaft > Open Prices > Händlermeldung >
-  /// Schätzwert; eine neuere Händlermeldung schlägt Bon und Open Prices.
+  /// Schätzwert; eine neuere Händlermeldung schlägt alle drei davor.
   /// Angebote und Prospekte (nur sicher zugeordnet und im Zeitraum) gelten, wenn
   /// sie günstiger sind als ein echter Regalpreis. Einen Schätzwert ersetzen sie
   /// immer. [shopAt]: Zeitpunkt des Einkaufs, für den die Angebote gelten müssen
@@ -249,12 +251,13 @@ class OptimizerService {
     final notice = known != null && known.isCurrent(now)
         ? PriceInfo(known.priceCents, PriceOrigin.notice, date: known.validFrom, sourceUrl: known.sourceUrl)
         : null;
-    PriceInfo newer(PriceInfo p) => notice != null && notice.date!.isAfter(p.date!) ? notice : p;
+    PriceInfo newer(PriceInfo p) =>
+        notice != null && p.date != null && notice.date!.isAfter(p.date!) ? notice : p;
 
     final bon = ObservedPriceService.latest(prod.id, chain, now);
     if (bon != null) return newer(PriceInfo(bon.priceCents, PriceOrigin.receipt, date: bon.date));
     final community = CommunityPriceService.of(prod.id, chain);
-    if (community != null) return PriceInfo(community.medianCents, PriceOrigin.community, date: community.lastSeen);
+    if (community != null) return newer(PriceInfo(community.medianCents, PriceOrigin.community, date: community.lastSeen));
     final open = _openPrice(prod, chain, now);
     return open == null ? notice : newer(open);
   }
@@ -322,8 +325,10 @@ class OptimizerService {
   static String _categoryKey(Product? prod, String rawText) {
     final n = (prod?.name ?? rawText).toLowerCase();
     bool any(List<String> words) => words.any(n.contains);
-    if (any(['apfel', 'äpfel', 'banane', 'beere', 'zitrone', 'erdbeer', 'obst'])) return 'obst';
-    if (any(['gurke', 'tomate', 'brokkoli', 'salat', 'möhre', 'karotte', 'zwiebel', 'kartoffel', 'gemüse', 'gemuese'])) {
+    // „Erdbeerkonfitüre“ und „Kartoffelchips“ sind weder Obst noch Gemüse
+    final fresh = (prod?.categoryId ?? ItemIcons.categoryFor(rawText).id) == Warengruppe.obst;
+    if (fresh && any(['apfel', 'äpfel', 'banane', 'beere', 'zitrone', 'erdbeer', 'obst'])) return 'obst';
+    if (fresh && any(['gurke', 'tomate', 'brokkoli', 'salat', 'möhre', 'karotte', 'zwiebel', 'kartoffel', 'gemüse', 'gemuese'])) {
       return 'gemuese';
     }
     if (any(['toilettenpapier', 'klopapier', 'duschgel', 'shampoo', 'zahnpasta', 'seife', 'windel', 'waschmittel', 'drogerie'])) {
@@ -396,7 +401,7 @@ class OptimizerService {
         rawText: it.rawText,
         product: prod,
         // Packungen: "750 g" bei 500-g-Schalen = 2, "3 Stück" = 3
-        quantity: packsNeeded(it.amount, prod).toDouble(),
+        quantity: packsNeeded(it.amount, prod, name: it.rawText).toDouble(),
         category: _categoryKey(prod, it.rawText),
         pricesByStore: {for (final s in candidates) if (byChain[s.chain] case final p?) s.id: p},
         neutralCents: real.isEmpty ? 0 : median(real),

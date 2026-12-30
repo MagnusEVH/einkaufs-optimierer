@@ -16,9 +16,10 @@ class ExpenseRights {
   /// Darf ich bei neuen Bons jemand anderen als Zahler eintragen?
   static bool canChoosePayer(Household h) => h.canManageExpenses;
 
-  /// Darf ich diesen Gruppenbeleg ändern oder löschen?
+  /// Darf ich diesen Gruppenbeleg ändern oder löschen? Ohne [Purchase.createdBy]
+  /// hat ihn der Server noch nicht, dann ist er auf diesem Handy entstanden.
   static bool canEditPurchase(Household h, Purchase p, String? myUserId) =>
-      h.canManageExpenses || (myUserId != null && p.createdBy == myUserId);
+      h.canManageExpenses || (myUserId != null && (p.createdBy == myUserId || (p.createdBy == null && p.sync != SyncState.synced)));
 
   /// Darf ich einen Ausgleich zwischen [from] und [to] eintragen oder löschen?
   static bool canSettle(Household h, String? myParticipant, String from, String to) =>

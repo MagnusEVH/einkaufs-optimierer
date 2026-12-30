@@ -256,12 +256,27 @@ bool mlEqualsGram(Product p) {
   return _milky.hasMatch(thing) && !_notMilky.hasMatch(p.name);
 }
 
+final _sizeAtEnd = RegExp(r'^(.*\S)\s+(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)$', caseSensitive: false);
+
+/// Name ohne Größe am Ende: "Butter 250 g" → "Butter".
+String withoutSize(String name) => _sizeAtEnd.firstMatch(name.trim())?.group(1)?.trim() ?? name.trim();
+
+/// Größe am Ende des Namens in g oder ml: "Orangensaft 200 ml" → (200, 'ml').
+(double, String)? _sizeInName(String name) {
+  final m = _sizeAtEnd.firstMatch(name.trim());
+  if (m == null) return null;
+  final u = _unitWords[m.group(3)!.toLowerCase()]!;
+  return _base(_parseNum(m.group(2)!, u), u);
+}
+
 /// Wie viele Packungen des Produkts für die Menge nötig sind (mindestens 1).
 /// Gewicht/Volumen wird mit der Packungsgröße verrechnet, bei Milch, Sahne und
 /// Co. auch ml mit g ([mlEqualsGram]). Stück nur bei einzeln
 /// Gezähltem ([_countedSingly]): "6 Eier" sind eine 10er-Packung, nicht sechs. Bei allem anderen heißt "3 Stück" drei Packungen. Wer mehrere
 /// Packungen will, wählt die Einheit Packung ("2 Packungen Eier").
-int packsNeeded(ItemAmount a, Product? p) {
+/// Nennt [name] eine andere Größe als die Packung, zählt die Gesamtmenge:
+/// "6 x 200 ml Orangensaft" sind zwei Packungen zu 1 l, nicht sechs.
+int packsNeeded(ItemAmount a, Product? p, {String name = ''}) {
   final u = a.effectiveUnit;
   if (!u.isCount) {
     final want = _base(a.quantity, u);
@@ -270,6 +285,14 @@ int packsNeeded(ItemAmount a, Product? p) {
       return math.max(1, (want.$1 / pack.$1 - 1e-9).ceil());
     }
     return 1; // kein Produkt oder Einheit passt nicht: eine Packung
+  }
+  if (p != null && u != AmountUnit.bund) {
+    final size = _sizeInName(name);
+    final pack = _productBase(p);
+    // Steht dieselbe Größe im Produktnamen, ist genau diese Packung gemeint
+    if (size != null && size.$1 > 0 && size != _sizeInName(p.name) && pack != null && pack.$1 > 0 && (pack.$2 == size.$2 || mlEqualsGram(p))) {
+      return math.max(1, (a.quantity * size.$1 / pack.$1 - 1e-9).ceil());
+    }
   }
   final perPack = u == AmountUnit.stk && p != null && p.quantityUnit == 'piece' && _countedSingly.hasMatch(p.name)
       ? math.max(1.0, p.quantityAmount)

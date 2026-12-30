@@ -60,6 +60,8 @@ class _WalletScreenState extends State<WalletScreen> {
     SupermarketChain selectedChain = SupermarketChain.rewe;
     final titleController = TextEditingController();
     final valueController = TextEditingController(text: '10');
+    String? valueError;
+    String? minSpendError;
     final minSpendController = TextEditingController(text: '0');
     String discountType = 'percent';
 
@@ -119,7 +121,8 @@ class _WalletScreenState extends State<WalletScreen> {
                       controller: valueController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: discountType == 'percent' ? 'Rabatt in %' : 'Rabatt in Cent',
+                        labelText: discountType == 'percent' ? 'Rabatt in %' : 'Rabatt in €',
+                        errorText: valueError,
                         border: const OutlineInputBorder(),
                       ),
                     ),
@@ -130,9 +133,10 @@ class _WalletScreenState extends State<WalletScreen> {
               TextField(
                 controller: minSpendController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Mindesteinkaufswert in Euro (optional, 0 = kein)',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: minSpendError,
                 ),
               ),
               const SizedBox(height: 18),
@@ -144,16 +148,24 @@ class _WalletScreenState extends State<WalletScreen> {
                   onPressed: () {
                     final title = titleController.text.trim();
                     if (title.isEmpty) return;
-                    final val = parseGermanNumber(valueController.text) ?? 10.0;
-                    final minSpendEuro = parseGermanNumber(minSpendController.text) ?? 0.0;
+                    final percent = discountType == 'percent';
+                    final val = parseGermanNumber(valueController.text)?.toDouble();
+                    final minText = minSpendController.text.trim();
+                    final minSpendEuro = minText.isEmpty ? 0.0 : parseGermanNumber(minText);
+                    setModalState(() {
+                      valueError = val == null || val <= 0 || (percent && val > 100) ? 'Bitte prüfen' : null;
+                      minSpendError = minSpendEuro == null || minSpendEuro < 0 ? 'Bitte prüfen' : null;
+                    });
+                    if (valueError != null || minSpendError != null) return;
 
                     WalletService.addCoupon(UserCoupon(
                       id: 'coup-${DateTime.now().millisecondsSinceEpoch}',
                       chain: selectedChain,
                       title: title,
                       discountType: discountType,
-                      discountValue: val,
-                      minSpendCents: (minSpendEuro * 100).round(),
+                      // Beträge liegen in Cent, Prozente wie eingegeben
+                      discountValue: percent ? val! : (val! * 100).roundToDouble(),
+                      minSpendCents: (minSpendEuro! * 100).round(),
                       isActive: true,
                     ));
 
@@ -244,13 +256,9 @@ class _WalletScreenState extends State<WalletScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.local_offer_outlined, size: 20, color: AppColors.inkMuted),
-                  const SizedBox(width: 8),
-                  Text('Aktive Coupons ($activeCoupons)', style: AppText.title.copyWith(fontSize: 17)),
-                ],
-              ),
+              const Icon(Icons.local_offer_outlined, size: 20, color: AppColors.inkMuted),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Aktive Coupons ($activeCoupons)', style: AppText.title.copyWith(fontSize: 17))),
               TextButton.icon(
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Coupon'),

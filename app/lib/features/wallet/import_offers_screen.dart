@@ -81,7 +81,8 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
         if (count > 0) counted(count, 'Bonpreis', 'Bonpreise'),
       ];
       if (_asExpense) {
-        var purchase = PurchaseBuilder.fromReceipt(batch, owner: SupabaseService.currentUser?.id);
+        await ref.read(expensesProvider.notifier).ready();
+        var purchase = _inBook(PurchaseBuilder.fromReceipt(batch, owner: SupabaseService.currentUser?.id));
         final book = _book;
         if (book != null) {
           final parts = ref.read(participantsProvider(book)).value ?? const <Participant>[];
@@ -93,7 +94,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
             return;
           }
           purchase = applySplit(
-            (_split ?? purchase).copyWith(householdId: book),
+            _inBook(_split ?? purchase),
             participants: parts,
             paidBy: payer,
             weights: _split?.weights,
@@ -117,6 +118,12 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
     Navigator.pop(context, count);
   }
 
+  /// Der Bon im gewählten Buch, mit passender ID.
+  Purchase _inBook(Purchase p) => p.copyWith(
+        householdId: _book,
+        id: PurchaseBuilder.idForBook(p.id, _book, ref.read(expensesProvider).all),
+      );
+
   String get _shop => batch.receiptMerchant ?? batch.chain.displayName;
 
   Household? get _household {
@@ -137,7 +144,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
   Future<void> _openSplit(Purchase base, List<Participant> parts) async {
     final payer = _payer(parts);
     if (payer == null) return;
-    final draft = _split ?? base.copyWith(householdId: _book);
+    final draft = _split ?? _inBook(base);
     final result = await Navigator.push<Purchase>(
       context,
       MaterialPageRoute(builder: (_) => SplitScreen(purchase: draft, participants: parts, paidBy: payer, canChoosePayer: _canChoosePayer)),
@@ -172,7 +179,7 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
     final assigned = (_split?.lines ?? const <PurchaseLine>[]).where((l) => l.isAssigned).length;
     final shares = book == null || list.isEmpty || payer == null
         ? null
-        : applySplit((_split ?? expense).copyWith(householdId: book), participants: list, paidBy: payer, weights: _split?.weights).shares;
+        : applySplit(_inBook(_split ?? expense), participants: list, paidBy: payer, weights: _split?.weights).shares;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

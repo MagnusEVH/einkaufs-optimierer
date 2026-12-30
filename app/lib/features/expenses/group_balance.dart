@@ -102,7 +102,7 @@ class GroupBalanceCard extends ConsumerWidget {
           key: const Key('settlement-add'),
           icon: const Icon(Icons.payments_outlined),
           label: const Text('Ausgleich erfassen'),
-          onPressed: _selectable(list).length < 2 ? null : () => _addSettlement(context, ref, list, h == null || h.isAdmin ? null : me, sets),
+          onPressed: _selectable(list, sets).length < 2 ? null : () => _addSettlement(context, ref, list, h == null || h.isAdmin ? null : me, sets),
         ),
       ),
       if (sets.isNotEmpty) ...[
@@ -117,7 +117,7 @@ class GroupBalanceCard extends ConsumerWidget {
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(euro(s.amountCents), style: AppText.price),
               IconButton(
-                tooltip: may(s.fromParticipant, s.toParticipant) ? 'Ausgleich löschen' : ExpenseRights.onlyInvolved,
+                tooltip: may(s.fromParticipant, s.toParticipant) ? 'Ausgleich ${name(s.fromParticipant)} an ${name(s.toParticipant)}, ${euro(s.amountCents)} löschen' : ExpenseRights.onlyInvolved,
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
                 onPressed: may(s.fromParticipant, s.toParticipant) ? () => _delete(context, ref, s, name) : null,
               ),
@@ -156,18 +156,21 @@ class GroupBalanceCard extends ConsumerWidget {
     );
   }
 
-  /// Zur Wahl beim Ausgleich: Aktive und gelöschte Konten, damit eine offene
-  /// Schuld auch in Teilen beglichen werden kann.
-  List<Participant> _selectable(List<Participant> list) => [
-        for (final p in list)
-          if (!p.isFormer || p.accountDeleted) p
-      ];
+  /// Zur Wahl beim Ausgleich: Aktive, gelöschte Konten und Ausgetretene, bei
+  /// denen noch etwas offen ist. So geht auch eine Teilzahlung.
+  List<Participant> _selectable(List<Participant> list, List<Settlement> sets) {
+    final open = SplitCalculator.balances(purchases: purchases, settlements: sets);
+    return [
+      for (final p in list)
+        if (!p.isFormer || p.accountDeleted || (open[p.id] ?? 0) != 0) p
+    ];
+  }
 
   /// [mustInclude]: kein Admin, dann muss ich Zahler oder Empfänger sein.
   Future<void> _addSettlement(BuildContext context, WidgetRef ref, List<Participant> list, String? mustInclude, List<Settlement> shown) async {
     final result = await showDialog<({String from, String to, int cents, String note})>(
       context: context,
-      builder: (_) => _SettlementDialog(participants: _selectable(list), mustInclude: mustInclude),
+      builder: (_) => _SettlementDialog(participants: _selectable(list, shown), mustInclude: mustInclude),
     );
     if (result == null || !context.mounted) return;
     await _run(
