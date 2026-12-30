@@ -15,6 +15,7 @@ import '../../core/services/item_icons.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/my_stores_service.dart';
 import '../../core/services/optimizer_service.dart';
+import '../../core/services/price_loader.dart';
 import '../../core/services/supabase_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/item_tile.dart';
@@ -84,6 +85,7 @@ class _OptimizerResultScreenState extends ConsumerState<OptimizerResultScreen> {
       // Läden im Umkreis laden (kachelweise, ganz Deutschland)
       final loc = _location!;
       await StoreDirectory.ensureAround(loc.latitude, loc.longitude, OptimizerService.nearbyRadiusKm(_prefs!));
+      await PriceLoader.beforePlanning();
       if (stale()) return;
       _results.clear();
       _frame = null;
