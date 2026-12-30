@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/app_navigation.dart';
@@ -228,6 +229,10 @@ class _EinkaufsOptimiererAppState extends State<EinkaufsOptimiererApp> {
       title: 'Korbster',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      // Immer Deutsch: Standardtexte und die Sprache der Seite für VoiceOver
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       navigatorObservers: [Telemetry.observer],
       home: widget.showOnboarding ? const OnboardingScreen() : const MainNavigationShell(),
     );

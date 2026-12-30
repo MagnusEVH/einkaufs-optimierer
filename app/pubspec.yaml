@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations: # deutsche Standardtexte, kommt mit Flutter
+    sdk: flutter
   flutter_riverpod: ^3.5.0
   supabase_flutter: ^2.18.5
   geolocator: ^14.2.0

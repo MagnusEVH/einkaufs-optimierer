@@ -111,13 +111,13 @@ class _SplitScreenState extends State<SplitScreen> {
                 Row(children: [
                   Expanded(child: Text(p.isMe ? '${p.name} (ich)' : p.name)),
                   IconButton(
-                    tooltip: 'Weniger',
+                    tooltip: 'Weniger für ${p.name}',
                     icon: const Icon(Icons.remove_circle_outline),
                     onPressed: (_weights[p.id] ?? 1) <= 0 ? null : () => set(() => setState(() => _weights[p.id] = (_weights[p.id] ?? 1) - 1)),
                   ),
                   SizedBox(width: 28, child: Text('${_weights[p.id] ?? 1}', textAlign: TextAlign.center, style: AppText.section)),
                   IconButton(
-                    tooltip: 'Mehr',
+                    tooltip: 'Mehr für ${p.name}',
                     icon: const Icon(Icons.add_circle_outline),
                     onPressed: (_weights[p.id] ?? 1) >= 9 ? null : () => set(() => setState(() => _weights[p.id] = (_weights[p.id] ?? 1) + 1)),
                   ),
