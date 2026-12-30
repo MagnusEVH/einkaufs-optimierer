@@ -3,7 +3,8 @@
 // Offene Preise: Preise aus Open Prices (Open Food Facts, ODbL), jede Nacht vom
 // Server geholt. Die App ordnet sie dem Katalog zu, aber nur sichere Treffer
 // (Regeln in price_match.dart). Angebotspreise zählen nicht, es geht um den
-// Regalpreis. Mehrere Strichcodes je Katalogprodukt und Kette: Median.
+// Regalpreis. Mehrere Strichcodes je Katalogprodukt und Kette: Median aus den
+// 30 Tagen bis zur neuesten Meldung, wie auf dem Server je Strichcode.
 //
 // Sparsam: Die Schnittstelle `current_prices` liefert Mediane je Strichcode und
 // Kette samt Version. Gespeichert wird nur das Ergebnis der Zuordnung; ist die
@@ -75,8 +76,14 @@ int median(List<int> v) {
   return s.length.isOdd ? s[mid] : ((s[mid - 1] + s[mid]) / 2).round();
 }
 
+/// Kalendertag als Zahl, unabhängig von Uhrzeit und Zeitumstellung.
+int _day(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+
 /// Median je Produkt und Kette aus sicheren, regulären Preisen, höchstens
-/// [OpenPriceService.maxAge] alt. Jede Bezeichnung wird nur einmal zugeordnet.
+/// [OpenPriceService.maxAge] alt. Davon zählen nur die letzten
+/// [OpenPriceService.windowDays] Tage bis zur neuesten Meldung, sonst entstünde
+/// aus altem und neuem Preis einer, den es nie gab. Jede Bezeichnung wird nur
+/// einmal zugeordnet.
 Map<String, OpenPrice> aggregateOpenPrices(Iterable<OpenPriceRow> rows, DateTime now) {
   final matched = <(String?, String?, String?), Product?>{};
   final byKey = <String, List<OpenPriceRow>>{};
@@ -86,14 +93,14 @@ Map<String, OpenPrice> aggregateOpenPrices(Iterable<OpenPriceRow> rows, DateTime
     if (p == null) continue;
     byKey.putIfAbsent('${p.id}|${r.chain}', () => []).add(r);
   }
-  return {
-    for (final e in byKey.entries)
-      e.key: OpenPrice(
-        median([for (final r in e.value) r.priceCents]),
-        e.value.fold(0, (a, r) => a + r.samples),
-        e.value.map((r) => r.observedOn).reduce((a, b) => a.isAfter(b) ? a : b),
-      ),
-  };
+  return byKey.map((key, all) {
+    final newest = all.map((r) => r.observedOn).reduce((a, b) => a.isAfter(b) ? a : b);
+    final recent = [for (final r in all) if (_day(newest) - _day(r.observedOn) < OpenPriceService.windowDays) r];
+    return MapEntry(
+      key,
+      OpenPrice(median([for (final r in recent) r.priceCents]), recent.fold(0, (a, r) => a + r.samples), newest),
+    );
+  });
 }
 
 /// Antwort von `current_prices` in Zeilen übersetzen (eine je Strichcode und
@@ -124,6 +131,14 @@ Iterable<OpenPriceRow> rowsFromSnapshot(Map<dynamic, dynamic> snapshot) sync* {
 class OpenPriceService {
   /// Ältere Preise zählen nicht mehr als echt.
   static const maxAge = Duration(days: 180);
+
+  /// Zeitraum bis zur neuesten Meldung, der in den Median eingeht (Server:
+  /// `ingest_open_prices`).
+  static const windowDays = 30;
+
+  /// Bei jeder Änderung an der Berechnung erhöhen, sonst nutzt die App ihr
+  /// gespeichertes Ergebnis weiter, bis der Server neue Preise hat.
+  static const _medianVersion = 2;
   static const _cacheKey = 'open-prices';
   static const _pageSize = 1000; // Supabase kappt Antworten bei 1000 Zeilen
 
@@ -154,7 +169,7 @@ class OpenPriceService {
     required Future<List<OpenPriceRow>> Function() table,
     required DateTime now,
   }) async {
-    final stamp = matchStamp();
+    final stamp = '${matchStamp()}-m$_medianVersion';
     String? have;
     try {
       final saved = await PreferencesStorage.loadJson(_cacheKey);

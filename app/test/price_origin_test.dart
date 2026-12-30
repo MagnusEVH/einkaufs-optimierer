@@ -17,6 +17,7 @@ import 'package:einkaufs_optimierer/core/services/offer_import_service.dart';
 import 'package:einkaufs_optimierer/core/services/open_price_service.dart';
 import 'package:einkaufs_optimierer/core/services/optimizer_service.dart';
 import 'package:einkaufs_optimierer/core/services/preferences_storage.dart';
+import 'package:einkaufs_optimierer/core/services/price_match.dart';
 import 'package:einkaufs_optimierer/core/widgets/price_origin_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -171,6 +172,19 @@ void main() {
       // offline: alter Stand bleibt
       await OpenPriceService.loadFrom(rpc: (h) async => throw const SocketException('offline'), table: never, now: now);
       expect(OpenPriceService.of(skyr.id, lidl)?.medianCents, 119);
+    });
+
+    test('nach der alten Regel gerechnete Preise werden neu geholt', () async {
+      final skyr = product('Skyr Natur 500g');
+      await PreferencesStorage.saveJson('open-prices', {
+        'v': 'a',
+        'stamp': matchStamp(), // Kennung vor der 30-Tage-Regel
+        'p': {'${skyr.id}|lidl': [89, 2, '2026-11-30T00:00:00.000']},
+      });
+      final asked = <String?>[];
+      await OpenPriceService.loadFrom(rpc: (h) async { asked.add(h); return snapshot('a', 79); }, table: never, now: now);
+      expect(asked, [null], reason: 'mit Version würde der Server „unverändert“ melden');
+      expect(OpenPriceService.of(skyr.id, lidl)?.medianCents, 79);
     });
 
     test('Server ohne neue Schnittstelle: Rückfall auf die Tabelle', () async {
