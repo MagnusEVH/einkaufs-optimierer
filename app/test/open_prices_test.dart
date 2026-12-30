@@ -80,6 +80,49 @@ void main() {
     expect(agg['${skyr.id}|rewe']?.medianCents, 159);
   });
 
+  test('Median nur aus den 30 Tagen bis zur neuesten Meldung je Kette', () {
+    final skyr = sureMatch(row('Skyr Natur', '500 g', 1))!;
+    OpenPrice? lidl(List<OpenPriceRow> rows) => aggregateOpenPrices(rows, now)['${skyr.id}|lidl'];
+
+    // Preis von Juli und Preis von November: der Mittelwert galt nie
+    final mixed = [
+      row('Skyr Natur', '500 g', 99, day: DateTime(2026, 7, 2)),
+      row('Skyr Natur', '500 g', 79, day: DateTime(2026, 11, 30)),
+    ];
+    for (final rows in [mixed, mixed.reversed.toList()]) {
+      expect(lidl(rows)?.medianCents, 79);
+      expect(lidl(rows)?.samples, 1);
+      expect(lidl(rows)?.lastSeen, DateTime(2026, 11, 30));
+    }
+
+    // Grenze wie auf dem Server: 29 Tage davor zählt, 30 nicht. Die Umstellung
+    // auf Winterzeit (25.10.) darf keinen Tag verschieben.
+    expect(
+        lidl([
+          row('Skyr Natur', '500 g', 100, day: DateTime(2026, 10, 12)),
+          row('Skyr Natur', '500 g', 120, day: DateTime(2026, 11, 10)),
+        ])?.medianCents,
+        110);
+    expect(
+        lidl([
+          row('Skyr Natur', '500 g', 100, day: DateTime(2026, 10, 11)),
+          row('Skyr Natur', '500 g', 120, day: DateTime(2026, 11, 10)),
+        ])?.medianCents,
+        120);
+
+    // Gibt es nur Älteres, zählt das Jüngste davon
+    expect(lidl([row('Skyr Natur', '500 g', 99, day: DateTime(2026, 7, 2))])?.medianCents, 99);
+
+    // Jede Kette hat ihre eigene neueste Meldung, Angebote verschieben sie nicht
+    final chains = aggregateOpenPrices([
+      row('Skyr Natur', '500 g', 99, day: DateTime(2026, 7, 2)),
+      row('Skyr Natur', '500 g', 59, discounted: true),
+      row('Skyr Natur', '500 g', 129, chain: 'rewe'),
+    ], now);
+    expect(chains['${skyr.id}|lidl']?.medianCents, 99);
+    expect(chains['${skyr.id}|rewe']?.medianCents, 129);
+  });
+
   test('Optimierer: Gemeinschaft vor Open Prices vor Katalog', () {
     final skyr = sureMatch(row('Skyr Natur', '500 g', 1))!;
     final catalog =
