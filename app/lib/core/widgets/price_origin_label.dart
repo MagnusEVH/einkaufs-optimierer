@@ -19,7 +19,11 @@ class PriceOriginLabel extends StatelessWidget {
       link: true,
       child: InkWell(
         onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication, webOnlyWindowName: '_blank'),
-        child: Text(price.label, style: AppText.tiny.copyWith(decoration: TextDecoration.underline)),
+        // Tippfläche nach unten vergrößert, der Text bleibt am Artikel
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Text(price.label, style: AppText.tiny.copyWith(decoration: TextDecoration.underline)),
+        ),
       ),
     );
   }

@@ -223,6 +223,15 @@ class ListSync {
   final List<PendingOp> _queue = [];
   DateTime? _lastSeen;
   bool _flushing = false;
+
+  /// Anlegen, das schon einmal rausging. Kam die Antwort nicht an, kann es auf
+  /// dem Server liegen: Was danach geändert wird, muss als eigener Patch folgen.
+  final Set<String> _insertSent = {};
+
+  /// Zählt lokale Änderungen und abgeschlossene Sendungen. Je Artikel der letzte
+  /// Stand: Eine Antwort, die vorher angefragt wurde, ist für ihn veraltet.
+  int _step = 0;
+  final Map<String, int> _touched = {};
   void Function()? _unlisten;
 
   SyncProblem? problem;
@@ -238,7 +247,8 @@ class ListSync {
   String get _cacheKey => 'list_cache_v1_$householdId';
   String get _queueKey => 'list_queue_v1_$householdId';
 
-  int get pendingCount => _queue.length;
+  /// Artikel mit wartenden Änderungen.
+  int get pendingCount => {for (final op in _queue) op.id}.length;
 
   /// Sichtbare Artikel, älteste zuerst nicht garantiert (Reihenfolge macht die Liste).
   List<ListRow> get rows => [for (final r in _rows.values) if (!r.deleted) r];
@@ -257,6 +267,7 @@ class ListSync {
     final queue = await PreferencesStorage.loadJson(_queueKey);
     if (queue is List) {
       _queue.addAll(queue.map((m) => PendingOp.fromJson(Map<String, dynamic>.from(m as Map))));
+      _insertSent.addAll([for (final op in _queue) if (op.kind == 'insert') op.id]);
     }
     _notify();
     if (listen) _unlisten = remote.listen(householdId, () => unawaited(sync()));
@@ -273,6 +284,7 @@ class ListSync {
 
   Future<void> add(ListRow row) {
     _rows[row.id] = row;
+    _touched[row.id] = ++_step;
     _queue.add(PendingOp('insert', row.id, row.toInsert(clock())));
     return _changed();
   }
@@ -282,8 +294,9 @@ class ListSync {
     final row = _rows[id];
     if (row == null) return Future.value();
     _rows[id] = row.apply(fields);
-    // Noch nicht angelegt: in das wartende Anlegen einrechnen
-    final i = _queue.indexWhere((op) => op.id == id && op.kind == 'insert');
+    _touched[id] = ++_step;
+    // Anlegen noch nicht unterwegs: gleich einrechnen, sonst eigener Patch
+    final i = _insertSent.contains(id) ? -1 : _queue.indexWhere((op) => op.id == id && op.kind == 'insert');
     if (i >= 0) {
       _queue[i] = PendingOp('insert', id, {..._queue[i].fields, ...fields});
     } else {
@@ -323,6 +336,7 @@ class ListSync {
         final op = _queue.first;
         try {
           if (op.kind == 'insert') {
+            _insertSent.add(op.id);
             await remote.insert(op.fields);
           } else {
             await remote.patch(op.id, op.fields);
@@ -338,6 +352,8 @@ class ListSync {
           debugPrint(droppedMessage);
         }
         _queue.removeAt(0);
+        _touched[op.id] = ++_step;
+        if (op.kind == 'insert') _insertSent.remove(op.id);
         await _persist();
       }
       _notify();
@@ -348,6 +364,14 @@ class ListSync {
 
   /// Holt alles seit dem letzten Stand (mit Überlappung).
   Future<void> pull() async {
+    // Kam während des Ladens etwas dazwischen, einmal neu holen; spätestens der
+    // nächste Abgleich bringt den Rest
+    if (await _pullOnce()) await _pullOnce();
+  }
+
+  /// true, wenn Zeilen übersprungen wurden, weil sie sich währenddessen änderten.
+  Future<bool> _pullOnce() async {
+    final started = _step;
     final since = _lastSeen?.subtract(overlap);
     final List<Map<String, dynamic>> fresh;
     try {
@@ -357,13 +381,20 @@ class ListSync {
     } on SyncFailure catch (e) {
       problem = e.problem ?? SyncProblem.offline;
       _notify();
-      return;
+      return false;
     }
+    var skipped = false;
     for (final m in fresh) {
-      _merge(ListRow.fromServer(m));
+      final row = ListRow.fromServer(m);
+      if ((_touched[row.id] ?? 0) > started) {
+        skipped = true;
+      } else {
+        _merge(row);
+      }
     }
     await _persist();
     _notify();
+    return skipped;
   }
 
   /// Server-Stand übernehmen, eigene wartende Änderungen obendrauf.

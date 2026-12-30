@@ -78,9 +78,10 @@
   }
 
   function cents(str) {
-    var m = /(-?)(\d{1,4})[.,](\d{2})/.exec(str);
+    // Ab 1.000 € mit Tausenderpunkt: "1.200,50"
+    var m = /(-?)(\d{1,3}(?:\.\d{3})+(?=,)|\d{1,4})[.,](\d{2})/.exec(str);
     if (!m) return null;
-    var v = parseInt(m[2], 10) * 100 + parseInt(m[3], 10);
+    var v = parseInt(m[2].replace(/\./g, ''), 10) * 100 + parseInt(m[3], 10);
     return m[1] ? -v : v;
   }
 
@@ -112,8 +113,8 @@
   }
 
   // "2 Stk x 0,99" / "2 x 0,99" / "0,99 x 2"
-  var QTY_RE = /(?:^|\s)(\d{1,3})\s*(?:stk\.?|st\.?|stück)?\s*[x×*]\s*(-?\d{1,4}[.,]\d{2})/i;
-  var QTY_RE2 = /(-?\d{1,4}[.,]\d{2})\s*[x×*]\s*(\d{1,3})(?:\s|$)/i;
+  var QTY_RE = /(?:^|\s)(\d{1,3})\s*(?:stk\.?|st\.?|stück)?\s*[x×*]\s*(-?(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,4}[.,]\d{2}))/i;
+  var QTY_RE2 = /(-?(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,4}[.,]\d{2}))\s*[x×*]\s*(\d{1,3})(?:\s|$)/i;
   // Gewicht/Volumen mit Einzelpreis: "0,452 kg x 2,99 EUR/kg", "45,32 l x 1,799 EUR/l"
   var U = '(kg|ltr|liter|ml|g|l)(?![a-zäöüß])';
   var AMT = '(?:^|\\s)(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*' + U + '\\.?\\s*';
@@ -123,7 +124,7 @@
   var UQ_NOX_RE = new RegExp(AMT + PRICE + '\\s*\\/\\s*' + U, 'i');
   // nur die Menge: "452 g", "45,32 Ltr", "Menge 45,32 L"
   var UQ_BARE_RE = new RegExp('^(?:menge:?\\s*)?(\\d{1,4}(?:[.,]\\d{1,3})?)\\s*' + U + '\\.?$', 'i');
-  var TRAILING_PRICE_RE = /(-?\d{1,4}[.,]\d{2})\s*(?:€|eur)?\s*(?:[A-D]|\*|[A-D]\s*\*)?\s*$/i;
+  var TRAILING_PRICE_RE = /(-?(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,4}[.,]\d{2}))\s*(?:€|eur)?\s*(?:[A-D]|\*|[A-D]\s*\*)?\s*$/i;
 
   function normUnit(u) {
     u = u.toLowerCase();
@@ -217,7 +218,7 @@
   var PROGRAM_BY_CHAIN = { rewe: 'rewe', lidl: 'lidl_plus', dm: 'dm', rossmann: 'rossmann', netto: 'netto' };
 
   function amountIn(l) {
-    var m = /(-?\d{1,4}[.,]\d{2})/.exec(l);
+    var m = /(-?(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,4}[.,]\d{2}))/.exec(l);
     return m ? Math.abs(cents(m[1])) : null;
   }
 

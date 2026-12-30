@@ -401,10 +401,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // ───────────────────────────────────────────────
           const Row(
             children: [
-                            Text(
-                'Benachrichtigungen (Intelligent)',
-                style: AppText.bodyStrong,
-              ),
+              Expanded(child: Text('Benachrichtigungen (Intelligent)', style: AppText.bodyStrong)),
             ],
           ),
           const SizedBox(height: 8),
@@ -573,7 +570,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
+        Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14))),
         DropdownButton<String>(
           value: currentChain,
           underline: const SizedBox.shrink(),

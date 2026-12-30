@@ -400,6 +400,8 @@ class _OptionCard extends StatelessWidget {
       }
     } else if (result.isMultiStore && s.netSavingsCents > 0) {
       note = '${euro(s.netSavingsCents)} gespart gegenüber einem Markt (inkl. Fahrt)';
+      // Geschätztes steht in der Summe, aber nicht in der Ersparnis
+      if (result.realPriceCount < result.pricedCount) note = '$note, soweit Preise bekannt sind';
     }
     // Ein Knoten mit Titel, Preis und Zustand: „Optionsfeld, ausgewählt“
     return MergeSemantics(
@@ -457,7 +459,7 @@ class _StopCard extends StatelessWidget {
             CircleAvatar(
               radius: 14,
               backgroundColor: color,
-              child: Text('${stop.stopIndex}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 13)),
+              child: Text('${stop.stopIndex}', style: TextStyle(color: chainTextColorFor(stop.chain), fontWeight: FontWeight.w500, fontSize: 13)),
             ),
             const SizedBox(width: AppSpace.m),
             Expanded(
@@ -613,7 +615,7 @@ class _StorePickerSheetState extends State<_StorePickerSheet> {
       secondary: CircleAvatar(
         radius: 16,
         backgroundColor: chainColorFor(s.chain),
-        child: Text(pos >= 0 ? '${pos + 1}' : '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        child: Text(pos >= 0 ? '${pos + 1}' : '', style: TextStyle(color: chainTextColorFor(s.chain), fontWeight: FontWeight.w600)),
       ),
       title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w500)),
       subtitle: Text('${s.address} · ${_km(km)}', style: AppText.tiny),

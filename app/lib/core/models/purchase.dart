@@ -245,6 +245,7 @@ class Purchase {
   /// householdId, paidBy, merchant, weights, shares, splitVersion: weglassen =
   /// unverändert, ausdrücklich `null` = leeren.
   Purchase copyWith({
+    String? id,
     List<PurchaseLine>? lines,
     int? totalCents,
     String? note,
@@ -262,7 +263,7 @@ class Purchase {
     Object? splitVersion = _keep,
   }) =>
       Purchase(
-        id: id,
+        id: id ?? this.id,
         householdId: identical(householdId, _keep) ? this.householdId : householdId as String?,
         paidBy: identical(paidBy, _keep) ? this.paidBy : paidBy as String?,
         boughtOn: boughtOn,

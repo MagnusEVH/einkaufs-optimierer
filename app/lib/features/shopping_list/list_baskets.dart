@@ -35,9 +35,10 @@ class BasketActions {
   final ValueChanged<ShoppingListItem> onOpen;
   final ValueChanged<ShoppingListItem> onRemove;
 
-  /// Gerade hinzugefügt: Das Bild fällt einmal in den Korb.
-  final String? freshId;
-  const BasketActions({required this.iconOf, required this.onOpen, required this.onRemove, this.freshId});
+  /// Gerade hinzugefügt: Das Bild fällt einmal in den Korb, danach [onLanded].
+  final bool Function(ShoppingListItem) isFresh;
+  final VoidCallback onLanded;
+  const BasketActions({required this.iconOf, required this.onOpen, required this.onRemove, required this.isFresh, required this.onLanded});
 }
 
 const _gap = AppSpace.s;
@@ -123,7 +124,8 @@ class BasketTileRow extends StatelessWidget {
     return KeyedSubtree(
       key: ValueKey(it.id),
       child: _DropIn(
-        active: it.id == actions.freshId,
+        active: actions.isFresh(it),
+        onLanded: actions.onLanded,
         child: ItemTile(
           icon: actions.iconOf(it),
           name: l.name,
@@ -201,7 +203,8 @@ class BasketLines extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.m, vertical: 6),
                 child: Row(children: [
                   _DropIn(
-                    active: it.id == actions.freshId,
+                    active: actions.isFresh(it),
+        onLanded: actions.onLanded,
                     child: ItemPicture(actions.iconOf(it), size: 38, needsCheck: group.check, done: it.isChecked),
                   ),
                   const SizedBox(width: AppSpace.m),
@@ -296,14 +299,16 @@ class _BasketFrame extends StatelessWidget {
 /// Neuer Artikel: fällt einmal kurz von oben in seinen Korb.
 class _DropIn extends StatelessWidget {
   final bool active;
+  final VoidCallback onLanded;
   final Widget child;
-  const _DropIn({required this.active, required this.child});
+  const _DropIn({required this.active, required this.onLanded, required this.child});
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
         tween: Tween(begin: active && !MediaQuery.disableAnimationsOf(context) ? 0 : 1, end: 1),
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
+        onEnd: active ? onLanded : null,
         builder: (context, t, child) =>
             Transform.translate(offset: Offset(0, -20 * (1 - t)), child: Opacity(opacity: t, child: child)),
         child: child,

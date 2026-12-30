@@ -13,6 +13,7 @@ import '../../core/services/list_paste.dart';
 import '../../core/services/telemetry.dart';
 import '../../core/services/zettel_scanner.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/named_field.dart';
 import '../../core/widgets/item_tile.dart';
 import 'item_sheet.dart' show listSheetButton, listSheetShape;
 import 'list_baskets.dart' show basketColor;
@@ -210,15 +211,17 @@ class _PasteListSheetState extends State<PasteListSheet> {
                       ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.m, AppSpace.l, AppSpace.s),
-                      child: TextField(
+                      child: NamedField(name: 'Liste einfügen', child: TextField(
                         controller: _controller,
                         minLines: 3,
                         maxLines: 6,
                         keyboardType: TextInputType.multiline,
                         style: const TextStyle(fontSize: 17, height: 1.4, letterSpacing: 0, color: AppColors.primary),
                         decoration: const InputDecoration(
-                          hintText: 'Milch\n2x Butter\n500 g Erdbeeren',
-                          hintStyle: TextStyle(fontSize: 17, height: 1.4, letterSpacing: 0, color: AppColors.slate),
+                          hint: ExcludeSemantics(
+                            child: Text('Milch\n2x Butter\n500 g Erdbeeren',
+                                style: TextStyle(fontSize: 17, height: 1.4, letterSpacing: 0, color: AppColors.slate)),
+                          ),
                           fillColor: AppColors.surface,
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.all(Radius.circular(AppRadius.m)),
@@ -229,7 +232,7 @@ class _PasteListSheetState extends State<PasteListSheet> {
                             borderSide: BorderSide(color: AppColors.bordeaux, width: 2),
                           ),
                         ),
-                      ),
+                      )),
                     ),
                     if (_items.isNotEmpty)
                       Padding(

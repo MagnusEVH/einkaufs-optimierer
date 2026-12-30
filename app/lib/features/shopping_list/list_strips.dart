@@ -173,15 +173,27 @@ class SyncStrip extends ConsumerWidget {
     final household = ref.watch(householdProvider).current?.name ?? 'den Haushalt';
 
     Widget bar(String text,
-            {Color color = AppColors.sand, Color ink = AppColors.primary, bool outlined = false, List<Widget> actions = const []}) =>
+            {Color color = AppColors.sand, Color ink = AppColors.primary, bool outlined = false, bool stacked = false, List<Widget> actions = const []}) =>
         _Strip(
           key: const Key('sync_bar'),
           color: color,
           outlined: outlined,
-          children: [
-            Expanded(child: Text(text, style: _stripText.copyWith(color: ink))),
-            ...actions,
-          ],
+          children: stacked
+              ? [
+                  Expanded(
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, right: AppSpace.s),
+                        child: Text(text, style: _stripText.copyWith(color: ink)),
+                      ),
+                      Wrap(alignment: WrapAlignment.end, spacing: AppSpace.s, children: actions),
+                    ]),
+                  ),
+                ]
+              : [
+                  Expanded(child: Text(text, style: _stripText.copyWith(color: ink))),
+                  ...actions,
+                ],
         );
 
     if (st.needsReload) {
@@ -210,6 +222,7 @@ class SyncStrip extends ConsumerWidget {
       return bar(
           '${st.importable == 1 ? '1 Artikel' : '${st.importable} Artikel'} von diesem Gerät in „$household“ übernehmen?',
           color: AppColors.sky,
+          stacked: true, // zwei Knöpfe lassen dem Text am kleinen Handy keinen Platz
           actions: [
             TextButton(key: const Key('import_no'), onPressed: ctrl.declineImport, child: const Text('Nein')),
             TextButton(key: const Key('import_yes'), onPressed: ctrl.importLocal, child: const Text('Übernehmen')),

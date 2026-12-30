@@ -98,6 +98,15 @@ class PurchaseBuilder {
     );
   }
 
+  /// ID für das Buch [book] (null = persönlich). Liegt derselbe Bon schon in
+  /// einem anderen Buch, bekommt er hier eine eigene, sonst lehnt der Server ihn
+  /// ab. Noch einmal im selben Buch ergibt wieder dieselbe ID.
+  static String idForBook(String id, String? book, Iterable<Purchase> existing) {
+    final own = _uuid.v5(_namespace, '$id|${book ?? 'persönlich'}');
+    final taken = existing.any((p) => p.id == own || (p.id == id && p.householdId != book));
+    return taken ? own : id;
+  }
+
   static String _clip(String s) => s.length > 120 ? s.substring(0, 120) : s;
 }
 
@@ -160,13 +169,32 @@ class SupabaseExpenseRemote implements ExpenseRemote {
   Future<List<Map<String, dynamic>>> fetchVisible() async {
     final uid = userId;
     if (uid == null) return const [];
-    final rows = await _c
-        .from('purchases')
-        .select()
-        .isFilter('deleted_at', null)
-        .order('bought_on', ascending: false)
-        .limit(2000);
-    return rows.map((r) => r.cast<String, dynamic>()).toList();
+    return allPages((from, to) async {
+      final rows = await _c
+          .from('purchases')
+          .select()
+          .isFilter('deleted_at', null)
+          .order('bought_on', ascending: false)
+          .order('id')
+          .range(from, to);
+      return rows.map((r) => r.cast<String, dynamic>()).toList();
+    });
+  }
+
+  /// Supabase liefert höchstens 1000 Zeilen je Abfrage, ohne Fehler. Fehlende
+  /// Belege würden den Saldo still verfälschen, also Seite für Seite holen.
+  @visibleForTesting
+  static Future<List<Map<String, dynamic>>> allPages(
+      Future<List<Map<String, dynamic>>> Function(int from, int to) page) async {
+    const size = 1000;
+    final byId = <String, Map<String, dynamic>>{};
+    for (var from = 0;; from += size) {
+      final rows = await page(from, from + size - 1);
+      for (final r in rows) {
+        byId[r['id'].toString()] = r;
+      }
+      if (rows.length < size) return byId.values.toList();
+    }
   }
 }
 

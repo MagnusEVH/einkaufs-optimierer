@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/chain_offer_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/named_field.dart';
 
 const _weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 String _date(DateTime d) => '${_weekdays[d.weekday - 1]} ${d.day}.${d.month}.';
@@ -99,18 +100,18 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
                 ),
             ]),
           const SizedBox(height: AppSpace.s),
-          TextField(
+          NamedField(name: 'Im Prospekt suchen', child: TextField(
             key: const Key('chain_offers_search'),
             decoration: const InputDecoration(
               isDense: true,
               prefixIcon: Icon(Icons.search, size: 20),
-              hintText: 'Im Prospekt suchen, z. B. Kaffee',
+              hint: QuietHint('Im Prospekt suchen, z. B. Kaffee'),
             ),
             onChanged: (v) => setState(() {
               _query = v;
               _shown = _pageSize;
             }),
-          ),
+          )),
           if (list.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: AppSpace.m),

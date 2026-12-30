@@ -23,7 +23,7 @@ import '../models/product.dart';
 import 'catalog_service.dart';
 
 /// Bei jeder Änderung an Regeln oder Marken erhöhen.
-const matcherVersion = 2;
+const matcherVersion = 3;
 
 /// "500 g" → (500, g), "1,5 l" → (1500, ml), "1 kg" → (1000, g); sonst null.
 ({double amount, String base})? parseQuantity(String? text) {
@@ -326,11 +326,11 @@ const _rules = <String, _Rule>{
   'Schlagsahne 30% 200g': _Rule('schlagsahne|sahne|frische schlagsahne', min: 30, max: 33),
   'Crème Fraîche 150g': _Rule('crème fraîche|crème fraîche natur'),
   'Gouda jung in Scheiben 400g':
-      _Rule('gouda jung|gouda jung scheiben|käse gouda jung|junger gouda|junger gouda scheiben|gouda holland jung'),
-  'Gouda mittelalt 300g': _Rule('gouda mittelalt|gouda mittelalt scheiben|mittelalter gouda'),
+      _Rule('gouda jung|gouda jung scheiben|käse gouda jung|junger gouda|junger gouda scheiben|gouda holland jung', min: 44),
+  'Gouda mittelalt 300g': _Rule('gouda mittelalt|gouda mittelalt scheiben|mittelalter gouda', min: 44),
   'Butterkäse Scheiben 400g': _Rule('butterkäse|butterkäse scheiben|butterkäse mild|butterkäse mild scheiben'),
   'Emmentaler gerieben 200g': _Rule('emmentaler gerieben|geriebener emmentaler'),
-  'Gouda gerieben 200g': _Rule('gouda gerieben|geriebener gouda|gouda jung gerieben'),
+  'Gouda gerieben 200g': _Rule('gouda gerieben|geriebener gouda|gouda jung gerieben', min: 44),
   'Mozzarella Kugel 125g': _mozzarella,
   'Bio Mozzarella 125g': _mozzarella,
   'Galbani Mozzarella 125g': _Rule('mozzarella|mozzarella classico', brands: ['galbani']),
@@ -511,9 +511,9 @@ const _rules = <String, _Rule>{
   'Jacobs Krönung gemahlen 500g': _Rule('krönung|kaffee krönung|krönung gemahlen|krönung klassisch|filterkaffee krönung|krönung klassisch gemahlen',
       brands: ['jacobs']),
   'Tchibo Feine Milde gemahlen 500g': _Rule('feine milde|feine milde gemahlen|kaffee feine milde', brands: ['tchibo']),
-  'Pilsener Bier 0,5L Dose': _Rule('pilsener|pils|pilsener bier|premium pils|pilsner'),
-  'Krombacher Pils 0,5L Flasche': _Rule('pils|pilsener', brands: ['krombacher']),
-  'Bitburger Premium Pils 0,5L Flasche': _Rule('premium pils|pils|premium pilsener', brands: ['bitburger']),
+  'Pilsener Bier 0,5L Dose': _Rule('pilsener|pils|pilsener bier|premium pils|pilsner', min: 4),
+  'Krombacher Pils 0,5L Flasche': _Rule('pils|pilsener', brands: ['krombacher'], min: 4),
+  'Bitburger Premium Pils 0,5L Flasche': _Rule('premium pils|pils|premium pilsener', brands: ['bitburger'], min: 4),
   // Haushalt und Drogerie
   'Geschirrspülmittel Ultra 500ml': _Rule('geschirrspülmittel ultra|spülmittel ultra|geschirrspülmittel|spülmittel'),
   'Pril Original Spülmittel 675ml': _Rule('original|original spülmittel', brands: ['pril']),

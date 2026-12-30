@@ -284,6 +284,11 @@ class ItemIcons {
     (['barilla'], 'bild:spaghetti', _vorrat),
     (['heinz'], 'bild:ketchup', _vorrat),
     (['knorr'], 'bild:fix-produkte', _vorrat),
+    (['mirácoli', 'miracoli'], 'bild:spaghetti', _vorrat),
+    (['rama', 'lätta', 'laetta'], 'bild:margarine', _molkerei),
+    (['exquisa'], 'bild:frischkaese', _molkerei),
+    (['alpro'], 'bild:pflanzenmilch', _molkerei),
+    (['capri sun', 'granini'], 'bild:saft', _getraenke),
     (['katjes'], 'bild:gummibaerchen', _suess),
     (['chio'], 'bild:chips', _suess),
     (['ricola', 'mentos'], 'bild:bonbons', _suess),
@@ -307,6 +312,10 @@ class ItemIcons {
   /// bekannten Artikel, gilt der ("Cesar Wrap", "Augustiner Brot").
   static const _ambiguous = {'cesar', 'augustiner'};
 
+  /// "Barilla Lasagne" sind keine Spaghetti, "Ricola Tee" ist kein Bonbon.
+  /// Obst zählt hier nicht, das ist nur die Sorte ("Ricola Zitrone").
+  static const _ambiguousNotFruit = {'barilla', 'ricola'};
+
   /// Hier gewinnt nur Süßes ("Haribo Frosch", "Dove Schokolade"), Obst ist Duft ("Frosch Zitrone").
   static const _ambiguousSweet = {'frosch', 'dove'};
 
@@ -319,7 +328,7 @@ class ItemIcons {
       if (!n.contains(' $word ')) continue;
       final rest = _withoutBrand(text, word);
       final m = rest.isEmpty ? null : _matchItem(rest);
-      if (m != null && (_ambiguous.contains(word) || (_ambiguousSweet.contains(word) && m.$2 == _suess) || m.$2 == cat || _nonFood.contains(m.$2) || (_pantry.contains(m.$2) && _pantry.contains(cat)))) return m;
+      if (m != null && (_ambiguous.contains(word) || (_ambiguousNotFruit.contains(word) && m.$2 != _obst) || (_ambiguousSweet.contains(word) && m.$2 == _suess) || m.$2 == cat || _nonFood.contains(m.$2) || (_pantry.contains(m.$2) && _pantry.contains(cat)))) return m;
       return (icon, cat);
     }
     return null;
