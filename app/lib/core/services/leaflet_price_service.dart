@@ -35,6 +35,16 @@ class LeafletPriceService {
   static Map<String, List<LeafletPrice>> _byKey = {};
   static DateTime? _fetchedAt;
 
+  /// Zugriff auf den Server. Austauschbar für Tests.
+  static ChainOfferApi api = const ChainOfferApi();
+
+  /// Abstand zwischen zwei Abrufversuchen, wenn die Daten zu alt sind.
+  static const retryAfter = Duration(hours: 1);
+
+  /// Letzter Abrufversuch beim Server, auch ein gescheiterter.
+  static DateTime? _triedAt;
+  static Future<void>? _loading;
+
   /// Günstigster heute gültiger Prospektpreis, null nach 24 Stunden.
   static LeafletPrice? of(String productId, SupermarketChain chain, DateTime now) {
     if (!_fresh(_fetchedAt, now)) return null;
@@ -64,13 +74,25 @@ class LeafletPriceService {
   static void setForTest(Map<String, List<LeafletPrice>> data, DateTime? fetchedAt) {
     _byKey = data;
     _fetchedAt = fetchedAt;
+    _triedAt = null;
+    _loading = null;
+  }
+
+  /// Bleibt die App länger offen, laufen die 24 Stunden ab: dann neu laden,
+  /// höchstens ein Versuch je [retryAfter]. Läuft schon einer, darauf warten.
+  static Future<void> refreshIfStale({DateTime? now}) {
+    if (_loading case final running?) return running;
+    final t = now ?? DateTime.now(), tried = _triedAt;
+    if (_fresh(_fetchedAt, t) || (tried != null && t.difference(tried).abs() < retryAfter)) return Future.value();
+    return load(now: t);
   }
 
   /// Nach dem Katalog laden. Höchstens ein Abruf je Tagesstand: Solange der
   /// gespeicherte Stand keine 24 Stunden alt ist, bleibt der Server unbehelligt.
-  static Future<void> load({DateTime? now, ChainOfferApi api = const ChainOfferApi()}) async {
+  static Future<void> load({DateTime? now}) => _loading ??= _load(now ?? DateTime.now()).whenComplete(() => _loading = null);
+
+  static Future<void> _load(DateTime t) async {
     if (!api.available) return;
-    final t = now ?? DateTime.now();
     try {
       final stamp = matchStamp();
       final saved = await PreferencesStorage.loadJson(_cacheKey);
@@ -83,6 +105,7 @@ class LeafletPriceService {
         }
         await PreferencesStorage.remove(_cacheKey);
       }
+      _triedAt = t;
       final offers = await api.load(retailers: chains.keys.toList());
       if (offers.isEmpty) return;
       _byKey = match(offers);
