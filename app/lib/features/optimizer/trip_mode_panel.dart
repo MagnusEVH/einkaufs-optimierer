@@ -216,13 +216,12 @@ class _MyPlacesSheetState extends State<_MyPlacesSheet> {
                 padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, 0),
                 child: NamedField(
                   name: _searchName,
-                  controller: _search,
                   child: TextField(
                     controller: _search,
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _find(),
                     decoration: InputDecoration(
-                      hintText: _searchName,
+                      hint: QuietHint(_searchName),
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _busy
                           ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))

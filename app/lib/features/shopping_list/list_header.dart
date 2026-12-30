@@ -251,8 +251,7 @@ class ListInput extends StatelessWidget {
       textInputAction: TextInputAction.done,
       style: const TextStyle(fontSize: 17, letterSpacing: 0, color: AppColors.primary),
       decoration: const InputDecoration(
-        hintText: _name,
-        hintStyle: TextStyle(fontSize: 17, letterSpacing: 0, color: AppColors.slate),
+        hint: QuietHint(_name, style: TextStyle(fontSize: 17, letterSpacing: 0, color: AppColors.slate)),
         filled: false,
         border: InputBorder.none,
         contentPadding: EdgeInsets.fromLTRB(20, 16, 4, 16),
@@ -306,7 +305,7 @@ class ListInput extends StatelessWidget {
             child: child,
           ),
           child: Row(children: [
-            Expanded(child: NamedField(name: _name, controller: controller, child: field)),
+            Expanded(child: NamedField(name: _name, child: field)),
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: IconButton(

@@ -10,6 +10,8 @@ import 'package:einkaufs_optimierer/core/services/my_places_service.dart';
 import 'package:einkaufs_optimierer/core/services/participant_service.dart';
 import 'package:einkaufs_optimierer/core/services/preferences_storage.dart';
 import 'package:einkaufs_optimierer/core/services/settlement_service.dart';
+import 'package:einkaufs_optimierer/core/theme/app_theme.dart';
+import 'package:einkaufs_optimierer/core/widgets/named_field.dart';
 import 'package:einkaufs_optimierer/features/expenses/group_balance.dart';
 import 'package:einkaufs_optimierer/features/expenses/split_screen.dart';
 import 'package:einkaufs_optimierer/features/optimizer/optimizer_screen.dart';
@@ -202,10 +204,14 @@ void main() {
     await tester.pumpWidget(_app(ListInput(controller: text, focusNode: focus, side: 16, onChanged: (_) {}, onSubmit: () {})));
     SemanticsData field() => tester.getSemantics(find.byType(EditableText)).getSemanticsData();
     expect(field().label, 'Was brauchst du?', reason: 'leer: einmal, nicht doppelt');
+    // Derselbe Knoten, sonst baut der Browser das Feld beim ersten Zeichen neu
+    // auf und verschluckt Buchstaben
+    final id = tester.getSemantics(find.byType(EditableText)).id;
     await tester.enterText(find.byType(TextField), 'Milch');
     await tester.pumpAndSettle();
     expect(field().label, 'Was brauchst du?');
     expect(field().value, 'Milch');
+    expect(tester.getSemantics(find.byType(EditableText)).id, id);
     handle.dispose();
   });
 
@@ -223,5 +229,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(field().label, 'Adresse Zuhause suchen');
     handle.dispose();
+  });
+
+  testWidgets('Stummer Platzhalter sieht aus wie hintText', (tester) async {
+    for (final style in [null, const TextStyle(fontSize: 17, letterSpacing: 0, color: AppColors.slate)]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: Column(children: [
+            TextField(key: const Key('alt'), decoration: InputDecoration(hintText: 'Hallo', hintStyle: style)),
+            TextField(key: const Key('neu'), decoration: InputDecoration(hint: QuietHint('Hallo', style: style))),
+          ]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      Finder hint(String k) => find.descendant(of: find.byKey(Key(k)), matching: find.text('Hallo'));
+      RichText text(String k) => tester.widget(find.descendant(of: hint(k), matching: find.byType(RichText)));
+      final (alt, neu) = (text('alt'), text('neu'));
+      expect(neu.text.style, alt.text.style);
+      expect((neu.maxLines, neu.overflow, neu.textAlign), (alt.maxLines, alt.overflow, alt.textAlign));
+      expect(tester.getSize(find.byKey(const Key('neu'))), tester.getSize(find.byKey(const Key('alt'))));
+      expect(tester.getTopLeft(hint('neu')) - tester.getTopLeft(find.byKey(const Key('neu'))),
+          tester.getTopLeft(hint('alt')) - tester.getTopLeft(find.byKey(const Key('alt'))));
+    }
   });
 }
