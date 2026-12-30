@@ -245,7 +245,7 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
               const SizedBox(height: AppSpace.xs),
               const Text(
                 'Der Code gilt 7 Tage für eine Person. Neue Leute registrieren sich damit, '
-                'wer schon ein Konto hat, gibt ihn unter "Einladungscode eingeben" ein.',
+                'wer schon ein Konto hat, gibt ihn unter „Einladungscode eingeben“ ein.',
                 style: AppText.small,
               ),
               const SizedBox(height: AppSpace.m),
@@ -285,14 +285,14 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
                   leading: const Icon(Icons.logout, color: AppColors.danger),
                   title: const Text('Austreten', style: TextStyle(color: AppColors.danger)),
                   subtitle: Text(members != null && members.length == 1
-                      ? 'Du bist allein, der Haushalt und seine Liste werden gelöscht'
+                      ? 'Du bist allein: Die Gruppe wird mit Liste, allen Ausgaben und Ausgleichen gelöscht'
                       : 'Die Liste bleibt für die anderen'),
                   onTap: () async {
                     final alone = members != null && members.length == 1;
                     final ok = await confirm(context,
                         title: '${h.name} verlassen?',
                         text: alone
-                            ? 'Du bist das einzige Mitglied. Der Haushalt und seine Liste werden gelöscht.'
+                            ? 'Du bist das einzige Mitglied. Die Gruppe wird mit Liste, allen Ausgaben und Ausgleichen gelöscht.'
                             : 'Du siehst die Liste danach nicht mehr. Zurück geht es nur mit einem neuen Code.',
                         action: 'Austreten');
                     if (!ok || !context.mounted) return;
@@ -370,7 +370,7 @@ Future<void> showInviteCode(BuildContext context,
       ? 'Ich lade dich zu Korbster ein (Einkaufsliste mit Preisvergleich): $link\n'
           'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
           'Code, falls gefragt: $code'
-      : 'Einladung in die Gruppe "$household" bei Korbster: $link\n'
+      : 'Einladung in die Gruppe „$household“ bei Korbster: $link\n'
           'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
           'Code, falls gefragt: $code';
   final who = household == null

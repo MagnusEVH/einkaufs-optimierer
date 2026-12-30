@@ -69,10 +69,10 @@ class _WeeklyRoundCardState extends State<WeeklyRoundCard> {
     if (e == null) return ('noch nie übernommen', AppColors.inkSubtle);
     final at = DateTime.tryParse(e['at']?.toString() ?? '');
     final validTo = DateTime.tryParse(e['valid_to']?.toString() ?? '');
-    final count = e['count'] ?? 0;
+    final count = (e['count'] as num? ?? 0).toInt();
     final when = at != null ? 'am ${_date(at)}' : '';
     if (validTo != null && validTo.isAfter(DateTime.now())) {
-      return ('$count Angebote $when, gültig bis ${_date(validTo)}', AppColors.primaryDark);
+      return ('${counted(count, 'Angebot', 'Angebote')} $when, gültig bis ${_date(validTo)}', AppColors.primaryDark);
     }
     return ('abgelaufen, zuletzt $when', Colors.orange.shade800);
   }

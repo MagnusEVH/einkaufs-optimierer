@@ -44,6 +44,7 @@ class TripFrame {
   final double estimateFactor;
 
   /// Abfahrt: Märkte, die laut Öffnungszeiten dann zu sind, fallen raus.
+  /// Angebote und Prospekte zählen nur, wenn sie dann gelten.
   final DateTime? departure;
 
   const TripFrame({
@@ -221,8 +222,9 @@ class OptimizerService {
   /// Schätzwert; eine neuere Händlermeldung schlägt Bon und Open Prices.
   /// Angebote und Prospekte (nur sicher zugeordnet und im Zeitraum) gelten, wenn
   /// sie günstiger sind als ein echter Regalpreis. Einen Schätzwert ersetzen sie
-  /// immer.
-  static PriceInfo? priceOf(Product? prod, SupermarketChain chain, DateTime now) {
+  /// immer. [shopAt]: Zeitpunkt des Einkaufs, für den die Angebote gelten müssen
+  /// (ohne Angabe jetzt). Wie frisch die Daten sind, misst immer [now].
+  static PriceInfo? priceOf(Product? prod, SupermarketChain chain, DateTime now, {DateTime? shopAt}) {
     if (prod == null) return null;
     var price = _shelfPrice(prod, chain, now) ?? _estimate(prod, chain, now);
     void consider(PriceInfo offer) {
@@ -231,10 +233,10 @@ class OptimizerService {
     }
 
     for (final o in WalletService.weeklyOffers) {
-      if (o.chain != chain || o.productId != prod.id || !o.isValidAt(now)) continue;
+      if (o.chain != chain || o.productId != prod.id || !o.isValidAt(shopAt ?? now)) continue;
       consider(PriceInfo(o.discountPriceCents, PriceOrigin.offer, validUntil: o.validTo));
     }
-    final leaflet = LeafletPriceService.of(prod.id, chain, now);
+    final leaflet = LeafletPriceService.of(prod.id, chain, now, shopAt: shopAt);
     if (leaflet != null) {
       consider(PriceInfo(leaflet.cents, PriceOrigin.leaflet, validUntil: leaflet.until, sourceUrl: ChainOffer.attributionUrl));
     }
@@ -387,7 +389,7 @@ class OptimizerService {
                 bioPreference: preferences.bioPreference,
               ) ??
               chosen;
-      final byChain = {for (final c in candidates.map((s) => s.chain).toSet()) c: priceOf(prod, c, now)};
+      final byChain = {for (final c in candidates.map((s) => s.chain).toSet()) c: priceOf(prod, c, now, shopAt: trip.departure)};
       final real = [for (final p in byChain.values) if (p != null && p.isReal) p.cents];
       return _ResolvedItem(
         listItemId: it.id,

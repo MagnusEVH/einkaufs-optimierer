@@ -17,7 +17,9 @@ export function chainOf(brand, name) {
   if (/\bedeka\b|\bmarktkauf\b/.test(s)) return 'edeka';
   if (/\bkaufland\b/.test(s)) return 'kaufland';
   if (/\bpenny\b/.test(s)) return 'penny';
-  if (/\bnetto\b/.test(s)) return 'netto';
+  // Zwei Firmen heißen Netto. In OSM steht die dänische Kette (Nordosten) nur als
+  // "Netto", Marken-Discount fast immer mit Zusatz. Ohne Zusatz: Preis weglassen.
+  if (/\bnetto\b/.test(s)) return /\bmarken[\s-]*discount\b|\bnetto city\b/.test(s) ? 'netto' : null;
   if (/\bnorma\b/.test(s)) return 'norma';
   if (/\bglobus\b/.test(s)) return 'globus';
   if (/\brossmann\b/.test(s)) return 'rossmann';

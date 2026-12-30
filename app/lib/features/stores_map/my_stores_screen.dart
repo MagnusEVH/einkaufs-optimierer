@@ -74,7 +74,7 @@ class _MyStoresScreenState extends State<MyStoresScreen> {
               Padding(
                 padding: const EdgeInsets.all(AppSpace.l),
                 child: Text(
-                  '$active von ${nearby.length} Märkten im Umkreis von ${_radiusKm.round()} km aktiv. Die Planung nutzt nur aktive Märkte. '
+                  '$active von ${counted(nearby.length, 'Markt', 'Märkten')} im Umkreis von ${_radiusKm.round()} km aktiv. Die Planung nutzt nur aktive Märkte. '
                   'Unter „Reihenfolge“ legst du fest, wie die Warengruppen im Markt liegen.',
                   style: AppText.small,
                 ),

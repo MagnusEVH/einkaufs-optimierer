@@ -132,7 +132,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           FilledButton(key: const Key('start_guest'), onPressed: guest, child: const Text('Liste anlegen')),
         const SizedBox(height: AppSpace.m),
         const Text(
-          'Konto anlegen geht mit einem Einladungscode aus einem Haushalt.',
+          'Für ein Konto brauchst du eine Einladung von jemandem, der Korbster nutzt.',
           textAlign: TextAlign.center,
           style: AppText.tiny,
         ),

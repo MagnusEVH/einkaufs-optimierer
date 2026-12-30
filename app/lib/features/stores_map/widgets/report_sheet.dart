@@ -5,17 +5,18 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/services/german_number.dart';
 import '../../../core/services/grundartikel.dart';
 import '../../../core/services/specialty_items.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../core/services/where_to_buy.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// "3,49" / "3.49" / "3" → Cent; leer → null; Unsinn → -1.
+/// "3,49" / "3.49" / "3" → Cent; leer → null; Unsinn oder über 1.000 € → -1.
 int? parsePriceCents(String text) {
-  final t = text.trim().replaceAll('€', '').replaceAll(' ', '').replaceAll(',', '.');
+  final t = text.trim().replaceAll('€', '').replaceAll(' ', '');
   if (t.isEmpty) return null;
-  final v = double.tryParse(t);
+  final v = parseGermanNumber(t);
   if (v == null || v <= 0 || v > 1000) return -1;
   return (v * 100).round();
 }

@@ -206,7 +206,9 @@ class _MyPlacesSheetState extends State<_MyPlacesSheet> {
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: AppSpace.l),
-                child: Text('Nur auf diesem Gerät gespeichert. Die Adresssuche fragt OpenRouteService über unseren Server.',
+                child: Text(
+                    'Nur auf diesem Gerät gespeichert. Für Adresssuche und Wege gehen Suchtext, Start und Ziel '
+                    'über unseren Server an openrouteservice.',
                     style: AppText.small),
               ),
               const SizedBox(height: AppSpace.s),

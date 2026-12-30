@@ -189,7 +189,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(body: Column(children: [OfferBadge(o('fake', 199, 179)), OfferBadge(o('real', 159, 199))])),
     ));
-    expect(find.text('kein\nTiefpreis'), findsOneWidget);
+    expect(find.text('war schon\nso günstig'), findsOneWidget);
     expect(find.text('−20 %'), findsOneWidget, reason: '1,59 € gegen Tief 1,99 €, nicht die beworbenen 40 %');
     expect(find.text('−40 %'), findsNothing);
   });

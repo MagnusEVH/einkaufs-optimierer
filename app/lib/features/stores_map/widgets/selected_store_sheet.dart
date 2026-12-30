@@ -10,7 +10,7 @@ import '../chain_style.dart';
 import 'store_reports_section.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// Karte am unteren Rand mit Öffnungszeiten, Wegzeiten und „Von hier ausplanen".
+/// Karte am unteren Rand mit Öffnungszeiten, Wegzeiten und „Einkauf hier beginnen“.
 class SelectedStoreSheet extends StatelessWidget {
   const SelectedStoreSheet({
     super.key,
@@ -149,7 +149,7 @@ class SelectedStoreSheet extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // Details row: Walking / Driving times & Cluster
+          // Details row: Walking / Driving times
           Row(
             children: [
               if (walkMinutes != null) ...[
@@ -197,22 +197,6 @@ class SelectedStoreSheet extends StatelessWidget {
                 ),
               ),
               ],
-              const Spacer(),
-              if (store.clusterNum != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Cluster ${store.clusterNum}',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryDark),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 6),

@@ -71,7 +71,7 @@ class _ChainOffersSectionState extends State<ChainOffersSection> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text('Prospekte', style: AppText.title.copyWith(fontSize: 17))),
-            Text('${active.length} Angebote', style: AppText.small.copyWith(fontFeatures: AppText.tab)),
+            Text(counted(active.length, 'Angebot', 'Angebote'), style: AppText.small.copyWith(fontFeatures: AppText.tab)),
           ]),
           // Pflicht-Namensnennung (Bedingung der PrijsProfeet-API)
           if (active.any((o) => o.source == ChainOfferSource.prijsprofeet))

@@ -8,6 +8,7 @@ import '../my_apps/my_apps_screen.dart';
 import '../../core/models/loyalty_wallet.dart';
 import '../../core/models/store.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/german_number.dart';
 import '../../core/services/wallet_service.dart';
 import 'weekly_round_card.dart';
 import 'receipt_inbox_card.dart';
@@ -143,8 +144,8 @@ class _WalletScreenState extends State<WalletScreen> {
                   onPressed: () {
                     final title = titleController.text.trim();
                     if (title.isEmpty) return;
-                    final val = double.tryParse(valueController.text) ?? 10.0;
-                    final minSpendEuro = double.tryParse(minSpendController.text) ?? 0.0;
+                    final val = parseGermanNumber(valueController.text) ?? 10.0;
+                    final minSpendEuro = parseGermanNumber(minSpendController.text) ?? 0.0;
 
                     WalletService.addCoupon(UserCoupon(
                       id: 'coup-${DateTime.now().millisecondsSinceEpoch}',
@@ -212,9 +213,12 @@ class _WalletScreenState extends State<WalletScreen> {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text('$activeCoupons Coupons', style: AppText.figure),
+                    Text(counted(activeCoupons, 'Coupon', 'Coupons'), style: AppText.figure),
                     const SizedBox(width: AppSpace.s),
-                    Text('und ${_offers.length} Wochenangebote', style: AppText.small.copyWith(fontFeatures: AppText.tab)),
+                    Flexible(
+                      child: Text('und ${counted(_offers.length, 'Wochenangebot', 'Wochenangebote')}',
+                          style: AppText.small.copyWith(fontFeatures: AppText.tab)),
+                    ),
                   ],
                 ),
               ],
@@ -256,7 +260,7 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Manuell hinzugefügt oder über „Deine Karten" importiert.',
+            'Manuell hinzugefügt oder über „Deine Karten“ importiert.',
             style: TextStyle(fontSize: 12, color: AppColors.inkSubtle),
           ),
           const SizedBox(height: 10),
@@ -304,13 +308,13 @@ class _WalletScreenState extends State<WalletScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Beispieldaten und Angebote, die du mit dem Übernehmen-Knopf übernommen hast (Einrichtung: uebernehmen.html neben der App). Nur gültige Angebote werden angezeigt und im Optimierer berücksichtigt.',
+            'Beispiele und Angebote, die du übernommen hast. Abgelaufene zählen nicht.',
             style: TextStyle(fontSize: 12, color: AppColors.inkSubtle),
           ),
           if (_expiredCount > 0) ...[
             const SizedBox(height: 4),
             Text(
-              '$_expiredCount abgelaufene Angebote ausgeblendet',
+              '${counted(_expiredCount, 'abgelaufenes Angebot', 'abgelaufene Angebote')} ausgeblendet',
               style: const TextStyle(fontSize: 12, color: AppColors.inkSubtle),
             ),
           ],
@@ -323,7 +327,7 @@ class _WalletScreenState extends State<WalletScreen> {
               child: const ListTile(
                 leading: Icon(Icons.event_busy_outlined),
                 title: Text('Zurzeit keine gültigen Angebote'),
-                subtitle: Text('Die Beispiel-Angebote sind abgelaufen. Echte Daten folgen mit der Datenquelle (D1).'),
+                subtitle: Text('Übernimm Angebote über die Wochenrunde weiter oben.'),
               ),
             ),
 
@@ -335,81 +339,99 @@ class _WalletScreenState extends State<WalletScreen> {
                 borderRadius: AppRadius.medium,
                 side: const BorderSide(color: AppColors.line),
               ),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.l, vertical: AppSpace.s),
-                leading: OfferBadge(off),
-                title: Text(off.productName, style: AppText.bodyStrong),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 2),
-                    Text(
-                      '${off.chain.displayName} · ${off.unitInfo ?? off.title}',
-                      style: AppText.small,
-                    ),
-                    Text(
-                      off.source ?? 'Beispieldaten',
-                      style: AppText.tiny,
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.l, vertical: AppSpace.s),
+                    leading: OfferBadge(off),
+                    title: Text(off.productName, style: AppText.bodyStrong),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.event_outlined,
-                          size: 14,
-                          color: off.isExpired ? AppColors.danger : AppColors.inkSubtle,
-                        ),
-                        const SizedBox(width: 4),
+                        const SizedBox(height: 2),
                         Text(
-                          off.displayValidity,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: off.isExpired ? AppColors.danger : AppColors.inkMuted,
-                          ),
+                          '${off.chain.displayName} · ${off.unitInfo ?? off.title}',
+                          style: AppText.small,
                         ),
-                        if (off.daysRemaining != null && off.daysRemaining! <= 3 && !off.isExpired) ...[
-                          const SizedBox(width: AppSpace.s),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.warningSoft,
-                              borderRadius: BorderRadius.circular(4),
+                        Text(
+                          off.source ?? 'Beispieldaten',
+                          style: AppText.tiny,
+                        ),
+                        const SizedBox(height: AppSpace.xs),
+                        // Umbruch statt Zeile: Neben dem Preis ist auf kleinen Handys kein Platz für beides
+                        Wrap(
+                          spacing: AppSpace.s,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.event_outlined,
+                                  size: 14,
+                                  color: off.isExpired ? AppColors.danger : AppColors.inkSubtle,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    off.displayValidity,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: off.isExpired ? AppColors.danger : AppColors.inkMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            child: Text(
-                              off.daysRemaining == 0 ? 'Heute letztmals' : 'Noch ${off.daysRemaining} Tage',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.warning,
+                            if (off.daysRemaining != null && off.daysRemaining! <= 3 && !off.isExpired)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.warningSoft,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  off.daysRemaining == 0 ? 'Heute letztmals' : 'Noch ${counted(off.daysRemaining!, 'Tag', 'Tage')}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.warning,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      euro((off.discountPriceEuros * 100).round()),
-                      style: AppText.price,
+                    trailing: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          euro((off.discountPriceEuros * 100).round()),
+                          style: AppText.price,
+                        ),
+                        Text(
+                          'statt ${euro((off.regularPriceEuros * 100).round())}',
+                          style: AppText.tiny.copyWith(fontFeatures: AppText.tab, decoration: TextDecoration.lineThrough),
+                        ),
+                      ],
                     ),
-                    Text(
-                      'statt ${euro((off.regularPriceEuros * 100).round())}',
-                      style: AppText.tiny.copyWith(fontFeatures: AppText.tab, decoration: TextDecoration.lineThrough),
-                    ),
-                    // Scheinangebot: vor Kurzem schon so günstig (Pflichtangabe des Händlers)
-                    if (off.notReallyCheaper)
-                      Text(
-                        '30 Tage: ${euro(off.lowest30Cents!)}',
+                  ),
+                  // Scheinangebot: vor Kurzem schon so günstig (Pflichtangabe des Händlers).
+                  // Über die ganze Breite, neben dem Preis ist kein Platz für den Satz.
+                  if (off.notReallyCheaper)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpace.l, 0, AppSpace.l, AppSpace.m),
+                      child: Text(
+                        'Tiefstpreis in 30 Tagen: ${euro(off.lowest30Cents!)}',
                         key: Key('offer_low30_${off.id}'),
                         style: AppText.tiny.copyWith(fontFeatures: AppText.tab, color: AppColors.warning),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             );
           }),
@@ -436,7 +458,7 @@ class OfferBadge extends StatelessWidget {
         borderRadius: AppRadius.small,
       ),
       child: Text(
-        fake ? 'kein\nTiefpreis' : '−${offer.honestDiscountPercent} %',
+        fake ? 'war schon\nso günstig' : '−${offer.honestDiscountPercent} %',
         textAlign: TextAlign.center,
         style: TextStyle(
           color: fake ? AppColors.warning : AppColors.ink,
