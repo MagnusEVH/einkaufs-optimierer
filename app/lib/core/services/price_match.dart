@@ -18,12 +18,14 @@
 //
 // Fehlt eine Bezeichnung, eine Zeile in [_rules] ergänzen und [matcherVersion]
 // erhöhen (sonst nutzt die App ihre gespeicherte Zuordnung weiter).
+// Geprüfte Strichcodes (ean_match.dart) gehen vor, dort muss nur die Größe passen.
 
 import '../models/product.dart';
 import 'catalog_service.dart';
+import 'ean_match.dart';
 
 /// Bei jeder Änderung an Regeln oder Marken erhöhen.
-const matcherVersion = 3;
+const matcherVersion = 4;
 
 /// "500 g" → (500, g), "1,5 l" → (1500, ml), "1 kg" → (1000, g); sonst null.
 ({double amount, String base})? parseQuantity(String? text) {
@@ -52,7 +54,9 @@ bool _sameSize(({double amount, String base})? c, ({double amount, String base})
 }
 
 /// Sicheres Katalogprodukt für eine fremde Bezeichnung, sonst null.
-Product? matchProduct({String? name, String? brand, String? quantity}) {
+Product? matchProduct({String? name, String? brand, String? quantity, String? ean}) {
+  final known = _byEan(ean, quantity);
+  if (known != null) return known;
   if (name == null) return null;
   final row = _Row(name, brand, quantity);
   Product? hit;
@@ -62,6 +66,19 @@ Product? matchProduct({String? name, String? brand, String? quantity}) {
     hit = e.product;
   }
   return hit;
+}
+
+/// Produkt zu einem geprüften Strichcode. Nennt die Zeile eine andere Größe als
+/// der Katalog (Packung verkleinert), zählt der Strichcode nicht.
+Product? _byEan(String? ean, String? quantity) {
+  final name = eanToCatalogName[ean];
+  if (name == null) return null;
+  for (final e in _compiled()) {
+    if (e.product.name != name) continue;
+    final q = parseQuantity(quantity);
+    return q == null || e.size == null || _sameSize(e.size, q) ? e.product : null;
+  }
+  return null;
 }
 
 /// Kennung für gespeicherte Zuordnungen: ändert sich mit Regeln und Katalog.

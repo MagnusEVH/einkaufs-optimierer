@@ -21,6 +21,8 @@ import 'supabase_service.dart';
 export 'price_match.dart' show parseQuantity, sameSize;
 
 class OpenPriceRow {
+  /// Strichcode, für die geprüfte Liste in ean_match.dart.
+  final String? ean;
   final String? name;
   final String? brand;
   final String? quantity;
@@ -32,7 +34,8 @@ class OpenPriceRow {
   /// Zahl der Meldungen hinter [priceCents].
   final int samples;
   const OpenPriceRow(
-      {this.name,
+      {this.ean,
+      this.name,
       this.brand,
       this.quantity,
       required this.chain,
@@ -47,6 +50,7 @@ class OpenPriceRow {
     final d = DateTime.tryParse(day);
     if (d == null) return null;
     return OpenPriceRow(
+      ean: _text(j['product_code']),
       name: _text(j['product_name']),
       brand: _text(j['brand']),
       quantity: _text(j['quantity']),
@@ -68,7 +72,7 @@ class OpenPrice {
 }
 
 /// Sicheres Katalogprodukt für eine Zeile, sonst null.
-Product? sureMatch(OpenPriceRow r) => matchProduct(name: r.name, brand: r.brand, quantity: r.quantity);
+Product? sureMatch(OpenPriceRow r) => matchProduct(name: r.name, brand: r.brand, quantity: r.quantity, ean: r.ean);
 
 int median(List<int> v) {
   final s = [...v]..sort();
@@ -85,11 +89,11 @@ int _day(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEp
 /// aus altem und neuem Preis einer, den es nie gab. Jede Bezeichnung wird nur
 /// einmal zugeordnet.
 Map<String, OpenPrice> aggregateOpenPrices(Iterable<OpenPriceRow> rows, DateTime now) {
-  final matched = <(String?, String?, String?), Product?>{};
+  final matched = <(String?, String?, String?, String?), Product?>{};
   final byKey = <String, List<OpenPriceRow>>{};
   for (final r in rows) {
     if (r.discounted || r.priceCents <= 0 || now.difference(r.observedOn) > OpenPriceService.maxAge) continue;
-    final p = matched.putIfAbsent((r.name, r.brand, r.quantity), () => sureMatch(r));
+    final p = matched.putIfAbsent((r.ean, r.name, r.brand, r.quantity), () => sureMatch(r));
     if (p == null) continue;
     byKey.putIfAbsent('${p.id}|${r.chain}', () => []).add(r);
   }
@@ -116,6 +120,7 @@ Iterable<OpenPriceRow> rowsFromSnapshot(Map<dynamic, dynamic> snapshot) sync* {
       final date = DateTime.tryParse('$day');
       if (chain is! int || chain < 0 || chain >= chains.length || cents is! int || date == null) continue;
       yield OpenPriceRow(
+        ean: OpenPriceRow._text(p[0]),
         name: OpenPriceRow._text(p[1]),
         brand: OpenPriceRow._text(p[2]),
         quantity: OpenPriceRow._text(p[3]),
@@ -207,7 +212,7 @@ class OpenPriceService {
     for (var from = 0;; from += _pageSize) {
       final rows = await c
           .from('open_prices')
-          .select('product_name, brand, quantity, chain, price_cents, discounted, observed_on')
+          .select('product_code, product_name, brand, quantity, chain, price_cents, discounted, observed_on')
           .order('id')
           .range(from, from + _pageSize - 1);
       out.addAll([for (final r in rows) if (OpenPriceRow.fromJson(r) case final x?) x]);
