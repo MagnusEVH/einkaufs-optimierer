@@ -129,11 +129,11 @@ class _Receipt extends StatelessWidget {
             const SizedBox(height: AppSpace.m),
             if (trip.plannedSavingsCents > 0) ...[
               Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                const Expanded(child: Text('Gespart', style: AppText.bodyStrong)),
+                const Expanded(child: Text('Geplante Ersparnis', style: AppText.bodyStrong)),
                 Text(euro(trip.plannedSavingsCents), style: AppText.figure.copyWith(color: AppColors.primary)),
               ]),
               const SizedBox(height: AppSpace.xs),
-              const Text('geplant, gegenüber dem günstigsten einzelnen Markt', style: AppText.tiny, textAlign: TextAlign.right),
+              const Text('gegenüber dem günstigsten einzelnen Markt', style: AppText.tiny, textAlign: TextAlign.right),
             ] else
               const Text('Keine Ersparnis gegenüber einem einzelnen Markt geplant', style: AppText.small),
           ]),

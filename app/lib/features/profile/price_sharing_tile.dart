@@ -55,7 +55,7 @@ class _PriceSharingTileState extends State<PriceSharingTile> {
         title: const Text('Bonpreise mit anderen teilen'),
         subtitle: const Text(
           'Preise von deinen Kassenbons (Artikel, Kette, Tag, grobe Region) fließen '
-          'anonym in einen Durchschnitt ein. Ohne Laden, ohne Uhrzeit, erst ab 2 Konten '
+          'ohne deinen Namen in einen mittleren Preis ein. Ohne Laden, ohne Uhrzeit, erst ab 2 Konten '
           'sichtbar, nach 90 Tagen gelöscht. Ausschalten löscht alles.',
         ),
       ),

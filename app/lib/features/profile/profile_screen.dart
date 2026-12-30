@@ -459,7 +459,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const ListTile(
                   leading: Icon(Icons.location_on_outlined, color: AppColors.inkMuted),
                   title: Text('Standortdaten'),
-                  subtitle: Text('GPS-Koordinaten werden nur flüchtig während aktiver Nutzung abgefragt.'),
+                  subtitle: Text(
+                    'Deinen Standort nutzt die App nur, während sie offen ist. Zuhause und Arbeit speichert sie nur '
+                    'auf diesem Gerät. Für die Arbeitsroute gehen Start und Ziel über unseren Server an openrouteservice.',
+                  ),
                 ),
                 const Divider(),
                 ListTile(
@@ -481,7 +484,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: const Text('Nutzung mitzählen'),
                   subtitle: const Text(
                     'Welche Bildschirme und Schritte genutzt werden, ohne Artikelnamen, '
-                    'nur auf unserem eigenen Server. Freiwillig, aus heißt aus.',
+                    'nur auf unserem Server (Supabase, Irland). Freiwillig, aus heißt aus.',
                   ),
                 ),
                 const Divider(),
