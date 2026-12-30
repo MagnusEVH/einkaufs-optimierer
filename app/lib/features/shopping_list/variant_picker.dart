@@ -37,6 +37,7 @@ class ChoiceRow extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       button: true,
       label: [title, if (subtitle != null) subtitle!, if (price != null) price!].join(', '),
+      onTap: onTap, // excludeSemantics nimmt sonst auch die Tipp-Aktion weg
       excludeSemantics: true,
       child: Material(
         color: selected ? AppColors.sky : AppColors.surface,

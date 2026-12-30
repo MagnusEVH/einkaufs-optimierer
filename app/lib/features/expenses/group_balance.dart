@@ -86,7 +86,7 @@ class GroupBalanceCard extends ConsumerWidget {
             const SizedBox(width: AppSpace.s),
             TextButton(
               onPressed: may(t.from, t.to) ? () => _confirmTransfer(context, ref, t, name) : null,
-              child: const Text('Erledigt'),
+              child: Text('Erledigt', semanticsLabel: 'Erledigt, ${name(t.from)} an ${name(t.to)}'),
             ),
           ]),
       ],

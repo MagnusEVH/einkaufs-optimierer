@@ -166,6 +166,7 @@ class _Pill extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onTap: onTap, // excludeSemantics nimmt sonst auch die Tipp-Aktion weg
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,

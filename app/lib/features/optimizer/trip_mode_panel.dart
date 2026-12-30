@@ -9,6 +9,7 @@ import '../../core/services/location_service.dart';
 import '../../core/services/my_places_service.dart';
 import '../../core/services/route_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/named_field.dart';
 
 enum TripMode { here, toWork, toHome }
 
@@ -142,6 +143,8 @@ class _MyPlacesSheetState extends State<_MyPlacesSheet> {
   String? _error;
   bool _busy = false;
 
+  String get _searchName => _editingHome ? 'Adresse Zuhause suchen' : 'Adresse der Arbeit suchen';
+
   @override
   void dispose() {
     _search.dispose();
@@ -211,16 +214,20 @@ class _MyPlacesSheetState extends State<_MyPlacesSheet> {
               _placeTile(false, Icons.work_outline_rounded, 'Arbeit', MyPlacesService.work),
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpace.l, AppSpace.s, AppSpace.l, 0),
-                child: TextField(
+                child: NamedField(
+                  name: _searchName,
                   controller: _search,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => _find(),
-                  decoration: InputDecoration(
-                    hintText: _editingHome ? 'Adresse Zuhause suchen' : 'Adresse der Arbeit suchen',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _busy
-                        ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
-                        : IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _find),
+                  child: TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _find(),
+                    decoration: InputDecoration(
+                      hintText: _searchName,
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _busy
+                          ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                          : IconButton(tooltip: 'Adresse suchen', icon: const Icon(Icons.arrow_forward_rounded), onPressed: _find),
+                    ),
                   ),
                 ),
               ),

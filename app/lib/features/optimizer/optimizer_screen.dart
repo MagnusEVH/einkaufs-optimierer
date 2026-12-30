@@ -399,34 +399,41 @@ class _OptionCard extends StatelessWidget {
     } else if (result.isMultiStore && s.netSavingsCents > 0) {
       note = '${euro(s.netSavingsCents)} gespart gegenüber einem Markt (inkl. Fahrt)';
     }
-    return Material(
-      color: selected ? AppColors.primaryFaint : AppColors.surface,
-      borderRadius: AppRadius.large,
-      child: InkWell(
-        borderRadius: AppRadius.large,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpace.l),
-          decoration: BoxDecoration(
+    // Ein Knoten mit Titel, Preis und Zustand: „Optionsfeld, ausgewählt“
+    return MergeSemantics(
+      child: Semantics(
+        inMutuallyExclusiveGroup: true,
+        checked: selected,
+        child: Material(
+          color: selected ? AppColors.primaryFaint : AppColors.surface,
+          borderRadius: AppRadius.large,
+          child: InkWell(
             borderRadius: AppRadius.large,
-            border: Border.all(color: selected ? AppColors.primary : AppColors.line),
-          ),
-          child: Row(children: [
-            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? AppColors.primary : AppColors.inkSubtle),
-            const SizedBox(width: AppSpace.m),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: AppText.bodyStrong),
-                const SizedBox(height: 2),
-                Text('$chains · ${_km(s.totalRouteDistanceMeters)}', style: AppText.small),
-                if (note != null) ...[
-                  const SizedBox(height: 2),
-                  Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: note.contains('teurer') || note.contains('ohne Preis') || note.contains('geschätzt') ? AppColors.inkMuted : AppColors.primaryDark)),
-                ],
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.all(AppSpace.l),
+              decoration: BoxDecoration(
+                borderRadius: AppRadius.large,
+                border: Border.all(color: selected ? AppColors.primary : AppColors.line),
+              ),
+              child: Row(children: [
+                Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? AppColors.primary : AppColors.inkSubtle),
+                const SizedBox(width: AppSpace.m),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: AppText.bodyStrong),
+                    const SizedBox(height: 2),
+                    Text('$chains · ${_km(s.totalRouteDistanceMeters)}', style: AppText.small),
+                    if (note != null) ...[
+                      const SizedBox(height: 2),
+                      Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: note.contains('teurer') || note.contains('ohne Preis') || note.contains('geschätzt') ? AppColors.inkMuted : AppColors.primaryDark)),
+                    ],
+                  ]),
+                ),
+                Text(euro(s.totalBasketPriceCents), style: AppText.price.copyWith(fontSize: 17)),
               ]),
             ),
-            Text(euro(s.totalBasketPriceCents), style: AppText.price.copyWith(fontSize: 17)),
-          ]),
+          ),
         ),
       ),
     );
