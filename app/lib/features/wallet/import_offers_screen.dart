@@ -272,7 +272,9 @@ class _ImportOffersScreenState extends ConsumerState<ImportOffersScreen> {
                         '${batch.isReceipt ? 'Zugeordnete Bonpreise gelten 60 Tage lang für diese Kette, Rabattpreise nicht. ' : 'Nur zugeordnete Angebote fließen in die Optimierung ein. '
                             'Frühere Übernahmen von ${batch.chain.displayName} für diesen Zeitraum werden ersetzt. '}'
                         'Deine Zuordnungen merkt sich die App für das nächste Mal. '
-                        '${batch.isReceipt ? 'Die Bonpreise bleiben auf diesem Gerät.' : 'Die Daten bleiben auf diesem Gerät.'}',
+                        '${batch.isReceipt ? 'Ohne Konto bleibt der Bon auf diesem Gerät, bis du dich anmeldest. '
+                            'Mit Konto kommt die gespeicherte Ausgabe auf unseren Server. '
+                            'Bonpreise teilst du nur, wenn du das im Profil einschaltest.' : 'Die Daten bleiben auf diesem Gerät.'}',
                         style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
                       ),
                   ],

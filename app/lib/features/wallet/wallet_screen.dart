@@ -323,7 +323,7 @@ class _WalletScreenState extends State<WalletScreen> {
               child: const ListTile(
                 leading: Icon(Icons.event_busy_outlined),
                 title: Text('Zurzeit keine gültigen Angebote'),
-                subtitle: Text('Die Beispiel-Angebote sind abgelaufen. Echte Daten folgen mit der Datenquelle (D1).'),
+                subtitle: Text('Übernimm Angebote über die Wochenrunde weiter oben.'),
               ),
             ),
 
