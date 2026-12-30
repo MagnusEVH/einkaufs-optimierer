@@ -33,6 +33,31 @@ const row = (id, extra = {}) => ({
     assert.strictEqual(chainOf(null, 'Kaufland Bingen'), 'kaufland');
   });
 
+  await t('Netto: nur Marken-Discount zählt, die dänische Kette und Unklares nicht', () => {
+    const yes = [['Netto Marken-Discount', 'Netto Marken-Discount'], ['Netto Marken-Discount', 'Netto'], ['Netto', 'Netto Marken-Discount'], [null, 'Netto Markendiscount'], [null, 'NETTO MARKEN DISCOUNT'], ['Netto City', null], [null, 'Netto City Marken-Discount']];
+    const no = [['Netto', 'Netto'], ['Netto', null], [null, 'NETTO'], ['Netto', 'Netto Scottie'], ['Netto', 'Getränke Discount']];
+    for (const [b, name] of yes) assert.strictEqual(chainOf(b, name), 'netto', `${b} / ${name}`);
+    for (const [b, name] of no) assert.strictEqual(chainOf(b, name), null, `${b} / ${name}`);
+    const basmati = { product_code: '5712876256195', product_product_name: 'Basmati Reis', product_brands: 'Rice Market', price: 2.69 };
+    assert.strictEqual(compact([row(1, { ...basmati, location_osm_brand: 'Netto', location_osm_name: 'Netto' })], TODAY).prices.length, 0);
+  });
+
+  await t('Netto: Gegenprobe mit allen Läden der Karte', () => {
+    const dir = path.join(__dirname, '..', 'app', 'assets', 'stores');
+    const count = { danish: 0, discount: 0, unclear: 0 };
+    for (const f of fs.readdirSync(dir).filter((x) => x !== 'index.json')) {
+      for (const [id, chain, name] of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).rows) {
+        if (!/\bnetto\b/i.test(name)) continue;
+        const got = chainOf(null, name);
+        if (chain !== 'netto') { assert.strictEqual(got, null, `${id} ${name}`); count.danish++; }
+        else if (got === 'netto') count.discount++;
+        else count.unclear++;
+      }
+    }
+    assert.ok(count.danish > 200, JSON.stringify(count));
+    assert.ok(count.unclear < count.discount * 0.02, `kaum Marken-Discount verloren: ${JSON.stringify(count)}`);
+  });
+
   await t('Tagesdatei: Format, feste Reihenfolge, nichts Persönliches', () => {
     const rows = [row(2, { price: 0.29, location_osm_brand: 'ALDI Süd', price_is_discounted: true }), row(1), row(3, { product_code: '0011210002173', product_product_name: 'Möhren\u0000 ', product_brands: null, product_product_quantity: null })];
     const out = compact(rows, TODAY);

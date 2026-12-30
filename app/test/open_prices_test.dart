@@ -65,6 +65,14 @@ void main() {
     expect(sureMatch(row(null, '500 g', 129)), isNull);
   });
 
+  test('Eigenmarken der dänischen Kette Netto sind keine von Marken-Discount', () {
+    for (final brand in ['frija', 'La Campagna']) {
+      expect(sureMatch(row('Deutsche Markenbutter', '250 g', 105, brand: brand, chain: 'netto')), isNull, reason: brand);
+    }
+    expect(sureMatch(row('Deutsche Markenbutter', '250 g', 105, brand: 'Gutes Land', chain: 'netto')), isNotNull,
+        reason: 'Eigenmarke von Marken-Discount zählt weiter');
+  });
+
   test('Median je Produkt und Kette, ohne Angebote und ohne Altes', () {
     final skyr = sureMatch(row('Skyr Natur', '500 g', 1))!;
     final agg = aggregateOpenPrices([
