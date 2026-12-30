@@ -28,13 +28,6 @@ class LeafletPriceService {
   static const maxAge = Duration(hours: 24);
   static const _cacheKey = 'leaflet-prices';
 
-  /// PrijsProfeet-Kennung → Kette der App. `netto_de` fehlt mit Absicht: das ist
-  /// Netto (Nord), nicht Netto Marken-Discount.
-  static const chains = {'aldi_sued': SupermarketChain.aldi_sued, 'aldi_nord': SupermarketChain.aldi_nord};
-
-  static Map<String, List<LeafletPrice>> _byKey = {};
-  static DateTime? _fetchedAt;
-
   /// Zugriff auf den Server. Austauschbar für Tests.
   static ChainOfferApi api = const ChainOfferApi();
 
@@ -44,6 +37,13 @@ class LeafletPriceService {
   /// Letzter Abrufversuch beim Server, auch ein gescheiterter.
   static DateTime? _triedAt;
   static Future<void>? _loading;
+
+  /// PrijsProfeet-Kennung → Kette der App. `netto_de` fehlt mit Absicht: das ist
+  /// Netto (Nord), nicht Netto Marken-Discount.
+  static const chains = {'aldi_sued': SupermarketChain.aldi_sued, 'aldi_nord': SupermarketChain.aldi_nord};
+
+  static Map<String, List<LeafletPrice>> _byKey = {};
+  static DateTime? _fetchedAt;
 
   /// Günstigster heute gültiger Prospektpreis, null nach 24 Stunden.
   static LeafletPrice? of(String productId, SupermarketChain chain, DateTime now) {
