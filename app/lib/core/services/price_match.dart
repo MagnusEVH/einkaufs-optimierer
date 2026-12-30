@@ -23,7 +23,7 @@ import '../models/product.dart';
 import 'catalog_service.dart';
 
 /// Bei jeder Änderung an Regeln oder Marken erhöhen.
-const matcherVersion = 1;
+const matcherVersion = 2;
 
 /// "500 g" → (500, g), "1,5 l" → (1500, ml), "1 kg" → (1000, g); sonst null.
 ({double amount, String base})? parseQuantity(String? text) {
@@ -145,9 +145,9 @@ const _ownBrands = {
   // ALDI
   'milsani', 'ricemarket', 'cucina', 'cucinanobile', 'delikato', 'goldahren', 'landfreude', 'knusperone', 'barissimo', 'choceur', //
   'sunsnacks', 'river', 'bellasan', 'karlskrone', 'karlsquell', 'quellbrunn', 'alio', 'tandil', 'almare', 'guldenhof', 'meinemetzgerei', //
-  // Netto Marken-Discount
-  'gutesland', 'frija', 'mondoitaliano', 'clarkys', 'biscoteria', 'kornmuhle', 'besteernte', 'markttag', 'hofmaier', 'farmlander', //
-  'genusswelt', 'stardrink', 'naturalis', 'lacampagna', 'vegola', 'cafet', 'schokoliebe', 'vomland', 'seagold', 'satori', 'priva', 'carat', //
+  // Netto Marken-Discount (nicht frija und La Campagna: dänische Kette Netto)
+  'gutesland', 'mondoitaliano', 'clarkys', 'biscoteria', 'kornmuhle', 'besteernte', 'markttag', 'hofmaier', 'farmlander', //
+  'genusswelt', 'stardrink', 'naturalis', 'vegola', 'cafet', 'schokoliebe', 'vomland', 'seagold', 'satori', 'priva', 'carat', //
   'brotland', 'schloss', //
   // dm, Rossmann
   'denkmit', 'balea', 'baleamen', 'dontodent', 'profissimo', 'sanftsicher', 'domol', 'isana', 'prokudent', 'alouette', //
