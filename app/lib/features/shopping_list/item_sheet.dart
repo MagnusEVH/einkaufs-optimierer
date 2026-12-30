@@ -128,7 +128,7 @@ class _ItemSheetState extends ConsumerState<_ItemSheet> {
                         variants
                             ? '${cat.name} · ${group.products.length} Sorten'
                             : current.matchedProduct == null
-                                ? 'Kein Katalog-Treffer · ${cat.name}'
+                                ? 'Kein passendes Produkt · ${cat.name}'
                                 : '${current.matchedProduct!.brand ?? 'Eigenmarke'} · ${cat.name}',
                         style: const TextStyle(fontSize: 13, height: 1.3, color: AppColors.slate),
                       ),

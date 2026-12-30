@@ -272,4 +272,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
+/// Anzahl mit passender Form: „1 Angebot“, „2 Angebote“, „0 Angebote“.
+String counted(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+
 String euro(int cents) => '${(cents / 100).toStringAsFixed(2).replaceAll('.', ',')} €';

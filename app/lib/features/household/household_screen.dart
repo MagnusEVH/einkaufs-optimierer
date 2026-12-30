@@ -245,7 +245,7 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> {
               const SizedBox(height: AppSpace.xs),
               const Text(
                 'Der Code gilt 7 Tage für eine Person. Neue Leute registrieren sich damit, '
-                'wer schon ein Konto hat, gibt ihn unter "Einladungscode eingeben" ein.',
+                'wer schon ein Konto hat, gibt ihn unter „Einladungscode eingeben“ ein.',
                 style: AppText.small,
               ),
               const SizedBox(height: AppSpace.m),
@@ -370,7 +370,7 @@ Future<void> showInviteCode(BuildContext context,
       ? 'Ich lade dich zu Korbster ein (Einkaufsliste mit Preisvergleich): $link\n'
           'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
           'Code, falls gefragt: $code'
-      : 'Einladung in die Gruppe "$household" bei Korbster: $link\n'
+      : 'Einladung in die Gruppe „$household“ bei Korbster: $link\n'
           'Link öffnen, Name, E-Mail und Passwort wählen, fertig. Gilt 7 Tage für eine Person. '
           'Code, falls gefragt: $code';
   final who = household == null
