@@ -35,12 +35,13 @@ class LeafletPriceService {
   static Map<String, List<LeafletPrice>> _byKey = {};
   static DateTime? _fetchedAt;
 
-  /// Günstigster heute gültiger Prospektpreis, null nach 24 Stunden.
-  static LeafletPrice? of(String productId, SupermarketChain chain, DateTime now) {
+  /// Günstigster Prospektpreis, der am Tag [shopAt] gilt (ohne Angabe heute);
+  /// null, wenn der Abruf [now] mehr als 24 Stunden her ist.
+  static LeafletPrice? of(String productId, SupermarketChain chain, DateTime now, {DateTime? shopAt}) {
     if (!_fresh(_fetchedAt, now)) return null;
     LeafletPrice? best;
     for (final p in _byKey['$productId|${chain.name}'] ?? const <LeafletPrice>[]) {
-      if (p.isCurrent(now) && (best == null || p.cents < best.cents)) best = p;
+      if (p.isCurrent(shopAt ?? now) && (best == null || p.cents < best.cents)) best = p;
     }
     return best;
   }
