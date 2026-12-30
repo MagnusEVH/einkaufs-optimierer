@@ -26,7 +26,11 @@ class GroupBalanceCard extends ConsumerWidget {
   /// Für die Rechte (null = unbekannt, dann entscheidet nur der Server).
   final Household? household;
 
-  const GroupBalanceCard({super.key, required this.householdId, required this.purchases, this.household});
+  /// Holt die Belege der Gruppe frisch, bevor ein Ausgleich eingetragen wird
+  /// (null = [purchases] gilt).
+  final Future<List<Purchase>> Function()? reloadPurchases;
+
+  const GroupBalanceCard({super.key, required this.householdId, required this.purchases, this.household, this.reloadPurchases});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -85,7 +89,7 @@ class GroupBalanceCard extends ConsumerWidget {
             Text(euro(t.amountCents), style: AppText.price),
             const SizedBox(width: AppSpace.s),
             TextButton(
-              onPressed: may(t.from, t.to) ? () => _confirmTransfer(context, ref, t, name) : null,
+              onPressed: may(t.from, t.to) ? () => _confirmTransfer(context, ref, t, name, sets) : null,
               child: const Text('Erledigt'),
             ),
           ]),
@@ -97,7 +101,7 @@ class GroupBalanceCard extends ConsumerWidget {
           key: const Key('settlement-add'),
           icon: const Icon(Icons.payments_outlined),
           label: const Text('Ausgleich erfassen'),
-          onPressed: _selectable(list).length < 2 ? null : () => _addSettlement(context, ref, list, h == null || h.isAdmin ? null : me),
+          onPressed: _selectable(list).length < 2 ? null : () => _addSettlement(context, ref, list, h == null || h.isAdmin ? null : me, sets),
         ),
       ),
       if (sets.isNotEmpty) ...[
@@ -122,7 +126,7 @@ class GroupBalanceCard extends ConsumerWidget {
     ]);
   }
 
-  Future<void> _confirmTransfer(BuildContext context, WidgetRef ref, Transfer t, String Function(String) name) async {
+  Future<void> _confirmTransfer(BuildContext context, WidgetRef ref, Transfer t, String Function(String) name, List<Settlement> shown) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -135,7 +139,20 @@ class GroupBalanceCard extends ConsumerWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    await _run(context, () => SettlementActions.add(ref, householdId: householdId, from: t.from, to: t.to, amountCents: t.amountCents));
+    await _run(
+      context,
+      () => SettlementActions.add(
+        ref,
+        householdId: householdId,
+        from: t.from,
+        to: t.to,
+        amountCents: t.amountCents,
+        shownPurchases: purchases,
+        shownSettlements: shown,
+        reloadPurchases: reloadPurchases,
+        wholeDebt: true,
+      ),
+    );
   }
 
   /// Zur Wahl beim Ausgleich: Aktive und gelöschte Konten, damit eine offene
@@ -146,7 +163,7 @@ class GroupBalanceCard extends ConsumerWidget {
       ];
 
   /// [mustInclude]: kein Admin, dann muss ich Zahler oder Empfänger sein.
-  Future<void> _addSettlement(BuildContext context, WidgetRef ref, List<Participant> list, String? mustInclude) async {
+  Future<void> _addSettlement(BuildContext context, WidgetRef ref, List<Participant> list, String? mustInclude, List<Settlement> shown) async {
     final result = await showDialog<({String from, String to, int cents, String note})>(
       context: context,
       builder: (_) => _SettlementDialog(participants: _selectable(list), mustInclude: mustInclude),
@@ -154,7 +171,17 @@ class GroupBalanceCard extends ConsumerWidget {
     if (result == null || !context.mounted) return;
     await _run(
       context,
-      () => SettlementActions.add(ref, householdId: householdId, from: result.from, to: result.to, amountCents: result.cents, note: result.note),
+      () => SettlementActions.add(
+        ref,
+        householdId: householdId,
+        from: result.from,
+        to: result.to,
+        amountCents: result.cents,
+        note: result.note,
+        shownPurchases: purchases,
+        shownSettlements: shown,
+        reloadPurchases: reloadPurchases,
+      ),
     );
   }
 

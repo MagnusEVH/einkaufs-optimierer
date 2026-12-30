@@ -91,6 +91,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(expensesProvider);
+    final expenses = ref.read(expensesProvider.notifier);
     final households = SupabaseService.isSignedIn ? ref.watch(householdProvider).households : const <Household>[];
     final book = households.any((h) => h.id == _book) ? _book : null;
     final all = state.inBook(book);
@@ -180,7 +181,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 ),
                 if (book != null) ...[
                   GroupOverviewCard(householdId: book, purchases: all, month: _month),
-                  GroupBalanceCard(householdId: book, purchases: all, household: households.firstWhere((h) => h.id == book)),
+                  GroupBalanceCard(
+                    householdId: book,
+                    purchases: all,
+                    household: households.firstWhere((h) => h.id == book),
+                    reloadPurchases: () => expenses.syncedBook(book),
+                  ),
                 ],
                 if (!SupabaseService.isSignedIn) ...[
                   const SizedBox(height: AppSpace.m),

@@ -326,6 +326,12 @@ class ExpensesController extends Notifier<ExpensesState> {
     }
   }
 
+  /// Belege eines Buchs nach einem Abgleich. Ohne Netz der bekannte Stand.
+  Future<List<Purchase>> syncedBook(String? householdId) async {
+    await sync();
+    return state.inBook(householdId);
+  }
+
   /// Ersetzt den lokalen Eintrag nur, wenn er seit dem Senden unverändert ist
   /// (sonst gewinnt die neuere lokale Änderung, z. B. Löschen).
   bool _replaceIfUnchanged(Purchase sent, Purchase next) {
