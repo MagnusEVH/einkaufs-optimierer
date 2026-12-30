@@ -78,7 +78,7 @@ void main() {
     final r = await _plan(departure: monday);
     expect(r.stops.single.chain, rewe);
     expect(r.summary.totalBasketPriceCents, 99);
-    expect(r.stops.single.items.single.price!.origin, PriceOrigin.offer);
+    expect(r.stops.single.items.single.price.origin, PriceOrigin.offer);
   });
 
   test('Angebot bis Sonntag zählt am Montag nicht mehr', () async {
